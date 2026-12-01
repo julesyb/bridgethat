@@ -123,7 +123,8 @@ export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisp
         key={call}
         disabled={!enabled || !!result}
         onPress={() => onBid(call)}
-        accessibilityLabel={call}
+        accessibilityRole="button"
+        accessibilityLabel={call === 'P' ? 'Pass' : call === 'X' ? 'Double' : call === 'XX' ? 'Redouble' : call}
         style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
       >
         {label}
@@ -152,9 +153,9 @@ export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisp
         )}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.good }}>Pass</Text>, true, { flex: 2, backgroundColor: c.goodSoft })}
-        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.bad }}>Double</Text>, st.canDouble, { backgroundColor: c.badSoft })}
-        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.bad }}>Redbl</Text>, st.canRedouble, { backgroundColor: c.badSoft })}
+        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: 17, color: c.ink }}>Pass</Text>, true, { flex: 2 })}
+        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: 17, color: c.ink }}>Double</Text>, st.canDouble)}
+        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: 17, color: c.ink }}>Redouble</Text>, st.canRedouble)}
       </View>
     </View>
   );

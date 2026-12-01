@@ -10,13 +10,14 @@ import { Btn, Rich } from '../ui/kit';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { IconClose } from '../ui/icons';
-import { SEAT_NAME, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
+import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore, contractLabel } from '../engine/scoring';
 import { liveCount, tipFor, canClaimAll, playOutPerfectly, type Decision, type LiveCount } from '../engine/coach';
 import { challengeUrl } from '../engine/challenge';
-import { randomSetup, type PlaySetup } from '../engine/setup';
+import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { Bidding } from './Bidding';
 import { addXp, useProgress } from '../progress';
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
@@ -31,9 +32,27 @@ const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
  * Without it, Play with computer is plain bridge: just you, partner and the robots.
  */
 export function PlayHand({ onExit, initial, people = [], level = 'intermediate', coached = false }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
-  const [game, setGame] = useState(() => ({ id: 0, setup: initial ?? randomSetup() }));
-  const restart = (setup: PlaySetup) => setGame((g) => ({ id: g.id + 1, setup }));
-  return <Game key={game.id} setup={game.setup} people={people} level={level} coached={coached} onExit={onExit} onRestart={restart} />;
+  // a fixed deal (today's hand, a friend's challenge) or pass and play skips the bidding; everything else is bid first
+  const bidFirst = !initial && people.length === 0;
+  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() => ({
+    id: 0,
+    setup: initial ?? (bidFirst ? null : randomSetup()),
+    fresh: bidFirst ? freshDeal() : null,
+  }));
+  const next = () =>
+    setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh: bidFirst ? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null }));
+  const restart = (setup?: PlaySetup) => (setup ? setGame((g) => ({ ...g, id: g.id + 1, setup })) : next());
+  if (!game.setup)
+    return (
+      <FadeIn key={game.id} style={{ flex: 1 }}>
+        <Bidding fresh={game.fresh!} coached={coached} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
+      </FadeIn>
+    );
+  return (
+    <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
+      <Game setup={game.setup} people={people} level={level} coached={coached} onExit={onExit} onRestart={restart} />
+    </FadeIn>
+  );
 }
 
 const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
@@ -41,11 +60,15 @@ const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
 export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
 export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
 
-function Game({ setup, people, level, coached, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level: Level; coached: boolean; onExit: () => void; onRestart: (s: PlaySetup) => void }) {
+function Game({ setup, people, level, coached, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level: Level; coached: boolean; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
-  const [st, setSt] = useState<PlayState>(() => newPlay(setup.deal, setup.strain, 'S'));
+  const declarer: Seat = setup.declarer ?? 'S';
+  /** the opponents won the auction: you and partner defend */
+  const defending = sideOf(declarer) === 'EW';
+  const dummy = partnerOf(declarer);
+  const [st, setSt] = useState<PlayState>(() => newPlay(setup.deal, setup.strain, declarer));
   const [phase, setPhase] = useState<'play' | 'done' | 'debrief'>('play');
   const [planSeen, setPlanSeen] = useState(false);
   const [pause, setPause] = useState(false);
@@ -57,7 +80,7 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
   const decisions = useRef<Decision[]>([]);
   const reviews = useRef<Review[]>([]); // the coach's study survives leaving and reopening the debrief
   const shownTricks = useRef(0);
-  const humans: Seat[] = ['S', 'N', ...people];
+  const humans: Seat[] = defending ? ['S'] : ['S', 'N', ...people];
   const need = tricksNeeded(setup.level);
   const over = isOver(st);
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
@@ -91,12 +114,12 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
   useEffect(() => {
     if (!over) return;
     const made = st.declarerTricks >= need;
-    cue(made ? 'complete' : 'wrong', p);
+    cue(made !== defending ? 'complete' : 'wrong', p);
     update((x) =>
       addXp(
         {
           ...x,
-          hands: { played: x.hands.played + 1, made: x.hands.made + (made ? 1 : 0) },
+          hands: { played: x.hands.played + 1, made: x.hands.made + (made && !defending ? 1 : 0) },
           dailyHands: setup.daily ? { ...x.dailyHands, [setup.daily]: st.declarerTricks } : x.dailyHands,
         },
         made ? 20 : 8,
@@ -105,19 +128,19 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
     setPhase('done');
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const planning = coached && dummyDown && st.tricks.length === 0 && !planSeen;
+  const planning = coached && !defending && dummyDown && st.tricks.length === 0 && !planSeen;
   const myTurn = phase === 'play' && !pause && !cover && !planning && humans.includes(st.turn) && !over;
   const legal = useMemo(() => (myTurn ? legalCards(st.hands[st.turn], st.trick) : []), [myTurn, st]);
   const isLegal = (cd: C) => legal.some((l) => sameCard(l, cd));
   const play = (seat: Seat, card: C) => {
     if (!myTurn || seat !== st.turn || !isLegal(card)) return;
     cue('card', p);
-    if (sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
+    if (!defending && sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
     lastPerson.current = personOf(seat);
     setSt((s) => playCard(s, card));
   };
 
-  const declarerTurn = sideOf(st.turn) === 'NS';
+  const declarerTurn = !defending && sideOf(st.turn) === 'NS';
   const played = st.tricks.length * 4 + st.trick.length;
   const tip = useMemo(() => (coached && myTurn && declarerTurn ? tipFor(st) : null), [coached, myTurn, declarerTurn, st]);
   // tips show on their own when Tips is on; either way the Tip button opens this turn's tip, and X closes it
@@ -128,7 +151,7 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
   const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
   // whose eyes are on the screen: declarer, or a friend defending in pass and play
   const viewer: Seat = people.length && !declarerTurn && humans.includes(st.turn) ? st.turn : 'S';
-  const showCounts = coached && !cover && viewer === 'S';
+  const showCounts = coached && !defending && !cover && viewer === 'S';
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
   if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
@@ -138,13 +161,13 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((seat) => [toScreen(seat, viewer), rec[seat]])) as Record<Seat, T>;
   const won = (n: number) => (p.showScore ? n : undefined);
   const seats = screen({
-    N: { name: nameOf('N'), tricks: won(st.declarerTricks) },
-    S: { name: nameOf('S'), tricks: won(st.declarerTricks) },
-    E: { name: nameOf('E'), tricks: won(st.defenderTricks) },
-    W: { name: nameOf('W'), tricks: won(st.defenderTricks) },
+    N: { name: nameOf('N'), tricks: won(defending ? st.defenderTricks : st.declarerTricks) },
+    S: { name: nameOf('S'), tricks: won(defending ? st.defenderTricks : st.declarerTricks) },
+    E: { name: nameOf('E'), tricks: won(defending ? st.declarerTricks : st.defenderTricks) },
+    W: { name: nameOf('W'), tricks: won(defending ? st.declarerTricks : st.defenderTricks) },
   });
   // your own hand, plus dummy once the opening lead is made
-  const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen('N', viewer)]: true } : {}) };
+  const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen(dummy, viewer)]: true } : {}) };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
@@ -158,10 +181,12 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
             <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.tableInk }}>
               {setup.level}
               <Text style={{ color: isRed(setup.strain === 'NT' ? 'S' : setup.strain) ? c.heart : c.tableInk }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
-              {'  '}by you
+              {setup.doubled === 2 ? ' XX' : setup.doubled === 1 ? ' X' : ''}
+              {'  '}by {defending ? SEAT_NAME[declarer] : 'you'}
             </Text>
             <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.tableInk, opacity: 0.8 }}>
-              {setup.vul ? 'Vulnerable' : 'Not vulnerable'}
+              {defending ? 'You defend' + (setup.vul ? ' \u00b7 they are vulnerable' : '') : setup.turned ? "Partner bid it first, so you play from partner's seat" : setup.vul ? 'Vulnerable' : 'Not vulnerable'}
+              {setup.board ? ` \u00b7 board ${setup.board}` : ''}
               {setup.challenge ? ` \u00b7 challenge from ${setup.challenge.name ?? 'a friend'}` : ''}
             </Text>
           </View>
@@ -230,7 +255,7 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
       ) : null}
       {phase === 'done' ? (
         <Sheet bottom={insets.bottom}>
-          <DoneCard setup={setup} final={st} name={p.name} onDebrief={coached ? () => setPhase('debrief') : undefined} onReplay={() => onRestart(setup)} onNew={() => onRestart(randomSetup())} />
+          <DoneCard setup={setup} final={st} name={p.name} onDebrief={coached && !defending ? () => setPhase('debrief') : undefined} onReplay={() => onRestart(setup)} onNew={() => onRestart()} />
         </Sheet>
       ) : null}
     </View>
@@ -322,7 +347,10 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
   const [note, setNote] = useState('');
   const need = tricksNeeded(setup.level);
   const made = final.declarerTricks >= need;
-  const score = duplicateScore({ level: setup.level, strain: setup.strain, doubled: 0 }, final.declarerTricks, setup.vul);
+  const defending = sideOf(setup.declarer ?? 'S') === 'EW';
+  // points for your side
+  const score = (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, final.declarerTricks, setup.vul);
+  const good = defending ? !made : made;
   const ch = setup.challenge;
   const showScore = useProgress().p.showScore;
   const share = async (reply: boolean) => {
@@ -339,11 +367,19 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
   };
   return (
     <View>
-      <Text style={{ fontFamily: font.display, fontSize: size.title, color: made ? c.good : c.ink }}>
-        {made ? (final.declarerTricks > need ? `Made, plus ${final.declarerTricks - need}` : 'Contract made') : `Down ${need - final.declarerTricks}`}
+      <Text style={{ fontFamily: font.display, fontSize: size.title, color: good ? c.good : c.ink }}>
+        {defending
+          ? made
+            ? `${SEAT_NAME[setup.declarer!]} made it`
+            : `You beat it by ${need - final.declarerTricks}`
+          : made
+            ? final.declarerTricks > need
+              ? `Made, plus ${final.declarerTricks - need}`
+              : 'Contract made'
+            : `Down ${need - final.declarerTricks}`}
       </Text>
       <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>
-        {final.declarerTricks} tricks
+        {defending ? `Your side took ${13 - final.declarerTricks} tricks` : `${final.declarerTricks} tricks`}
         {showScore ? ` \u00b7 ${score > 0 ? '+' : ''}${score} points (${setup.vul ? 'vulnerable' : 'not vulnerable'})` : ''}
       </Text>
       {ch ? (
@@ -357,7 +393,7 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
       {note ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.good, marginTop: 10 }}>{note}</Text> : null}
       <View style={{ gap: 10, marginTop: 16 }}>
         {onDebrief ? <Btn title="Debrief with the coach" onPress={onDebrief} /> : null}
-        {ch ? <Btn title="Send your result back" kind="ghost" onPress={() => share(true)} /> : <Btn title="Challenge a friend" kind="ghost" onPress={() => share(false)} />}
+        {defending ? null : ch ? <Btn title="Send your result back" kind="ghost" onPress={() => share(true)} /> : <Btn title="Challenge a friend" kind="ghost" onPress={() => share(false)} />}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Btn title="Play it again" kind="ghost" small onPress={onReplay} style={{ flex: 1 }} />
           <Btn title="New deal" kind="ghost" small onPress={onNew} style={{ flex: 1 }} />
