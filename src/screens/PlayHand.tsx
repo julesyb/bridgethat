@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich, Seg } from '../ui/kit';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
+import { TableButton, TableHeader } from '../ui/TableHeader';
 import { IconClose } from '../ui/icons';
 import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
@@ -181,43 +182,33 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
 
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
-      {/* top strip: leave, contract, the count */}
-      <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, paddingBottom: 6, backgroundColor: c.table }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable onPress={onExit} accessibilityLabel="Close" style={{ padding: 12, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
-            <IconClose color={c.tableInk} />
-          </Pressable>
-          <View style={{ flex: 1, alignItems: 'center' }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.tableInk }}>
-              {setup.level}
-              <Text style={{ color: isRed(setup.strain === 'NT' ? 'S' : setup.strain) ? '#A0001C' : c.tableInk }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
-              {setup.doubled === 2 ? ' XX' : setup.doubled === 1 ? ' X' : ''}
-              {'  '}by {defending ? SEAT_NAME[declarer] : 'you'}
-            </Text>
-            <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.tableInk, opacity: 0.8 }}>
-              {defending ? 'Defending' + (setup.vul ? ' \u00b7 they are vulnerable' : '') : setup.turned ? "Played from partner's seat" : setup.vul ? 'Vulnerable' : 'Not vulnerable'}
-              {setup.board ? ` \u00b7 board ${setup.board}` : ''}
-              {setup.challenge ? ` \u00b7 challenge from ${setup.challenge.name ?? 'a friend'}` : ''}
-            </Text>
-          </View>
-          <View style={{ minWidth: 48, alignItems: 'flex-end' }}>
-            {tip && !planning ? (
-              <Pressable
-                onPress={() => (tipShown ? setTipClosedAt(played) : (setTipOpenAt(played), setTipClosedAt(null)))}
-                accessibilityLabel={tipShown ? 'Hide tip' : 'Show tip'}
-                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: c.tableInk, backgroundColor: tipShown ? 'rgba(255,255,255,0.45)' : 'transparent', justifyContent: 'center' }}
-              >
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk }}>Tip</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-        {p.showScore && phase === 'play' ? (
-          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, textAlign: 'center', marginTop: 2 }}>
-            Tricks: us {defending ? st.defenderTricks : st.declarerTricks}, them {defending ? st.declarerTricks : st.defenderTricks}
-            {session.hands ? `   \u00b7   Total ${signed(session.total)}` : ''}
-          </Text>
-        ) : null}
+      {/* top of the table: the contract in brackets, details as chips */}
+      <View style={{ backgroundColor: c.table }}>
+        <TableHeader
+          level={setup.level}
+          strain={setup.strain}
+          doubled={setup.doubled ?? 0}
+          by={defending ? SEAT_NAME[declarer] : setup.turned ? "you, from partner's seat" : 'you'}
+          onExit={onExit}
+          chips={[
+            ...(setup.board ? [{ text: `Board ${setup.board}` }] : setup.daily ? [{ text: "Today's hand" }] : []),
+            { text: defending ? (setup.vul ? 'They are vulnerable' : 'They are not vulnerable') : setup.vul ? 'Vulnerable' : 'Not vulnerable' },
+            ...(setup.challenge ? [{ text: `Challenge from ${setup.challenge.name ?? 'a friend'}` }] : []),
+            ...(p.showScore && phase === 'play'
+              ? [
+                  { text: `Us ${defending ? st.defenderTricks : st.declarerTricks}  \u00b7  Them ${defending ? st.declarerTricks : st.defenderTricks}`, strong: true },
+                  ...(session.hands ? [{ text: `Total ${signed(session.total)}` }] : []),
+                ]
+              : []),
+          ]}
+          right={
+            tip && !planning ? (
+              <TableButton label={tipShown ? 'Hide tip' : 'Show tip'} active={tipShown} onPress={() => (tipShown ? setTipClosedAt(played) : (setTipOpenAt(played), setTipClosedAt(null)))}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: tipShown ? '#FFFFFF' : c.tableInk }}>Tip</Text>
+              </TableButton>
+            ) : null
+          }
+        />
         {showCounts ? <CountStrip count={count} /> : null}
       </View>
 

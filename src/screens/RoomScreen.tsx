@@ -3,16 +3,16 @@
  * The host's device runs the game (rules, robots for empty seats) and sends the table to everyone.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
-import { IconClose } from '../ui/icons';
+import { TableHeader } from '../ui/TableHeader';
 import { shareOrCopy } from '../ui/share';
 import { Room, seatPlayers, type Player, type RoomMessage, type SeatMap } from '../net/room';
-import { sideOf, SEAT_NAME, SUIT_SYMBOL, isRed, sameCard, type Card as C, type Seat } from '../engine/cards';
+import { sideOf, SEAT_NAME, SUIT_SYMBOL, sameCard, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard } from '../engine/robots';
 import { randomSetup, type PlaySetup } from '../engine/setup';
@@ -201,12 +201,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   const done = isOver(st);
   const need = setup.level + 6;
   return (
-    <RoomTable
-      title={`${setup.level}${setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}`}
-      red={setup.strain !== 'NT' && isRed(setup.strain)}
-      sub={`by ${nameOf('S')} · table ${code}`}
-      onExit={onExit}
-    >
+    <RoomTable setup={setup} by={nameOf('S') === 'You' ? 'you' : nameOf('S')} code={code} onExit={onExit}>
       <GameTable
         trump={setup.strain}
         hands={screen(st.hands)}
@@ -244,24 +239,12 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   );
 }
 
-function RoomTable({ title, red, sub, onExit, children }: { title: string; red: boolean; sub: string; onExit: () => void; children: React.ReactNode }) {
+function RoomTable({ setup, by, code, onExit, children }: { setup: { level: number; strain: Strain }; by: string; code: string; onExit: () => void; children: React.ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
-      <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, paddingBottom: 6, flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable onPress={onExit} accessibilityLabel="Leave the table" style={{ padding: 12, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
-          <IconClose color={c.tableInk} />
-        </Pressable>
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.tableInk }}>
-            {title[0]}
-            <Text style={{ color: red ? '#A0001C' : c.tableInk }}>{title.slice(1)}</Text>
-          </Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.tableInk, opacity: 0.8 }}>{sub}</Text>
-        </View>
-        <View style={{ minWidth: 48 }} />
-      </View>
+      <TableHeader level={setup.level} strain={setup.strain} by={by} onExit={onExit} exitLabel="Leave the table" chips={[{ text: `Table ${code}` }]} />
       <View style={{ flex: 1, paddingBottom: insets.bottom }}>{children}</View>
     </View>
   );
