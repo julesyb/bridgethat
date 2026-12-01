@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "validate": "tsx scripts/validate-content.ts",
-    "check": "tsc --noEmit && npm run validate && vitest run"
+    "check": "tsc --noEmit && npm run validate && vitest run",
+    "build": "expo export --platform web --output-dir dist"
   },
   "dependencies": {
     "@expo-google-fonts/barlow": "^0.4.1",

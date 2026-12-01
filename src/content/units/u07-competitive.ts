@@ -62,7 +62,7 @@ export const unit: Unit = {
         {
           kind: 'bid',
           prompt: 'RHO opens 1♠. Your call?',
-          hand: 'K4.Q8.J7532.KQ6',
+          hand: 'K4.Q8.J7532.KQ63',
           auction: { dealer: 'E', calls: ['1S', '?'] },
           answer: 'P',
           explain: "Pass. 11 HCP, but the diamond suit is weak (J7532) and you'd have to bid it at the 2 level. If you're doubled, it could cost a lot, and partner would lead a diamond into a broken suit. Points alone don't make an overcall.",
