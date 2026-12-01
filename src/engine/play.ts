@@ -153,14 +153,23 @@ export function botCard(s: PlayState): Card {
       return followLow();
     }
     if (winners.length === 0) return followLow();
+    const dummy = partnerOf(s.declarer);
+    const dummyHolds = (rank: number) => s.hands[dummy].some((c) => c.suit === led && c.rank === rank);
     if (position === 2) {
-      // second hand low, but cover an honor with an honor, and take a sure trick when it's a master
-      if (win.card.rank >= JACK) return lowest(winners);
+      // second hand low, but cover an honor with an honor (only the last of touching honors from dummy),
+      // and take a sure trick when it's a master
+      const fromDummySequence = s.trick[0].seat === dummy && dummyHolds(win.card.rank - 1);
+      if (win.card.rank >= JACK && !fromDummySequence) return lowest(winners);
       const master = winners.find((c) => isMaster(s, c, hand));
       if (master && (led === s.trump || s.tricks.length > 0)) return lowest(winners.filter((c) => isMaster(s, c, hand)));
       return lowest(legal);
     }
     if (position === 3) return cheapestOfTop(winners); // third hand high, only as high as needed
+    // fourth hand in notrump: hold up the ace once against dummy's long running suit, to cut declarer off from it
+    const dummyLength = s.hands[dummy].filter((c) => c.suit === led).length;
+    const firstRound = !s.tricks.some((t) => t.cards[0].card.suit === led);
+    if (defending && !s.trump && firstRound && win.seat === dummy && dummyLength >= 3 && winners.length === 1 && winners[0].rank === ACE && legal.length >= 2)
+      return lowest(legal);
     return lowest(winners); // fourth hand: win as cheaply as possible
   }
   // void in the led suit
@@ -227,7 +236,9 @@ function openingLead(s: PlayState, hand: Hand): Card {
     let score = 0;
     if (r[0] === ACE && r[1] === KING) score += 10; // AK
     else if (r.length >= 2 && r[0] >= JACK && r[1] === r[0] - 1) score += 8; // KQ, QJ, JT: touching honors
-    if (r.length === 1 && L[s.trump!] > 0) score += 6; // singleton, hoping to ruff
+    if (r.length === 1 && r[0] < JACK && L[s.trump!] > 0) score += 6; // low singleton, hoping to ruff
+    if (r.length === 1 && r[0] === ACE) score -= 3; // a singleton ace is better kept as an entry
+    if (r.length === 2 && r[0] === QUEEN) score -= 4; // Qx: likely to cost the queen
     if (r[0] === ACE && r[1] !== KING) score -= 6; // don't lead away from an ace
     if (r[0] === KING && r[1] !== QUEEN) score -= 4; // or from an unsupported king
     if (r[0] === QUEEN && r[1] !== JACK) score -= 2;
@@ -235,6 +246,9 @@ function openingLead(s: PlayState, hand: Hand): Card {
     return { x, score };
   });
   scored.sort((a, b) => b.score - a.score);
+  // when every side suit is unattractive, a trump lead is the quiet choice
+  const trumps = suitCards(hand, s.trump!);
+  if (scored[0].score < 0 && trumps.length >= 2 && trumps.length <= 3 && trumps[0].rank < QUEEN) return trumps[trumps.length - 1];
   return leadCardFromHolding(suitCards(hand, scored[0].x), false).card;
 }
 

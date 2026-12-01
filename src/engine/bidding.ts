@@ -89,6 +89,7 @@ function oneLevelSuit(hand: Hand): Advice {
     return { call: '1D', accept: [], reason: L.C === 4 ? 'No five-card major. With 4-4 in the minors, open 1♦.' : 'No five-card major: open your longer minor, 1♦.' };
   }
   if (L.C > L.D) return { call: '1C', accept: [], reason: 'No five-card major: open your longer minor, 1♣.' };
+  if (L.D > L.C) return { call: '1D', accept: [], reason: 'No five-card major: open your longer minor, 1♦.' };
   return { call: '1C', accept: [], reason: 'No five-card major and 3-3 in the minors: open 1♣.' };
 }
 
@@ -105,6 +106,7 @@ export function respondTo1NT(hand: Hand): Advice {
     return { call: t, accept: [], reason: `Five or more ${SUIT_NAME[s]}: Jacoby transfer. Bid ${t === '2D' ? '2♦' : '2♥'} and partner bids 2${sym(s)}, so the strong hand becomes declarer. Transfers work at any strength, and with a weak hand your long suit plays better than 1NT.` };
   }
   if ((L.S === 4 || L.H === 4) && p >= 8) {
+    if (shapeIs4333(hand)) return { call: '2C', accept: [p <= 9 ? '2NT' : '3NT'], reason: '', ambiguous: true }; // many experts skip Stayman with 4-3-3-3
     return { call: '2C', accept: [], reason: `${p} HCP with a four-card major: Stayman (2♣) asks partner for a four-card major so you can find a 4-4 fit.` };
   }
   if (Math.max(L.C, L.D) >= 6) return { call: 'P', accept: [], reason: '', ambiguous: true };
@@ -131,6 +133,8 @@ export function supportPoints(hand: Hand, trump: Suit): number {
   return pts;
 }
 
+const shapeIs4333 = (h: Hand) => Object.values(lengths(h)).sort().join('') === '3334';
+
 /** Partner opened 1H or 1S, RHO passed. */
 export function respondToMajor(hand: Hand, major: 'H' | 'S'): Advice {
   const p = hcp(hand);
@@ -155,7 +159,7 @@ export function respondToMajor(hand: Hand, major: 'H' | 'S'): Advice {
     const lower = (['D', 'C', ...(major === 'S' ? ['H'] : [])] as Suit[]).filter((s) => L[s] >= (s === 'H' ? 5 : 4));
     if (lower.length === 1 || (lower.length > 1 && L[lower[0]] !== L[lower[1]])) {
       const s = lower.sort((a, b) => L[b] - L[a])[0];
-      return { call: '2' + s, accept: [], reason: `${p} HCP with a good ${SUIT_NAME[s]} suit: a two-over-one response, 2${sym(s)} (10+, forcing).` };
+      return { call: '2' + s, accept: [], reason: `${p} HCP with a four-card-plus ${SUIT_NAME[s]} suit: a two-over-one response, 2${sym(s)} (10+, forcing).` };
     }
   }
   return { call: '1NT', accept: [], reason: '', ambiguous: true };
@@ -172,6 +176,7 @@ export function directAction(hand: Hand, opened: Suit): Advice {
   if (p >= 12 && L[opened] <= 1 && unbid.every((s) => L[s] >= 3) && overcallSuits.length === 0)
     return { call: 'X', accept: [], reason: `${p} HCP, short in their suit, support for all the others: a takeout double asks partner to pick.` };
   const longest = Math.max(...Object.values(L));
+  if (unbid.filter((x) => L[x] >= 5).length >= 2) return { call: 'P', accept: [], reason: '', ambiguous: true }; // two-suiters: Michaels/Unusual 2NT or the higher suit
   if (longest >= 7 && p >= 14) return { call: 'X', accept: [], reason: '', ambiguous: true }; // too strong for a simple overcall
   if (p >= 8 && p <= 16 && overcallSuits.length === 1) {
     const s = overcallSuits[0];
@@ -217,7 +222,11 @@ export function chooseContract(n: Hand, s: Hand): ChosenContract {
   const longHand = (x: Suit): 'N' | 'S' => (Ln[x] > Ls[x] ? 'N' : 'S');
   const strongHand: 'N' | 'S' = hcp(n) > hcp(s) ? 'N' : 'S';
   const dummyOf = (x: Suit) => (longHand(x) === 'N' ? s : n);
-  const valueWithFit = (x: Suit) => pts + supportPoints(dummyOf(x), x) - hcp(dummyOf(x));
+  // high cards, plus dummy's shortness, plus declarer's extra trump length (+1 per trump beyond five)
+  const valueWithFit = (x: Suit) => {
+    const declarerHand = dummyOf(x) === n ? s : n;
+    return pts + supportPoints(dummyOf(x), x) - hcp(dummyOf(x)) + Math.max(0, lengths(declarerHand)[x] - 5);
+  };
   const suitLevel = (x: Suit): number => {
     const total = valueWithFit(x);
     const keys = keyCards(n, s, x);
@@ -243,7 +252,7 @@ export function chooseContract(n: Hand, s: Hand): ChosenContract {
   if (pts >= SLAM && aces >= 3) return { level: 6, strain: 'NT', declarer: strongHand };
   if (pts >= NT_GAME) {
     // game values: 3NT unless a minor fit with shortness and a suit wide open makes 5m the better game
-    if (minorFit && shortDummy && !stopped && valueWithFit(minorFit) >= 26) return { level: 5, strain: minorFit, declarer: longHand(minorFit) };
+    if (minorFit && !stopped && valueWithFit(minorFit) >= 26) return { level: 5, strain: minorFit, declarer: longHand(minorFit) };
     return { level: 3, strain: 'NT', declarer: strongHand };
   }
   if (minorFit) return { level: pts >= 21 ? 3 : 2, strain: minorFit, declarer: longHand(minorFit) };

@@ -1,8 +1,8 @@
 /**
  * The coach for Play the computer: live counts, in-play tips, and the after-hand debrief.
  */
-import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, cardLabel, tricksNeeded } from './cards';
-import { type PlayState, currentWinner, legalCards, playCard, playedCards, isMaster, isOver } from './play';
+import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, cardLabel, tricksNeeded, JACK } from './cards';
+import { type PlayState, beats, currentWinner, legalCards, playCard, playedCards, isMaster, isOver } from './play';
 import { ddTricks } from './dds';
 
 const sym = (s: Suit) => SUIT_SYMBOL[s];
@@ -58,13 +58,20 @@ export function tipFor(s: PlayState): string | null {
   const following = hand.some((c) => c.suit === led);
   if (!following) {
     if (safe) return 'Your side has this trick won. Throw away a card you won\u2019t need.';
-    if (s.trump && hand.some((c) => c.suit === s.trump)) return `You have no ${sym(led)} left, so you can ruff with a trump and win the trick.`;
+    if (s.trump && hand.some((c) => c.suit === s.trump && beats(c, win.card, led, s.trump))) return `You have no ${sym(led)} left, so you can ruff with a trump and win the trick.`;
+    if (s.trump && hand.some((c) => c.suit === s.trump)) return 'You can\u2019t win this trick even by ruffing. Discard a loser instead of wasting a trump.';
     return `You have no ${sym(led)}. Discard from a suit where your cards can\u2019t win tricks.`;
   }
   if (safe) return 'Your side has this trick won. Play low and save your high cards.';
   if (position === 4) return 'You play last: win as cheaply as you can, or play your lowest card if you can\u2019t win.';
   if (position === 2) return 'Playing second, low is usually right: the last player still has to commit. Exceptions: cover an honor with an honor, or win when it costs nothing.';
-  if (position === 3 && partnerOf(seat) !== win.seat) return 'Third to play: play high enough to beat what\u2019s showing, but no higher than you need.';
+  if (position === 3 && partnerOf(seat) !== win.seat) {
+    // leading toward an honor: when second hand plays low, the honor goes up now
+    const partnerLed = s.trick[0].seat === partnerOf(seat);
+    const unsupportedHonor = hand.some((c) => c.suit === led && c.rank >= JACK && !hand.some((d) => d.suit === led && d.rank === c.rank - 1));
+    if (partnerLed && unsupportedHonor) return 'You led toward this hand so the honor here could score. If it can win now, play it.';
+    return 'Third to play: play high enough to beat what\u2019s showing, but no higher than you need.';
+  }
   return null;
 }
 

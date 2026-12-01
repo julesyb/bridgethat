@@ -15,7 +15,13 @@ export function leadCardFromHolding(cards: Card[], vsNT: boolean): LeadAdvice {
   const lbl = rankLabel;
   if (n === 1) return { card: cs[0], accept: [], reason: 'A singleton: only one choice.' };
   if (r[0] === 14 && r[1] === 13) {
-    return { card: cs[0], accept: [cs[1]], reason: 'From ace-king, lead the ace (traditional). Some partnerships lead the king; both are fine if agreed.' };
+    return {
+      card: cs[0],
+      accept: vsNT && n >= 4 ? [cs[1], cs[3]] : [cs[1]],
+      reason: vsNT && n >= 4
+        ? 'From ace-king, the ace (or king, by agreement) is standard. Against notrump, fourth best is also common when you have no outside entry, to keep communication with partner.'
+        : 'From ace-king, lead the ace (traditional). Some partnerships lead the king; both are fine if agreed.',
+    };
   }
   // solid sequence of three touching cards headed by the J or better
   if (n >= 3 && r[0] >= 11 && r[1] === r[0] - 1 && r[2] === r[0] - 2)

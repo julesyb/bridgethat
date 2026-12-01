@@ -32,6 +32,7 @@ describe('bidding', () => {
     expect(openingBid(parseHand('AKQ5432.84.93.83')).call).toBe('3S');
     expect(openingBid(parseHand('AQ432.AJ432.K4.3')).call).toBe('1S');
     expect(openingBid(parseHand('KJ432.AQ987.32.4')).call).toBe('1S'); // 10 HCP, 5-5: Rule of 20
+    expect(openingBid(parseHand('AQ72.T642.KT4.A2')).call).toBe('1D'); // 4-4 majors, 3 diamonds 2 clubs
   });
   it('responds to 1NT', () => {
     expect(respondTo1NT(parseHand('KJ432.84.932.832')).call).toBe('2H');
@@ -89,6 +90,22 @@ describe('scoring', () => {
     expect(duplicateScore({ level: 4, strain: 'S', doubled: 1 }, 7, true)).toBe(-800);
     expect(duplicateScore({ level: 3, strain: 'C', doubled: 2 }, 9, false)).toBe(640);
     expect(toImps(420 - 170)).toBe(6);
+  });
+});
+
+describe('robots', () => {
+  it("don't cover an honor led from dummy's sequence", () => {
+    // South declares; North (dummy) leads the ♠Q from QJT9; East holds K32
+    const deal = {
+      N: parseHand('QJT9.432.432.432'),
+      E: parseHand('K32.AKQ5.765.765'),
+      S: parseHand('A87.J987.AKQ.AKQ'),
+      W: parseHand('654.T6.JT98.JT98'),
+    };
+    let s = newPlay(deal, 'NT', 'S');
+    s = { ...s, turn: 'N', leader: 'N' };
+    s = playCard(s, parseCard('SQ'));
+    expect(botCard(s)).toEqual(parseCard('S2'));
   });
 });
 
