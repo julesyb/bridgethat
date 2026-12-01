@@ -49,8 +49,8 @@ export const unit: Unit = {
         {
           kind: 'mcq',
           prompt: 'Which contract has the higher trick score?',
-          choices: ['5♦', '4♠', "They're the same"],
-          answer: 1,
+          choices: ['4♠', '5♦', "They're the same"],
+          answer: 0,
           explain: '4♠ = 4 x 30 = 120. 5♦ = 5 x 20 = 100. The spade contract scores more even though it needs one trick fewer. "5♦" is tempting because it is the higher bid, but bid level is not the same thing as points.',
         },
         {
@@ -144,8 +144,8 @@ export const unit: Unit = {
         {
           kind: 'mcq',
           prompt: 'Not vulnerable, you play in 2♠ and take 10 tricks. What is your score?',
-          choices: ['+420', '+170', '+120', '+110'],
-          answer: 1,
+          choices: ['+420', '+120', '+170', '+110'],
+          answer: 2,
           explain: 'Trick score 60 + partscore bonus 50 + two overtricks at 30 = 170. +420 is tempting because you took 10 tricks, but you only bid 2♠, so no game bonus.',
         },
         {
@@ -322,7 +322,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The catch: doubles',
-          body: 'All of this assumes nobody doubles. Opponents who sense a bad contract can double, and then undertricks get expensive fast. That is the next lesson.',
+          body: 'All of this assumes nobody doubles. Opponents who sense a bad contract can double, and then undertricks get expensive fast. The Doubled and Redoubled lesson covers that.',
         },
         {
           kind: 'number',
@@ -431,8 +431,8 @@ export const unit: Unit = {
         {
           kind: 'mcq',
           prompt: '1♥ redoubled, not vulnerable, made exactly. What is the score?',
-          choices: ['+230', '+520', '+160', '+420'],
-          answer: 1,
+          choices: ['+520', '+230', '+160', '+420'],
+          answer: 0,
           explain: 'Trick score 30 x 4 = 120, a game: 120 + 300 game bonus + 100 redoubled insult = 520. +230 would treat it as a partscore, which it stops being once the trick score reaches 100.',
         },
         { kind: 'drill', drill: 'score', count: 5 },
@@ -475,8 +475,8 @@ export const unit: Unit = {
         {
           kind: 'mcq',
           prompt: 'In that last example, their 4♠ (not vulnerable) was going to make for 420. Was your 5♦ doubled down 2 (-500) a good save?',
-          choices: ['Yes, you saved 80', 'No, you lost 80 more than defending would', 'It broke even'],
-          answer: 1,
+          choices: ['Yes, you saved 80', 'It broke even', 'No, you lost 80 more than defending would'],
+          answer: 2,
           explain: 'Defending costs 420; the save costs 500. You paid 80 for the privilege. That is why saves rarely pay at unfavorable vulnerability.',
         },
         {
@@ -517,8 +517,8 @@ export const unit: Unit = {
         {
           kind: 'mcq',
           prompt: 'Neither side vulnerable. Their 4♥ would make (420). Your 4♠ doubled goes down 3. Good save?',
-          choices: ['Good save: you lose less', 'Bad save: you lose 80 more'],
-          answer: 1,
+          choices: ['Bad save: you lose 80 more', 'Good save: you lose less'],
+          answer: 0,
           explain: 'Down 3 doubled not vulnerable = 500, versus 420 for defending. Down 2 (300) would have been a good save.',
         },
       ],
@@ -558,8 +558,8 @@ export const unit: Unit = {
         {
           kind: 'mcq',
           prompt: 'You have 60 below the line. The opponents bid and make 4♥. What happens to your 60?',
-          choices: ['It still counts toward your next game', 'It stays in your total but no longer counts toward game', 'It is erased entirely'],
-          answer: 1,
+          choices: ['It still counts toward your next game', 'It is erased entirely', 'It stays in your total but no longer counts toward game'],
+          answer: 2,
           explain: 'Their game ends the current game for everyone. Your 60 remains part of your total points but you start the next game from zero. "Erased" is too harsh; you keep the points.',
         },
         {
@@ -597,8 +597,8 @@ export const unit: Unit = {
         },
         {
           kind: 'truefalse',
-          statement: 'In rubber bridge, overtricks count toward game.',
-          answer: false,
+          statement: 'In rubber bridge, overtricks are scored above the line, so they never count toward game.',
+          answer: true,
           explain: 'Overtricks go above the line. Only contracted tricks go below the line toward game, the same principle as duplicate.',
         },
       ],

@@ -336,7 +336,7 @@ export const unit: Unit = {
           hand: "KQJ.QJ7.QJ64.J53",
           choices: ["Upgrade it", "Count it as exactly 13", "Downgrade it"],
           answer: 2,
-          explain: "It's 4-3-3-3 with eight queens and jacks and no aces: classic quack-heavy junk. You'd still open (13 is plenty), but treat it as a minimum. Counting it at face value overrates it.",
+          explain: "It's 4-3-3-3 with seven queens and jacks and no aces: classic quack-heavy junk. You'd still open (13 is plenty), but treat it as a minimum. Counting it at face value overrates it.",
         },
         {
           kind: 'teach',

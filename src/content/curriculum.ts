@@ -25,6 +25,10 @@ export function findLesson(id: string): { lesson: Lesson; unit: Unit } | null {
   return null;
 }
 
+export function findUnitOfLesson(lessonId: string): Unit | null {
+  return units.find((u) => u.lessons.some((l) => l.id === lessonId)) ?? null;
+}
+
 export function findUnit(id: string): Unit | null {
   return units.find((u) => u.id === id) ?? null;
 }
@@ -84,7 +88,10 @@ export function drillLesson(drill: DrillId): Lesson | null {
 export function drillUnlocked(p: Progress, drill: DrillId): boolean {
   if (p.unlockAll) return true;
   const l = drillLesson(drill);
-  return !l || lessonDone(p, l.id);
+  if (!l || lessonDone(p, l.id)) return true;
+  // Quick Start skips some lessons: passing that unit's Final Test unlocks its drills too.
+  const u = findUnitOfLesson(l.id);
+  return !!u && unitTestPassed(p, u.id);
 }
 
 /** SRS keys of every question in a lesson. */
