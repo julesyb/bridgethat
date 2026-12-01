@@ -236,7 +236,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The Rule of 20",
-          body: "For borderline hands, add your HCP to the number of cards in your two longest suits. If the total is **20 or more**, the hand is worth opening. In this course we use it for hands with 11 HCP; with 12+ you open anyway.",
+          body: "For borderline hands, add your HCP to the number of cards in your two longest suits. If the total is **20 or more**, the hand is worth opening. Use it for hands with 10 or 11 HCP; with 12+ you open anyway, and with 9 or fewer you don't open at the one level.",
           tip: "HCP + two longest suits ≥ 20 → open.",
         },
         {

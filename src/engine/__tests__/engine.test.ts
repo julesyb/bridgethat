@@ -31,6 +31,7 @@ describe('bidding', () => {
     expect(openingBid(parseHand('KQJ432.84.932.83')).call).toBe('2S');
     expect(openingBid(parseHand('AKQ5432.84.93.83')).call).toBe('3S');
     expect(openingBid(parseHand('AQ432.AJ432.K4.3')).call).toBe('1S');
+    expect(openingBid(parseHand('KJ432.AQ987.32.4')).call).toBe('1S'); // 10 HCP, 5-5: Rule of 20
   });
   it('responds to 1NT', () => {
     expect(respondTo1NT(parseHand('KJ432.84.932.832')).call).toBe('2H');

@@ -38,10 +38,10 @@ export function openingBid(hand: Hand): Advice {
       ambiguous: !!fiveMajor,
     };
   }
-  const opens = p >= 12 || (p >= 11 && ruleOf20(hand));
+  const opens = p >= 12 || (p >= 10 && ruleOf20(hand));
   if (opens) {
     const r = oneLevelSuit(hand);
-    const edge = p === 11 ? ' (Rule of 20 says open)' : '';
+    const edge = p < 12 ? ' (Rule of 20 says open)' : '';
     return { ...r, reason: `${p} HCP${edge}. ${r.reason}` };
   }
   // weak hands
