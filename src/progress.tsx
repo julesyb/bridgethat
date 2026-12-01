@@ -22,6 +22,11 @@ export interface Progress {
   unlockAll: boolean;
   theme: ThemePref;
   haptics: boolean;
+  sounds: boolean;
+  /** coach tips while playing hands */
+  tips: boolean;
+  /** 1 = standard, 1.15 = large, 1.3 = extra large */
+  textScale: number;
   xp: number;
   xpByDay: Record<string, number>;
   streak: number;
@@ -49,6 +54,9 @@ export const freshProgress = (): Progress => ({
   unlockAll: false,
   theme: 'system',
   haptics: true,
+  sounds: true,
+  tips: true,
+  textScale: 1,
   xp: 0,
   xpByDay: {},
   streak: 0,

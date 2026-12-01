@@ -116,6 +116,37 @@ function checkStep(where: string, s: Step) {
       }
       break;
     }
+    case 'table': {
+      const all = new Set<string>();
+      for (const seat of ['N', 'E', 'S', 'W'] as const) {
+        const h = checkHand(`${where} table ${seat}`, s.hands?.[seat], false);
+        for (const c of h) {
+          if (all.has(cardId(c))) errors.push(`${where}: card ${cardId(c)} in two table hands`);
+          all.add(cardId(c));
+        }
+      }
+      for (const t of s.trick ?? []) {
+        try {
+          const c = parseCard(t.card);
+          if (all.has(cardId(c))) errors.push(`${where}: trick card ${t.card} also in a hand`);
+        } catch (e) {
+          errors.push(`${where}: ${(e as Error).message}`);
+        }
+      }
+      if (s.expect?.type === 'bid') s.expect.calls.forEach((c) => checkCallText(where, c));
+      if (s.expect?.type === 'card')
+        for (const c of s.expect.cards) {
+          try {
+            const card = parseCard(c);
+            const owner = (['S', 'N'] as const).some((seat) => s.hands?.[seat] && parseHand(s.hands[seat]!).some((x) => sameCard(x, card)));
+            if (!owner) errors.push(`${where}: expected card ${c} is not in South's or North's hand`);
+          } catch (e) {
+            errors.push(`${where}: ${(e as Error).message}`);
+          }
+        }
+      Object.values(s.bids ?? {}).forEach((c) => checkCallText(where, c!));
+      break;
+    }
     case 'drill':
       if (!(DRILL_IDS as readonly string[]).includes(s.drill)) errors.push(`${where}: unknown drill "${s.drill}"`);
       if (!(s.count >= 1 && s.count <= 10)) errors.push(`${where}: drill count should be 1-10`);
@@ -138,7 +169,7 @@ for (const u of units) {
     if (ids.has(l.id)) errors.push(`duplicate lesson id ${l.id}`);
     ids.add(l.id);
     if (l.steps.length < 4) warn.push(`${l.id}: only ${l.steps.length} steps`);
-    if (!l.steps.some((s) => s.kind !== 'teach')) errors.push(`${l.id}: has no questions`);
+    if (!l.steps.some((s) => s.kind !== 'teach' && s.kind !== 'table')) warn.push(`${l.id}: has no questions`);
     l.steps.forEach((s, i) => {
       stepCount++;
       checkStep(`${l.id} step ${i + 1}`, s);

@@ -33,7 +33,7 @@ export function findUnit(id: string): Unit | null {
   return units.find((u) => u.id === id) ?? null;
 }
 
-export const isQuestion = (s: Step) => s.kind !== 'teach' && s.kind !== 'drill';
+export const isQuestion = (s: Step) => s.kind !== 'teach' && s.kind !== 'drill' && s.kind !== 'table';
 
 export function lessonDone(p: Progress, id: string) {
   return !!p.lessons[id]?.done;

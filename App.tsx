@@ -3,40 +3,42 @@ import { BackHandler, Pressable, Text, useColorScheme, View } from 'react-native
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFonts, LibreBaskerville_400Regular, LibreBaskerville_400Regular_Italic, LibreBaskerville_700Bold } from '@expo-google-fonts/libre-baskerville';
-import { Barlow_400Regular, Barlow_500Medium, Barlow_600SemiBold, Barlow_700Bold } from '@expo-google-fonts/barlow';
-import { ThemeContext, dark, light, font, useTheme } from './src/ui/theme';
+import { useFonts, Lexend_400Regular, Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold } from '@expo-google-fonts/lexend';
+import { ThemeContext, dark, light, font, size, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { Home, type HomeAction } from './src/screens/Home';
 import { Learn } from './src/screens/Learn';
-import { Modes, type ModeAction } from './src/screens/Modes';
+import { Practice } from './src/screens/Practice';
+import { Play } from './src/screens/Play';
 import { Stats } from './src/screens/Stats';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
 import { Onboarding } from './src/screens/Onboarding';
+import { InSubPage } from './src/ui/Screen';
 import { Player, type SessionResult } from './src/screens/Player';
 import { Results } from './src/screens/Results';
 import { PlayHand } from './src/screens/PlayHand';
-import { IconBrowse, IconHome, IconLearn, IconModes, IconSettings, IconStats } from './src/ui/icons';
+import { IconCards, IconHome, IconLearn, IconModes, IconPerson } from './src/ui/icons';
 import { lessonSession, unitTestSession, testOutSession, placementSession, roundSession, dailySession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-type Tab = 'home' | 'learn' | 'modes' | 'stats' | 'browse' | 'settings';
+type Tab = 'home' | 'learn' | 'practice' | 'play' | 'me';
 type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
   | { type: 'play' }
+  | { type: 'glossary' }
+  | { type: 'settings' }
   | null;
 
 const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
   { id: 'home', label: 'Home', Icon: IconHome },
   { id: 'learn', label: 'Learn', Icon: IconLearn },
-  { id: 'modes', label: 'Modes', Icon: IconModes },
-  { id: 'stats', label: 'Stats', Icon: IconStats },
-  { id: 'browse', label: 'Browse', Icon: IconBrowse },
-  { id: 'settings', label: 'Settings', Icon: IconSettings },
+  { id: 'practice', label: 'Practice', Icon: IconModes },
+  { id: 'play', label: 'Play', Icon: IconCards },
+  { id: 'me', label: 'Me', Icon: IconPerson },
 ];
 
 function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
@@ -48,13 +50,33 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
         {TABS.map(({ id, label, Icon }) => {
           const on = id === tab;
           return (
-            <Pressable key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', paddingTop: 10, paddingBottom: 10 }}>
-              {on ? <View style={{ position: 'absolute', top: 0, width: 30, height: 3, borderRadius: 2, backgroundColor: c.gold }} /> : null}
-              <Icon color={on ? c.ink : c.muted} size={23} />
-              <Text style={{ fontFamily: on ? font.bold : font.semibold, fontSize: 10.5, letterSpacing: 0.8, textTransform: 'uppercase', color: on ? c.ink : c.muted, marginTop: 3 }}>{label}</Text>
+            <Pressable key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 8, minHeight: 60 }}>
+              <View style={{ paddingHorizontal: 16, paddingVertical: 4, borderRadius: 999, backgroundColor: on ? c.primarySoft : 'transparent' }}>
+                <Icon color={on ? c.primary : c.inkSoft} size={24} />
+              </View>
+              <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.tiny - 1, color: on ? c.ink : c.inkSoft, marginTop: 3 }}>{label}</Text>
             </Pressable>
           );
         })}
+      </View>
+    </View>
+  );
+}
+
+/** A pushed sub-page with a back button (used for Settings and Glossary). */
+function Sub({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.bg }}>
+        <Pressable onPress={onBack} accessibilityLabel="Back" style={{ padding: 10, minHeight: 48, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.primary }}>{'\u2039'} Back</Text>
+        </Pressable>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, marginLeft: 6 }}>{title}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <InSubPage.Provider value>{children}</InSubPage.Provider>
       </View>
     </View>
   );
@@ -95,12 +117,8 @@ function Main() {
     else if (a.type === 'round') start(() => roundSession(p, a.count, a.diff));
     else if (a.type === 'daily') start(() => dailySession(p));
     else if (a.type === 'tab') setTab(a.tab as Tab);
-  };
-  const onMode = (a: ModeAction) => {
-    if (a.type === 'play') setOverlay({ type: 'play' });
-    else if (a.type === 'daily') start(() => dailySession(p));
-    else if (a.type === 'review') start(() => reviewSession(p));
-    else start(() => drillSession(a.drill));
+    else if (a.type === 'play') setOverlay({ type: 'play' });
+    else if (a.type === 'drill') start(() => drillSession(a.drill));
   };
 
   useEffect(() => {
@@ -120,15 +138,16 @@ function Main() {
   if (overlay?.type === 'results')
     return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
   if (overlay?.type === 'play') return <PlayHand onExit={() => setOverlay(null)} />;
+  if (overlay?.type === 'glossary') return <Sub title="Glossary" onBack={() => setOverlay(null)}><Browse openLesson={(id) => start(() => lessonSession(p, id))} /></Sub>;
+  if (overlay?.type === 'settings') return <Sub title="Settings" onBack={() => setOverlay(null)}><Settings /></Sub>;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {tab === 'home' && <Home go={onHome} />}
       {tab === 'learn' && <Learn go={onHome} />}
-      {tab === 'modes' && <Modes go={onMode} />}
-      {tab === 'stats' && <Stats />}
-      {tab === 'browse' && <Browse openLesson={(id) => start(() => lessonSession(p, id))} />}
-      {tab === 'settings' && <Settings />}
+      {tab === 'practice' && <Practice go={onHome} />}
+      {tab === 'play' && <Play onComputer={() => setOverlay({ type: 'play' })} />}
+      {tab === 'me' && <Stats openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
       <TabBar tab={tab} setTab={setTab} />
     </View>
   );
@@ -139,15 +158,8 @@ function Themed() {
   const scheme = useColorScheme();
   const isDark = p.theme === 'dark' || (p.theme === 'system' && scheme === 'dark');
   const palette = useMemo(() => (isDark ? dark : light), [isDark]);
-  const [fontsLoaded] = useFonts({
-    LibreBaskerville_400Regular,
-    LibreBaskerville_400Regular_Italic,
-    LibreBaskerville_700Bold,
-    Barlow_400Regular,
-    Barlow_500Medium,
-    Barlow_600SemiBold,
-    Barlow_700Bold,
-  });
+  const [fontsLoaded] = useFonts({ Lexend_400Regular, Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold });
+  applyTextScale(p.textScale ?? 1);
   const show = fontsLoaded && ready;
   useEffect(() => {
     if (show) SplashScreen.hideAsync().catch(() => {});
@@ -156,7 +168,7 @@ function Themed() {
   return (
     <ThemeContext.Provider value={palette}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Main />
+      <Main key={`scale-${p.textScale}`} />
     </ThemeContext.Provider>
   );
 }

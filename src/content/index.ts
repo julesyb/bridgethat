@@ -1,4 +1,5 @@
 import type { Unit } from './types';
+import { takeYourSeat } from './units/u01-take-your-seat';
 import { unit as u01_basics } from './units/u01-basics';
 import { unit as u02_evaluation } from './units/u02-evaluation';
 import { unit as u03_auction } from './units/u03-auction';
@@ -15,7 +16,7 @@ import { unit as u13_conventions } from './units/u13-conventions';
 import { unit as u14_advanced_play } from './units/u14-advanced-play';
 
 export const units: Unit[] = [
-  u01_basics,
+  { ...u01_basics, lessons: [takeYourSeat, ...u01_basics.lessons] },
   u02_evaluation,
   u03_auction,
   u04_openings,

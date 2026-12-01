@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Card, Rich } from '../ui/kit';
-import { font, useTheme } from '../ui/theme';
+import { font, size, useTheme } from '../ui/theme';
 import { CardFace, CardHand } from '../ui/bridge';
 import { IconClose } from '../ui/icons';
 import { dealUntil, hcp, SUITS, SUIT_SYMBOL, suitCards, type Card as C, type Seat, type Deal, sameCard } from '../engine/cards';
@@ -11,7 +11,7 @@ import { chooseContract } from '../engine/bidding';
 import { newPlay, playCard, botCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { duplicateScore, contractLabel } from '../engine/scoring';
 import { addXp, useProgress } from '../progress';
-import { buzz } from '../ui/haptics';
+import { cue } from '../ui/feedback';
 
 function newDeal(): { deal: Deal; level: number; strain: 'C' | 'D' | 'H' | 'S' | 'NT' } {
   const deal = dealUntil(Math.random, (d) => hcp(d.N) + hcp(d.S) >= 22 && hcp(d.S) >= hcp(d.N))!;
@@ -60,7 +60,7 @@ export function PlayHand({ onExit }: { onExit: () => void }) {
     if (isOver(st) && !recorded) {
       setRecorded(true);
       const made = st.declarerTricks >= need;
-      buzz(made ? 'right' : 'wrong', p.haptics);
+      cue(made ? 'right' : 'wrong', p);
       update((x) => addXp({ ...x, hands: { played: x.hands.played + 1, made: x.hands.made + (made ? 1 : 0) } }, made ? 20 : 8));
     }
   }, [st, recorded, need, p.haptics, update]);
@@ -71,7 +71,7 @@ export function PlayHand({ onExit }: { onExit: () => void }) {
   const legal = myTurn ? legalCards(st.hands[st.turn], st.trick) : [];
   const play = (card: C) => {
     if (!myTurn || !legal.some((l) => sameCard(l, card))) return;
-    buzz('tap', p.haptics);
+    cue('card', p);
     setSt((s) => playCard(s, card));
   };
   const redeal = () => {
@@ -92,7 +92,7 @@ export function PlayHand({ onExit }: { onExit: () => void }) {
   const contract = { level: setup.level, strain: setup.strain, doubled: 0 as const };
   const label = contractLabel(contract);
   const seatLabel = (s: Seat, name: string) => (
-    <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1.4, color: st.turn === s && !isOver(st) && !pause ? c.gold : '#F4EFE6', opacity: st.turn === s ? 1 : 0.8, textAlign: 'center', marginVertical: 4 }}>
+    <Text style={{ fontFamily: font.bold, fontSize: size.tiny, color: st.turn === s && !isOver(st) && !pause ? c.primary : '#F4EFE6', opacity: st.turn === s ? 1 : 0.8, textAlign: 'center', marginVertical: 4 }}>
       {name}
       {lastWinner === s ? '  • wins trick' : ''}
     </Text>
@@ -113,29 +113,29 @@ export function PlayHand({ onExit }: { onExit: () => void }) {
 
   const made = st.declarerTricks >= need;
   const score = duplicateScore(contract, st.declarerTricks, false);
-  const symColor = setup.strain === 'H' || setup.strain === 'D' ? c.redSuit : c.ink;
+  const symColor = setup.strain === 'H' || setup.strain === 'D' ? c.heart : c.ink;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <Pressable onPress={onExit} style={{ padding: 8, width: 44 }} accessibilityLabel="Close">
-          <IconClose color={c.muted} />
+          <IconClose color={c.inkSoft} />
         </Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.serif, fontSize: 20, color: c.ink }}>
+          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
             {setup.level}
             <Text style={{ color: symColor }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text> by South
           </Text>
-          <Text style={{ fontFamily: font.medium, fontSize: 14, color: c.goldText }}>
+          <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.primary }}>
             Won {st.declarerTricks} {'·'} Need {need} {'·'} Lost {st.defenderTricks}
           </Text>
         </View>
         <View style={{ width: 44 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40 + insets.bottom, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-        <View style={{ backgroundColor: c.felt, borderRadius: 18, padding: 10 }}>
+        <View style={{ backgroundColor: c.table, borderRadius: 18, padding: 10 }}>
           {seatLabel('N', 'North (dummy)')}
-          <CardHand cards={st.hands.N} small isEnabled={(cd) => st.turn === 'N' && legal.some((l) => sameCard(l, cd))} onPick={play} />
+          <CardHand cards={st.hands.N} small isEnabled={(cd) => st.turn === 'N' && legal.some((l) => sameCard(l, cd))} isDimmed={(cd) => myTurn && st.turn === 'N' && !legal.some((l) => sameCard(l, cd))} onPick={play} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingHorizontal: 4 }}>
             <View style={{ alignItems: 'center' }}>
               {seatLabel('W', 'West')}
@@ -149,23 +149,23 @@ export function PlayHand({ onExit }: { onExit: () => void }) {
           <View style={{ height: 170, marginVertical: 4, maxWidth: 280, width: '100%', alignSelf: 'center' }}>
             {showTrick.map((pc) => (
               <View key={pc.seat} style={[{ position: 'absolute' }, pos[pc.seat]]}>
-                <CardFace card={pc.card} ring={lastWinner === pc.seat ? c.gold : undefined} />
+                <CardFace card={pc.card} ring={lastWinner === pc.seat ? c.primary : undefined} />
               </View>
             ))}
           </View>
           {seatLabel('S', 'South (you)')}
-          <CardHand cards={st.hands.S} isEnabled={(cd) => st.turn === 'S' && legal.some((l) => sameCard(l, cd))} onPick={play} />
-          <Text style={{ fontFamily: font.medium, fontSize: 14, color: '#F4EFE6', textAlign: 'center', marginTop: 10, opacity: 0.85 }}>
+          <CardHand cards={st.hands.S} isEnabled={(cd) => st.turn === 'S' && legal.some((l) => sameCard(l, cd))} isDimmed={(cd) => myTurn && st.turn === 'S' && !legal.some((l) => sameCard(l, cd))} onPick={play} />
+          <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: '#F4EFE6', textAlign: 'center', marginTop: 10, opacity: 0.85 }}>
             {isOver(st) ? 'Hand over' : planOpen ? '' : myTurn ? `Your turn: play from ${st.turn === 'N' ? "dummy (North)" : 'your hand'}` : 'Robots thinking...'}
           </Text>
         </View>
 
         {planOpen ? (
           <Card style={{ marginTop: 14 }}>
-            <Text style={{ fontFamily: font.serif, fontSize: 22, color: c.ink }}>Plan before trick one</Text>
+            <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>Plan before trick one</Text>
             <Rich
               text={`You need **${need} tricks** in ${label}. Sure winners right now: ${SUITS.map((s, i) => `${SUIT_SYMBOL[s]} ${plan[i]}`).join(', ')} = **${plan.reduce((a, b) => a + b, 0)}**.\n${setup.strain === 'NT' ? 'Count winners, then find the suit that can make up the difference.' : 'Count losers too. Can you ruff some in dummy, or discard them on extra winners? Draw trumps when it is safe.'}\nWest makes the opening lead. You play both your hand and dummy.`}
-              style={{ fontSize: 16, marginTop: 6 }}
+              style={{ fontSize: size.small, marginTop: 6 }}
             />
             <View style={{ marginTop: 14 }}>
               <Btn title="Start play" onPress={() => setPlanOpen(false)} />
@@ -175,8 +175,8 @@ export function PlayHand({ onExit }: { onExit: () => void }) {
 
         {isOver(st) ? (
           <Card style={{ marginTop: 14 }}>
-            <Text style={{ fontFamily: font.serif, fontSize: 26, color: made ? c.good : c.ink }}>{made ? (st.declarerTricks > need ? `Made with ${st.declarerTricks - need} over` : 'Contract made') : `Down ${need - st.declarerTricks}`}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: 16, color: c.muted, marginTop: 4 }}>
+            <Text style={{ fontFamily: font.display, fontSize: size.title, color: made ? c.good : c.ink }}>{made ? (st.declarerTricks > need ? `Made with ${st.declarerTricks - need} over` : 'Contract made') : `Down ${need - st.declarerTricks}`}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4 }}>
               {st.declarerTricks} tricks. Score {score > 0 ? '+' : ''}
               {score} (not vulnerable).
             </Text>

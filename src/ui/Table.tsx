@@ -1,0 +1,168 @@
+/**
+ * The card table. You always sit South. Partner sits North, opponents East and West.
+ * Used for in-seat lessons, deal diagrams and Play a Hand.
+ */
+import type { ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { font, radius, size, useTheme } from './theme';
+import { CallText, CardFace, FanHand, HandView } from './bridge';
+import { parseHand, parseCard, type Card, type Seat, sameCard } from '../engine/cards';
+
+export const ROLE: Record<Seat, string> = { N: 'Partner', E: 'Opponent', S: 'You', W: 'Opponent' };
+export const SEAT_NAME: Record<Seat, string> = { N: 'North', E: 'East', S: 'South', W: 'West' };
+
+type HandInput = string | Card[] | undefined;
+
+function toCards(h: HandInput): Card[] | null {
+  if (h === undefined) return null;
+  if (typeof h !== 'string') return h;
+  try {
+    return parseHand(h);
+  } catch {
+    return null;
+  }
+}
+
+export interface TableProps {
+  hands?: Partial<Record<Seat, HandInput>>;
+  hidden?: Partial<Record<Seat, number>>;
+  trick?: { seat: Seat; card: Card | string }[];
+  bids?: Partial<Record<Seat, string>>;
+  contract?: string;
+  centerNote?: string;
+  highlight?: Seat[];
+  /** Seat that is "on turn" (small dot). */
+  turn?: Seat;
+  winner?: Seat | null;
+  onSeat?: (s: Seat) => void;
+  onCard?: (seat: Seat, c: Card) => void;
+  isEnabled?: (seat: Seat, c: Card) => boolean;
+  isDimmed?: (seat: Seat, c: Card) => boolean;
+  ringFor?: (seat: Seat, c: Card) => string | undefined;
+  /** Show East/West face-up hands as compact text (narrow screens). */
+  compactSides?: boolean;
+  footer?: ReactNode;
+}
+
+function SeatTag({ seat, highlight, turn, bid, onPress, winner }: { seat: Seat; highlight?: boolean; turn?: boolean; bid?: string; onPress?: () => void; winner?: boolean }) {
+  const c = useTheme();
+  const you = seat === 'S';
+  const side = seat === 'E' || seat === 'W';
+  const partner = seat === 'N';
+  const dot = you ? c.primary : partner ? c.primary : c.inkSoft;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityLabel={`${SEAT_NAME[seat]} (${ROLE[seat]})`}
+      style={{ alignItems: 'center', gap: 4 }}
+    >
+      <View style={{ flexDirection: side ? 'column' : 'row', alignItems: 'center', gap: side ? 2 : 6, backgroundColor: highlight ? c.accentSoft : c.surface, borderRadius: side ? 16 : radius.chip, paddingVertical: side ? 8 : 5, paddingLeft: side ? 8 : 6, paddingRight: side ? 8 : 12, minWidth: side ? 64 : undefined, minHeight: 44, justifyContent: 'center', borderWidth: highlight ? 2 : 1, borderColor: highlight ? c.accent : c.line }}>
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: you || partner ? c.primarySoft : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 11, color: dot }}>{seat}</Text>
+        </View>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.ink }}>{ROLE[seat]}</Text>
+        {turn ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.accent }} /> : null}
+        {winner ? <Text style={{ fontFamily: font.medium, fontSize: 11, color: c.accent }}>won</Text> : null}
+      </View>
+      {bid ? (
+        <View style={{ backgroundColor: c.surface, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 2, borderWidth: 1, borderColor: c.line }}>
+          <CallText call={bid} size={15} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function Backs({ n, vertical }: { n: number; vertical?: boolean }) {
+  const c = useTheme();
+  return (
+    <View style={{ flexDirection: vertical ? 'column' : 'row' }}>
+      {Array.from({ length: Math.min(n, 13) }).map((_, i) => (
+        <View key={i} style={{ width: vertical ? 26 : 16, height: vertical ? 16 : 26, borderRadius: 3, backgroundColor: c.cardBack, borderWidth: 1, borderColor: c.cardFace, marginLeft: !vertical && i ? -8 : 0, marginTop: vertical && i ? -10 : 0 }} />
+      ))}
+    </View>
+  );
+}
+
+export function Table(props: TableProps) {
+  const c = useTheme();
+  const { hands = {}, hidden = {}, trick = [], bids = {}, highlight = [] } = props;
+  const cards = (s: Seat) => toCards(hands[s]);
+  const tag = (s: Seat) => (
+    <SeatTag seat={s} highlight={highlight.includes(s)} turn={props.turn === s} bid={bids[s]} winner={props.winner === s} onPress={props.onSeat ? () => props.onSeat!(s) : undefined} />
+  );
+  const sideHand = (s: Seat) => {
+    const cs = cards(s);
+    if (cs) return <HandView hand={handString(cs)} compact />;
+    if (hidden[s]) return <Backs n={hidden[s]!} vertical />;
+    return null;
+  };
+  const pos: Record<Seat, object> = {
+    N: { left: '50%', marginLeft: -23, top: 6 },
+    S: { left: '50%', marginLeft: -23, bottom: 6 },
+    W: { left: 10, top: '50%', marginTop: -33 },
+    E: { right: 10, top: '50%', marginTop: -33 },
+  };
+  const north = cards('N');
+  const south = cards('S');
+  return (
+    <View style={{ gap: 8 }}>
+      {/* North */}
+      <View style={{ alignItems: 'center', gap: 6 }}>
+        {tag('N')}
+        {north ? (
+          <FanHand cards={north} small maxWidth={360} onPick={props.onCard ? (cd) => props.onCard!('N', cd) : undefined} isEnabled={props.isEnabled ? (cd) => props.isEnabled!('N', cd) : undefined} isDimmed={props.isDimmed ? (cd) => props.isDimmed!('N', cd) : undefined} ringFor={props.ringFor ? (cd) => props.ringFor!('N', cd) : undefined} />
+        ) : hidden.N ? (
+          <Backs n={hidden.N} />
+        ) : null}
+      </View>
+      {/* West | table | East */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ alignItems: 'center', gap: 6, width: props.compactSides && cards('W') ? 96 : 70 }}>
+          {tag('W')}
+          {sideHand('W')}
+        </View>
+        <View style={{ flex: 1, height: 170, backgroundColor: c.table, borderRadius: 28, borderWidth: 3, borderColor: c.tableRim, overflow: 'hidden' }}>
+          {props.contract || props.centerNote ? (
+            <View style={{ position: 'absolute', left: 0, right: 0, top: '50%', marginTop: -16, alignItems: 'center' }}>
+              {props.contract ? <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, opacity: trick.length ? 0.25 : 0.8 }}>{props.contract}</Text> : null}
+              {props.centerNote ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, opacity: trick.length ? 0.25 : 1 }}>{props.centerNote}</Text> : null}
+            </View>
+          ) : null}
+          {trick.map((t) => {
+            const card = typeof t.card === 'string' ? parseCard(t.card) : t.card;
+            return (
+              <View key={t.seat} style={[{ position: 'absolute' }, pos[t.seat]]}>
+                <CardFace card={card} ring={props.winner === t.seat ? c.accent : undefined} />
+              </View>
+            );
+          })}
+        </View>
+        <View style={{ alignItems: 'center', gap: 6, width: props.compactSides && cards('E') ? 96 : 70 }}>
+          {tag('E')}
+          {sideHand('E')}
+        </View>
+      </View>
+      {/* South */}
+      <View style={{ alignItems: 'center', gap: 4 }}>
+        {south ? (
+          <FanHand cards={south} onPick={props.onCard ? (cd) => props.onCard!('S', cd) : undefined} isEnabled={props.isEnabled ? (cd) => props.isEnabled!('S', cd) : undefined} isDimmed={props.isDimmed ? (cd) => props.isDimmed!('S', cd) : undefined} ringFor={props.ringFor ? (cd) => props.ringFor!('S', cd) : undefined} />
+        ) : hidden.S ? (
+          <Backs n={hidden.S} />
+        ) : null}
+        {tag('S')}
+      </View>
+      {props.footer}
+    </View>
+  );
+}
+
+function handString(cs: Card[]): string {
+  const r = (n: number) => '23456789TJQKA'[n - 2];
+  return (['S', 'H', 'D', 'C'] as const).map((s) => cs.filter((x) => x.suit === s).sort((a, b) => b.rank - a.rank).map((x) => r(x.rank)).join('') || '-').join('.');
+}
+
+export function cardIn(list: string[], c: Card): boolean {
+  return list.some((x) => sameCard(parseCard(x), c));
+}

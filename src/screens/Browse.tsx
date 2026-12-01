@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Card, Rich, Seg, Title } from '../ui/kit';
-import { font, useTheme } from '../ui/theme';
+import { font, size, useTheme } from '../ui/theme';
 import { glossary } from '../content/glossary';
 import { units } from '../content/index';
 import { useProgress } from '../progress';
@@ -31,15 +31,15 @@ export function Browse({ openLesson }: { openLesson: (id: string) => void }) {
             value={q}
             onChangeText={setQ}
             placeholder="Search terms..."
-            placeholderTextColor={c.muted}
-            style={{ backgroundColor: c.surface, borderRadius: 12, borderWidth: 1, borderColor: c.line, padding: 12, fontSize: 17, fontFamily: font.regular, color: c.ink, marginBottom: 8 }}
+            placeholderTextColor={c.inkSoft}
+            style={{ backgroundColor: c.surface, borderRadius: 12, borderWidth: 1, borderColor: c.line, padding: 12, fontSize: size.body, fontFamily: font.regular, color: c.ink, marginBottom: 8 }}
           />
-          <Text style={{ fontFamily: font.regular, color: c.muted, fontSize: 14, marginBottom: 6 }}>{terms.length} terms</Text>
+          <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.tiny, marginBottom: 6 }}>{terms.length} terms</Text>
           <Card>
             {terms.map((g, i) => (
               <View key={g.term} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
-                <Text style={{ fontFamily: font.bold, fontSize: 17, color: c.ink }}>{g.term}</Text>
-                <Rich text={g.definition} style={{ fontSize: 16, color: c.muted, lineHeight: 22 }} />
+                <Text style={{ fontFamily: font.bold, fontSize: size.body, color: c.ink }}>{g.term}</Text>
+                <Rich text={g.definition} style={{ fontSize: size.small, color: c.inkSoft, lineHeight: 22 }} />
               </View>
             ))}
           </Card>
@@ -47,7 +47,7 @@ export function Browse({ openLesson }: { openLesson: (id: string) => void }) {
       ) : (
         units.map((u) => (
           <View key={u.id} style={{ marginBottom: 14 }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 13, letterSpacing: 1.6, color: c.muted, textTransform: 'uppercase', marginBottom: 6, marginTop: 8 }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.inkSoft, marginBottom: 6, marginTop: 8 }}>
               Unit {u.number} · {u.title}
             </Text>
             <Card pad={4}>
@@ -55,11 +55,11 @@ export function Browse({ openLesson }: { openLesson: (id: string) => void }) {
                 const open = lessonUnlocked(p, l.id);
                 return (
                   <Pressable key={l.id} disabled={!open} onPress={() => openLesson(l.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.line, opacity: open ? 1 : 0.5 }}>
-                    <View style={{ width: 22, alignItems: 'center' }}>{lessonDone(p, l.id) ? <IconCheck color={c.good} size={18} /> : open ? null : <IconLock color={c.muted} size={16} />}</View>
+                    <View style={{ width: 22, alignItems: 'center' }}>{lessonDone(p, l.id) ? <IconCheck color={c.good} size={18} /> : open ? null : <IconLock color={c.inkSoft} size={16} />}</View>
                     <View style={{ flex: 1 }}>
-                      <Rich text={l.title} style={{ fontFamily: font.semibold, fontSize: 16 }} />
+                      <Rich text={l.title} style={{ fontFamily: font.semibold, fontSize: size.small }} />
                     </View>
-                    {l.core ? <Text style={{ fontFamily: font.bold, fontSize: 10, letterSpacing: 1, color: c.goldText }}>QUICK</Text> : null}
+                    {l.core ? <Text style={{ fontFamily: font.bold, fontSize: 10, color: c.primary }}>QUICK</Text> : null}
                   </Pressable>
                 );
               })}

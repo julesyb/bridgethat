@@ -11,7 +11,9 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.jbi.bridgethat",
-      "associatedDomains": ["applinks:bridgethat.app"],
+      "associatedDomains": [
+        "applinks:bridgethat.app"
+      ],
       "infoPlist": {
         "CFBundleDisplayName": "Bridge That",
         "ITSAppUsesNonExemptEncryption": false
@@ -23,19 +25,27 @@
         "NSPrivacyAccessedAPITypes": [
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
-            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
           },
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
-            "NSPrivacyAccessedAPITypeReasons": ["C617.1"]
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
           },
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
-            "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
           },
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
-            "NSPrivacyAccessedAPITypeReasons": ["E174.1"]
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1"
+            ]
           }
         ]
       }
@@ -52,8 +62,16 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "https", "host": "bridgethat.app" }],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "data": [
+            {
+              "scheme": "https",
+              "host": "bridgethat.app"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ],
       "predictiveBackGestureEnabled": false
@@ -75,9 +93,13 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#F4EFE6",
-          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#1C1B22" }
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#1C1B22"
+          }
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "extra": {
       "eas": {}

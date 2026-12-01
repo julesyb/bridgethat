@@ -1,21 +1,21 @@
-/** Bridge-specific visuals: hands, deal diagrams, auctions, the bidding box and card faces. */
-import React, { useState } from 'react';
-import { Pressable, Text, View, ViewStyle, StyleProp } from 'react-native';
-import { font, useTheme } from './theme';
-import { shadow } from './kit';
+/** Bridge visuals: playing cards, hands, the auction and the bidding box. All styling from theme tokens. */
+import { useState } from 'react';
+import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
+import { font, radius, size, useTheme } from './theme';
 import type { AuctionDisplay, DealDiagram } from '../content/types';
 import {
-  type Card, type Suit, SUITS, SUIT_SYMBOL, parseHand, rankLabel, hcp, suitCards, parseCall, bidRank, STRAINS, STRAIN_SYMBOL, callLabel, cardId, type Strain,
+  type Card, type Suit, type Strain, SUITS, SUIT_SYMBOL, parseHand, rankLabel, hcp, suitCards, parseCall, bidRank, STRAINS, STRAIN_SYMBOL, callLabel, cardId,
 } from '../engine/cards';
+import { Table } from './Table';
 
 const isRed = (s: Suit | Strain) => s === 'H' || s === 'D';
 
-export function SuitSym({ suit, size = 18 }: { suit: Suit; size?: number }) {
+export function SuitSym({ suit, size: s = 18 }: { suit: Suit; size?: number }) {
   const c = useTheme();
-  return <Text style={{ color: isRed(suit) ? c.redSuit : c.blackSuit, fontSize: size, fontFamily: font.bold }}>{SUIT_SYMBOL[suit]}</Text>;
+  return <Text style={{ color: isRed(suit) ? c.heart : c.spade, fontSize: s, fontFamily: font.bold }}>{SUIT_SYMBOL[suit]}</Text>;
 }
 
-/** A hand as four suit lines (the classic bridge-column layout). */
+/** A hand written out in four suit lines (used off the table, in quizzes). */
 export function HandView({ hand, compact, showHcp, label, style }: { hand: string; compact?: boolean; showHcp?: boolean; label?: string; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
   let cards: Card[] = [];
@@ -24,53 +24,40 @@ export function HandView({ hand, compact, showHcp, label, style }: { hand: strin
   } catch {
     return <Text style={{ color: c.bad }}>{hand}</Text>;
   }
-  const size = compact ? 15 : 20;
+  const s = compact ? 15 : 20;
   return (
-    <View style={[{ backgroundColor: c.surface, borderRadius: compact ? 10 : 14, paddingVertical: compact ? 6 : 12, paddingHorizontal: compact ? 10 : 18, minWidth: compact ? 96 : 160 }, shadow(c.dark), style]}>
-      {label ? <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 1.2, color: c.muted, textTransform: 'uppercase', marginBottom: 2 }}>{label}</Text> : null}
-      {SUITS.map((s) => {
-        const cs = suitCards(cards, s);
+    <View style={[{ backgroundColor: c.surface, borderRadius: compact ? radius.small : radius.card, paddingVertical: compact ? 6 : 14, paddingHorizontal: compact ? 10 : 20, minWidth: compact ? 90 : 170, borderWidth: 1, borderColor: c.line }, style]}>
+      {label ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginBottom: 2 }}>{label}</Text> : null}
+      {SUITS.map((st) => {
+        const cs = suitCards(cards, st);
         return (
-          <View key={s} style={{ flexDirection: 'row', alignItems: 'baseline', gap: compact ? 6 : 10 }}>
-            <View style={{ width: size }}>
-              <SuitSym suit={s} size={size} />
+          <View key={st} style={{ flexDirection: 'row', alignItems: 'baseline', gap: compact ? 6 : 12 }}>
+            <View style={{ width: s }}>
+              <SuitSym suit={st} size={s} />
             </View>
-            <Text style={{ fontFamily: font.semibold, fontSize: size, color: c.ink, letterSpacing: compact ? 0.5 : 1.5, lineHeight: size * 1.4 }}>
-              {cs.length ? cs.map((x) => rankLabel(x.rank)).join(compact ? ' ' : ' ') : '—'}
-            </Text>
+            <Text style={{ fontFamily: font.number, fontSize: s, color: c.ink, letterSpacing: compact ? 0.5 : 2, lineHeight: s * 1.45 }}>{cs.length ? cs.map((x) => rankLabel(x.rank)).join(' ') : '—'}</Text>
           </View>
         );
       })}
-      {showHcp ? <Text style={{ fontFamily: font.medium, fontSize: 13, color: c.muted, marginTop: 4 }}>{hcp(cards)} HCP</Text> : null}
+      {showHcp ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>{hcp(cards)} high-card points</Text> : null}
     </View>
   );
 }
 
+/** Deal diagrams are drawn on the card table. */
 export function Diagram({ d }: { d: DealDiagram }) {
   const c = useTheme();
-  const seat = (k: 'N' | 'E' | 'S' | 'W', name: string) =>
-    d[k] !== undefined ? <HandView hand={d[k]!} compact label={name} /> : <View style={{ width: 70 }} />;
-  const sides = d.E !== undefined || d.W !== undefined;
   return (
-    <View style={{ alignItems: 'center', gap: 8, marginVertical: 10 }}>
-      {seat('N', 'North')}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {sides ? seat('W', 'West') : null}
-        <View style={{ width: 86, height: 86, borderRadius: 12, backgroundColor: c.felt, alignItems: 'center', justifyContent: 'center', padding: 4 }}>
-          {d.contract ? <Text style={{ color: '#F4EFE6', fontFamily: font.bold, fontSize: 13, textAlign: 'center' }}>{d.contract}</Text> : <Text style={{ color: '#F4EFE6', fontFamily: font.bold, fontSize: 12 }}>N{'\n'}W   E{'\n'}S</Text>}
-          {d.lead ? <Text style={{ color: '#F4EFE6', fontFamily: font.regular, fontSize: 11, textAlign: 'center', marginTop: 2 }}>{d.lead}</Text> : null}
-        </View>
-        {sides ? seat('E', 'East') : null}
-      </View>
-      {seat('S', 'South')}
-      {d.caption ? <Text style={{ fontFamily: font.medium, color: c.muted, fontSize: 14, textAlign: 'center' }}>{d.caption}</Text> : null}
+    <View style={{ marginVertical: 10 }}>
+      <Table hands={{ N: d.N, E: d.E, S: d.S, W: d.W }} contract={d.contract} centerNote={d.lead} compactSides />
+      {d.caption ? <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.small, textAlign: 'center', marginTop: 6 }}>{d.caption}</Text> : null}
     </View>
   );
 }
 
-function CallText({ call, size = 17 }: { call: string; size?: number }) {
+export function CallText({ call, size: s = 17, color }: { call: string; size?: number; color?: string }) {
   const c = useTheme();
-  if (call === '?') return <Text style={{ fontFamily: font.serif, color: c.goldText, fontSize: size + 2 }}>?</Text>;
+  if (call === '?') return <Text style={{ fontFamily: font.bold, color: c.accent, fontSize: s + 2 }}>?</Text>;
   let label = call;
   let red = false;
   try {
@@ -78,14 +65,14 @@ function CallText({ call, size = 17 }: { call: string; size?: number }) {
     label = callLabel(call);
     red = p.type === 'bid' && isRed(p.strain!);
   } catch {
-    /* show raw */
+    /* raw */
   }
-  const sym = label.slice(1);
-  if (red) return <Text style={{ fontFamily: font.bold, fontSize: size, color: c.ink }}>{label[0]}<Text style={{ color: c.redSuit }}>{sym}</Text></Text>;
-  return <Text style={{ fontFamily: font.bold, fontSize: size, color: c.ink }}>{label}</Text>;
+  const ink = color ?? c.ink;
+  if (red) return <Text style={{ fontFamily: font.semibold, fontSize: s, color: ink }}>{label[0]}<Text style={{ color: c.heart }}>{label.slice(1)}</Text></Text>;
+  return <Text style={{ fontFamily: font.semibold, fontSize: s, color: ink }}>{label}</Text>;
 }
 
-/** Auction grid with West, North, East, South columns. */
+/** Auction grid, columns West North East South. */
 export function AuctionView({ a }: { a: AuctionDisplay }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
@@ -94,12 +81,11 @@ export function AuctionView({ a }: { a: AuctionDisplay }) {
   const rows: (string | null)[][] = [];
   for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
   return (
-    <View style={[{ backgroundColor: c.surface, borderRadius: 12, paddingVertical: 6, marginVertical: 8 }, shadow(c.dark)]}>
+    <View style={{ backgroundColor: c.surface, borderRadius: 16, paddingVertical: 8, marginVertical: 8, borderWidth: 1, borderColor: c.line }}>
       <View style={{ flexDirection: 'row' }}>
         {['West', 'North', 'East', 'South'].map((h) => (
-          <Text key={h} style={{ flex: 1, textAlign: 'center', fontFamily: font.bold, fontSize: 12, letterSpacing: 1.2, color: c.muted, textTransform: 'uppercase' }}>
-            {h}
-            {h === 'South' ? ' (you)' : ''}
+          <Text key={h} style={{ flex: 1, textAlign: 'center', fontFamily: font.medium, fontSize: size.tiny, color: h === 'South' ? c.primary : c.inkSoft }}>
+            {h === 'North' ? 'Partner' : h === 'South' ? 'You' : h}
           </Text>
         ))}
       </View>
@@ -116,7 +102,6 @@ export function AuctionView({ a }: { a: AuctionDisplay }) {
   );
 }
 
-/** Lowest legal bid rank given the auction so far, plus whether X/XX are legal (simplified). */
 function auctionState(a?: AuctionDisplay) {
   let last = -1;
   let lastBidder = -1;
@@ -136,53 +121,53 @@ function auctionState(a?: AuctionDisplay) {
   return { last, canDouble: oppBid && doubled === 0, canRedouble: !oppBid && lastBidder >= 0 && doubled === 1 };
 }
 
-export function BidBox({ auction, onBid, result }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string } }) {
+/** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
+export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string }) {
   const c = useTheme();
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
-  const [level, setLevel] = useState(Math.min(minLevel, 7));
-  const tone = (call: string) => (result ? (call === result.answer ? c.good : call === result.picked ? c.bad : undefined) : undefined);
-  const btn = (call: string, label: React.ReactNode, enabled: boolean, extra?: object) => {
-    const t = tone(call);
+  const glowLevel = glow && /^[1-7]/.test(glow) ? Number(glow[0]) : null;
+  const [level, setLevel] = useState(Math.min(glowLevel ?? minLevel, 7));
+  const ringFor = (call: string) => (result ? (call === result.answer ? c.good : call === result.picked ? c.bad : undefined) : glow === call ? c.accent : undefined);
+  const key = (call: string, label: React.ReactNode, enabled: boolean, extra?: object) => {
+    const ring = ringFor(call);
     return (
       <Pressable
         key={call}
         disabled={!enabled || !!result}
         onPress={() => onBid(call)}
         accessibilityLabel={call}
-        style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 9, paddingVertical: 12, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: 2, borderColor: t ?? 'transparent' }, shadow(c.dark), extra]}
+        style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
       >
         {label}
       </Pressable>
     );
   };
   return (
-    <View style={{ marginTop: 8, gap: 8 }}>
+    <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[1, 2, 3, 4, 5, 6, 7].map((l) => (
-          <Pressable key={l} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center', backgroundColor: l === level ? c.gold : c.surface2, opacity: l < minLevel ? 0.3 : 1 }}>
-            <Text style={{ fontFamily: font.bold, fontSize: 17, color: l === level ? '#1C1B22' : c.ink }}>{l}</Text>
+          <Pressable key={l} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.ink : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 16, color: l === level ? c.bg : c.ink }}>{l}</Text>
           </Pressable>
         ))}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {STRAINS.map((s) => {
-          const call = `${level}${s}`;
-          const ok = bidRank(level, s) > st.last;
-          return btn(
-            call,
-            <Text style={{ fontFamily: font.bold, fontSize: 18, color: s !== 'NT' && isRed(s) ? c.redSuit : c.ink }}>
+        {STRAINS.map((s) =>
+          key(
+            `${level}${s}`,
+            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
               {level}
               {STRAIN_SYMBOL[s]}
             </Text>,
-            ok,
-          );
-        })}
+            bidRank(level, s) > st.last,
+          ),
+        )}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {btn('P', <Text style={{ fontFamily: font.bold, fontSize: 17, color: c.good }}>Pass</Text>, true, { flex: 2, backgroundColor: c.goodSoft })}
-        {btn('X', <Text style={{ fontFamily: font.bold, fontSize: 17, color: c.bad }}>Dbl</Text>, st.canDouble, { backgroundColor: c.badSoft })}
-        {btn('XX', <Text style={{ fontFamily: font.bold, fontSize: 17, color: c.bad }}>Rdbl</Text>, st.canRedouble, { backgroundColor: c.badSoft })}
+        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.good }}>Pass</Text>, true, { flex: 2, backgroundColor: c.goodSoft })}
+        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.bad }}>Double</Text>, st.canDouble, { backgroundColor: c.badSoft })}
+        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.bad }}>Redbl</Text>, st.canRedouble, { backgroundColor: c.badSoft })}
       </View>
     </View>
   );
@@ -192,12 +177,12 @@ export function CallChip({ call }: { call: string }) {
   return <CallText call={call} size={20} />;
 }
 
-/** A playing card face. */
-export function CardFace({ card, onPress, disabled, ring, small, back, style }: { card?: Card; onPress?: () => void; disabled?: boolean; ring?: string; small?: boolean; back?: boolean; style?: StyleProp<ViewStyle> }) {
-  const w = small ? 34 : 44;
-  const h = small ? 48 : 62;
-  if (back || !card)
-    return <View style={[{ width: w, height: h, borderRadius: 6, backgroundColor: '#2A3F8F', borderWidth: 2, borderColor: '#F4EFE6' }, style]} />;
+/** One playing card. */
+export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, lifted, style }: { card?: Card; onPress?: () => void; disabled?: boolean; dimmed?: boolean; ring?: string; small?: boolean; back?: boolean; lifted?: boolean; style?: StyleProp<ViewStyle> }) {
+  const c = useTheme();
+  const w = small ? 32 : 46;
+  const h = small ? 46 : 66;
+  if (back || !card) return <View style={[{ width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace }, style]} />;
   const red = isRed(card.suit);
   return (
     <Pressable
@@ -205,19 +190,39 @@ export function CardFace({ card, onPress, disabled, ring, small, back, style }: 
       disabled={disabled || !onPress}
       accessibilityLabel={cardId(card)}
       style={({ pressed }) => [
-        { width: w, height: h, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: ring ? 3 : 1, borderColor: ring ?? '#D9D2C4', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1, transform: [{ translateY: pressed ? -4 : 0 }] },
-        shadow(false),
+        { width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardFace, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line, paddingTop: small ? 3 : 5, paddingLeft: small ? 4 : 6, opacity: dimmed ? 0.4 : 1, transform: [{ translateY: pressed || lifted ? -8 : 0 }] },
         style,
       ]}
     >
-      <Text style={{ fontFamily: font.bold, fontSize: small ? 15 : 18, color: red ? '#C8102E' : '#1C1B22', lineHeight: small ? 17 : 21 }}>{rankLabel(card.rank)}</Text>
-      <Text style={{ fontSize: small ? 14 : 17, color: red ? '#C8102E' : '#1C1B22', lineHeight: small ? 16 : 20 }}>{SUIT_SYMBOL[card.suit]}</Text>
+      <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.heart : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankLabel(card.rank)}</Text>
+      <Text style={{ fontSize: small ? 13 : 16, color: red ? c.heart : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_SYMBOL[card.suit]}</Text>
     </Pressable>
   );
 }
 
-/** A hand laid out as tappable cards, one row per suit. */
-export function CardHand({ cards, onPick, isEnabled, ringFor, small }: { cards: Card[]; onPick?: (c: Card) => void; isEnabled?: (c: Card) => boolean; ringFor?: (c: Card) => string | undefined; small?: boolean }) {
+/** Suit order on a fanned hand alternates colors so suits are easy to tell apart. */
+const FAN_ORDER: Suit[] = ['S', 'H', 'C', 'D'];
+
+/** A hand fanned in one overlapping row, the way you hold cards. */
+export function FanHand({ cards, onPick, isEnabled, isDimmed, ringFor, small, maxWidth }: { cards: Card[]; onPick?: (c: Card) => void; isEnabled?: (c: Card) => boolean; isDimmed?: (c: Card) => boolean; ringFor?: (c: Card) => string | undefined; small?: boolean; maxWidth?: number }) {
+  const { width } = useWindowDimensions();
+  const avail = Math.min(maxWidth ?? 520, width - 40);
+  const w = small ? 32 : 46;
+  const sorted = FAN_ORDER.flatMap((s) => suitCards(cards, s));
+  const step = sorted.length > 1 ? Math.min(w + 4, (avail - w) / (sorted.length - 1)) : 0;
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', paddingTop: 10 }}>
+      {sorted.map((cd, i) => (
+        <View key={cardId(cd)} style={{ marginLeft: i === 0 ? 0 : step - w }}>
+          <CardFace card={cd} small={small} onPress={onPick ? () => onPick(cd) : undefined} disabled={isEnabled ? !isEnabled(cd) : false} dimmed={isDimmed?.(cd)} ring={ringFor?.(cd)} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Kept for quiz screens: rows by suit. */
+export function CardHand({ cards, onPick, isEnabled, isDimmed, ringFor, small }: { cards: Card[]; onPick?: (c: Card) => void; isEnabled?: (c: Card) => boolean; isDimmed?: (c: Card) => boolean; ringFor?: (c: Card) => string | undefined; small?: boolean }) {
   return (
     <View style={{ gap: 6, alignItems: 'center' }}>
       {SUITS.map((s) => {
@@ -226,7 +231,7 @@ export function CardHand({ cards, onPick, isEnabled, ringFor, small }: { cards: 
         return (
           <View key={s} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>
             {cs.map((cd) => (
-              <CardFace key={cardId(cd)} card={cd} small={small} onPress={onPick ? () => onPick(cd) : undefined} disabled={isEnabled ? !isEnabled(cd) : false} ring={ringFor?.(cd)} />
+              <CardFace key={cardId(cd)} card={cd} small={small} onPress={onPick ? () => onPick(cd) : undefined} disabled={isEnabled ? !isEnabled(cd) : false} dimmed={isDimmed?.(cd)} ring={ringFor?.(cd)} />
             ))}
           </View>
         );
