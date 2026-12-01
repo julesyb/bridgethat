@@ -36,7 +36,7 @@ function answerText(step: SessionStep): string {
   }
 }
 
-export function Player({ session, onExit, onDone }: { session: Session; onExit: () => void; onDone: (r: SessionResult) => void }) {
+export function Player({ session, onExit, onDone }: { session: Session; onExit: (partial: SessionResult) => void; onDone: (r: SessionResult) => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p } = useProgress();
@@ -77,7 +77,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <Bar value={progress} />
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-        <Pressable onPress={onExit} accessibilityLabel="Close" style={{ padding: 8, width: 44 }}>
+        <Pressable onPress={() => { const a = answers.current; onExit({ correct: a.filter((x) => x.correct).length, total: a.length, answers: a }); }} accessibilityLabel="Close" style={{ padding: 8, width: 44 }}>
           <IconClose color={c.muted} />
         </Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -89,7 +89,9 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
         <View style={{ width: 44 }} />
       </View>
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 180, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-        {item.tag ? <Text style={{ fontFamily: font.semibold, fontSize: 13, letterSpacing: 1.6, color: c.goldText, textTransform: 'uppercase', marginBottom: 6 }}>{item.tag}</Text> : null}
+        <Text style={{ fontFamily: font.semibold, fontSize: 13, letterSpacing: 1.6, color: item.tag || step.kind !== 'teach' ? c.goldText : c.muted, textTransform: 'uppercase', marginBottom: 8 }}>
+          {item.tag ?? (step.kind === 'teach' ? 'New idea' : 'Your turn')}
+        </Text>
         <StepView key={i} step={step} feedback={fb} onAnswer={submit} />
       </ScrollView>
       {step.kind === 'teach' && !fb ? (
@@ -167,7 +169,7 @@ function StepView({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
   switch (step.kind) {
     case 'teach':
       return (
-        <View>
+        <View style={[{ backgroundColor: c.surface, borderRadius: 18, padding: 20 }, shadow(c.dark)]}>
           {step.title ? <Title plain={step.title} size={24} style={{ marginBottom: 10 }} /> : null}
           <Rich text={step.body} />
           <Context step={step} />

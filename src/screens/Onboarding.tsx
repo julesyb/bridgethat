@@ -24,7 +24,7 @@ export function Onboarding() {
   const [exp, setExp] = useState<'new' | 'some' | 'plays'>('new');
   const [goal, setGoal] = useState(50);
 
-  const finish = () => update((p) => ({ ...p, onboarded: true, path, dailyGoal: goal, unlockAll: exp === 'plays' }));
+  const finish = () => update((p) => ({ ...p, onboarded: true, path, dailyGoal: goal, placement: exp === 'new' ? 'skipped' : 'pending' }));
 
   return (
     <Screen tabs={false}>
@@ -55,8 +55,8 @@ export function Onboarding() {
           <Title plain="How much bridge" gold="do you know?" size={28} />
           <View style={{ height: 14 }} />
           <Option title="I'm brand new" sub="Start from what a trick is. Lessons unlock one by one." on={exp === 'new'} onPress={() => setExp('new')} />
-          <Option title="I know a little" sub="Still start at the top. Early lessons go fast, and every unit has a test." on={exp === 'some'} onPress={() => setExp('some')} />
-          <Option title="I already play" sub="Unlock every lesson and test so you can jump to what you need." on={exp === 'plays'} onPress={() => setExp('plays')} />
+          <Option title="I know a little" sub="Take a quick placement quiz and skip what you already know." on={exp === 'some'} onPress={() => setExp('some')} />
+          <Option title="I already play" sub="Placement quiz first. You can also test out of any unit later." on={exp === 'plays'} onPress={() => setExp('plays')} />
           <Btn title="Next" onPress={() => setStep(3)} />
         </View>
       ) : (
@@ -66,7 +66,7 @@ export function Onboarding() {
           <Option title="Casual: 30 XP" sub="About 5 minutes. One lesson." on={goal === 30} onPress={() => setGoal(30)} />
           <Option title="Regular: 50 XP" sub="About 10 minutes. A lesson and a review." on={goal === 50} onPress={() => setGoal(50)} />
           <Option title="Serious: 100 XP" sub="About 20 minutes. For the road to expert." on={goal === 100} onPress={() => setGoal(100)} />
-          <Btn title="Let's play" onPress={finish} />
+          <Btn title={exp === 'new' ? "Let's play" : 'Start placement quiz'} onPress={finish} />
         </View>
       )}
     </Screen>

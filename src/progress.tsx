@@ -16,6 +16,7 @@ export interface ItemRecord {
 export interface Progress {
   version: 1;
   onboarded: boolean;
+  placement: 'pending' | 'done' | 'skipped';
   path: PathMode;
   dailyGoal: number;
   unlockAll: boolean;
@@ -42,6 +43,7 @@ const KEY = 'bridge-that-progress-v1';
 export const freshProgress = (): Progress => ({
   version: 1,
   onboarded: false,
+  placement: 'skipped',
   path: 'quick',
   dailyGoal: 50,
   unlockAll: false,

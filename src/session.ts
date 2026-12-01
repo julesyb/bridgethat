@@ -21,7 +21,7 @@ export interface SessionItem {
   tag?: string;
 }
 
-export type SessionKind = 'lesson' | 'unitTest' | 'round' | 'daily' | 'review' | 'drill';
+export type SessionKind = 'lesson' | 'unitTest' | 'testOut' | 'placement' | 'round' | 'daily' | 'review' | 'drill';
 
 export interface Session {
   kind: SessionKind;
@@ -31,6 +31,8 @@ export interface Session {
   unitId?: string;
   passMark?: number;
   drill?: DrillId;
+  /** placement: which unit each item belongs to */
+  unitOf?: (string | null)[];
 }
 
 const banner = (title: string, body: string): SessionItem => ({ step: { kind: 'teach', title, body } as TeachStep });
@@ -184,3 +186,42 @@ export function dueCount(p: Progress): number {
 }
 
 export type { Question };
+
+/** Test out of a unit you haven't reached: same as its Final Test, passing marks the unit complete. */
+export function testOutSession(p: Progress, unitId: string, rng: Rng = Math.random): Session {
+  const s = unitTestSession(p, unitId, rng);
+  const unit = findUnit(unitId)!;
+  s.items[0] = banner(`Test out of Unit ${unit.number}`, `Already know **${unit.title}**? Score ${Math.round(PASS_MARK * 100)}% and the whole unit is marked complete, so you can jump ahead. Miss it and nothing is lost.`);
+  return { ...s, kind: 'testOut', title: `Test out: Unit ${unit.number}` };
+}
+
+/**
+ * Placement quiz: two recap questions per unit, easiest unit first.
+ * You're placed at the first unit where you miss a question.
+ */
+export function placementSession(rng: Rng = Math.random): Session {
+  const items: SessionItem[] = [banner('Placement quiz', "Let's find where you should start. Questions get harder as you go. Guess if you're not sure, and tap the X whenever you've had enough: we'll place you based on what you've answered.")];
+  const unitOf: (string | null)[] = [null];
+  for (const u of units.slice(0, 10)) {
+    const core = u.lessons.filter((l) => l.core);
+    const src = core.length ? core : u.lessons.slice(0, 2);
+    // take the final (recap) question from up to two lessons spread across the unit
+    const picks = [src[0], src[src.length - 1]].filter((l, i, a) => l && a.indexOf(l) === i);
+    const keys: string[] = [];
+    for (const l of picks) {
+      const qs = lessonKeys(l).filter((k) => {
+        const st = stepForKey(k)?.step;
+        return st && st.kind !== 'pickcard';
+      });
+      if (qs.length) keys.push(qs[qs.length - 1 - Math.floor(rng() * Math.min(2, qs.length))]);
+    }
+    for (const k of keys.slice(0, 2)) {
+      const it = keyToItem(k, rng, `Unit ${u.number}`);
+      if (it) {
+        items.push(it);
+        unitOf.push(u.id);
+      }
+    }
+  }
+  return { kind: 'placement', title: 'Placement quiz', items, unitOf };
+}

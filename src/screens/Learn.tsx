@@ -51,6 +51,11 @@ export function Learn({ go }: { go: (a: HomeAction) => void }) {
                 {done}/{lessons.length} lessons{m > 0 ? ` · ${Math.round(m * 100)}% mastered` : ''}
                 {unitTestPassed(p, unit.id) ? ' · Final Test passed' : ''}
               </Text>
+              {!open ? (
+                <Pressable onPress={() => go({ type: 'testOut', unitId: unit.id })} style={{ alignSelf: 'flex-start', marginTop: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 }}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1, color: '#1C1B22' }}>ALREADY KNOW THIS? TEST OUT</Text>
+                </Pressable>
+              ) : null}
             </View>
             {lessons.map((l, idx) => {
               const isDone = lessonDone(p, l.id);
