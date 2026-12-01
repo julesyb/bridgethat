@@ -1,6 +1,6 @@
 /**
  * Bridge That style guide, in code. EVERYTHING visual comes from here.
- * Follows the That Apps family system (tokens.css): grey chrome, one blue accent used sparingly,
+ * Built on the That Apps family system (tokens.css), with royal blue as Bridge That's main colour,
  * green and red only for right and wrong. The cards carry the colour.
  * Older key names (ink, inkSoft, primary...) are kept so components read the same tokens.
  */
@@ -16,9 +16,10 @@ const darkColors = {
   line: 'rgba(255,255,255,0.08)',
   lineControl: '#626267', // borders on anything you can tap
   track: '#5D5D62',
-  primary: '#F2F3F5', //     the primary button
+  primary: '#5B8CFF', //     royal blue: the main button, the Learn card, whose turn it is
   onPrimary: '#0B0B0D',
-  primarySoft: '#1B1B1F',
+  primarySoft: '#16213D', // quiet blue fill behind icons
+  onPrimarySoft: 'rgba(11,11,13,0.16)',
   accent: '#F2F3F5', //      chrome emphasis stays grey
   accentSoft: '#1B1B1F',
   brand: '#5B8CFF', //       bridge accent (royal blue): streak dot, active marker, winning card
@@ -54,9 +55,10 @@ const lightColors: Colors = {
   line: '#E6E6E3',
   lineControl: '#8B8D94',
   track: '#8F9198',
-  primary: '#111114',
+  primary: '#2F5FD0', //     a deeper royal blue so white text on it stays easy to read
   onPrimary: '#FFFFFF',
-  primarySoft: '#F2F2F0',
+  primarySoft: '#E8EEFC',
+  onPrimarySoft: 'rgba(255,255,255,0.18)',
   accent: '#111114',
   accentSoft: '#F2F2F0',
   brand: '#2F5FD0', //       deeper blue so small marks stay readable on white

@@ -135,8 +135,8 @@ export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisp
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[1, 2, 3, 4, 5, 6, 7].map((l) => (
-          <Pressable key={l} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.ink : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 16, color: l === level ? c.bg : c.ink }}>{l}</Text>
+          <Pressable key={l} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 16, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
           </Pressable>
         ))}
       </View>
