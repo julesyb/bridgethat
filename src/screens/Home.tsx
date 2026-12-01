@@ -7,6 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Wordmark } from '../ui/Wordmark';
 import { HandMark } from '../ui/HandMark';
+import { Avatar } from '../ui/Avatar';
 import { Brackets } from '../ui/Brackets';
 import { font, radius, size, TILE, useTheme } from '../ui/theme';
 import { GlyphComputer, GlyphFriends, GlyphLearn, IconPerson } from '../ui/icons';
@@ -67,7 +68,7 @@ export function Home({ go }: { go: (a: NavIntent) => void }) {
     <Screen tabs={false}>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
         <Pressable onPress={() => go({ type: 'me' })} accessibilityLabel="Your progress and settings" style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <IconPerson color={c.ink} />
+          {p.avatar ? <Avatar seed={p.avatar} size={40} /> : <IconPerson color={c.ink} />}
         </Pressable>
       </View>
 

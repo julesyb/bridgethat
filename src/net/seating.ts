@@ -6,6 +6,8 @@ export interface Player {
   name: string;
   host: boolean;
   joinedAt: number;
+  /** seed for their generated avatar */
+  avatar?: string;
 }
 
 export type SeatMap = Record<Seat, Player | null>;

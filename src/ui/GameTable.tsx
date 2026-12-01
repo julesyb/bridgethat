@@ -9,12 +9,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
+import { Avatar } from './Avatar';
 import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId } from '../engine/cards';
 
 export interface SeatInfo {
   name: string;
   /** tricks won; leave out to hide the count (Settings > Show score) */
   tricks?: number;
+  /** seed for the seat's generated avatar */
+  avatar?: string;
 }
 
 export interface GameTableProps {
@@ -206,10 +209,12 @@ function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
         backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.55)',
         borderRadius: radius.chip,
         borderWidth: 0,
-        paddingVertical: 5,
-        paddingHorizontal: 12,
+        paddingVertical: 4,
+        paddingLeft: info.avatar ? 4 : 12,
+        paddingRight: 12,
       }}
     >
+      {info.avatar ? <Avatar seed={info.avatar} size={26} /> : null}
       <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk }} numberOfLines={1}>
         {info.name}
       </Text>

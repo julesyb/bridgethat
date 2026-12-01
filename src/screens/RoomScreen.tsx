@@ -10,6 +10,7 @@ import { Btn, Card } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
+import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { shareOrCopy } from '../ui/share';
 import { Room, seatPlayers, type Player, type RoomMessage, type SeatMap } from '../net/room';
 import { sideOf, SEAT_NAME, SUIT_SYMBOL, sameCard, type Card as C, type Seat, type Strain } from '../engine/cards';
@@ -28,7 +29,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   const c = useTheme();
   const { p, update } = useProgress();
   const recorded = useRef<PlayState | null>(null);
-  const me = useMemo<Player>(() => ({ id: newId(), name: name || (host ? 'Host' : 'Guest'), host, joinedAt: Date.now() }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const me = useMemo<Player>(() => ({ id: newId(), name: name || (host ? 'Host' : 'Guest'), host, joinedAt: Date.now(), avatar: p.avatar || undefined }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const room = useRef<Room | null>(null);
   const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
   const [people, setPeople] = useState<Player[]>([]);
@@ -163,9 +164,13 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
             const who = lobbySeats[seat];
             return (
               <View key={seat} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: c.line, minHeight: 60 }}>
-                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: who ? c.primarySoft : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontFamily: font.bold, color: who ? c.primary : c.inkSoft }}>{seat}</Text>
-                </View>
+                {who || !invited(seat) ? (
+                  <Avatar seed={who?.avatar || (who ? who.id : ROBOT_AVATAR[seat])} size={40} />
+                ) : (
+                  <View style={{ width: 40, height: 40, borderRadius: 12, borderWidth: 2, borderStyle: 'dashed', borderColor: c.lineControl, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: font.semibold, color: c.inkSoft }}>{seat}</Text>
+                  </View>
+                )}
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: who ? c.ink : c.inkSoft }}>
                     {who ? `${who.name}${who.id === me.id ? ' (you)' : ''}` : invited(seat) ? 'Waiting for a friend' : 'Robot'}
@@ -195,6 +200,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
   const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
   const nameOf = (seat: Seat) => (seats?.[seat] ? (seats[seat]!.id === me.id ? 'You' : seats[seat]!.name) : seat === 'N' ? 'Dummy' : `${SEAT_NAME[seat]} (robot)`);
+  const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
   const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((s) => [toScreen(s, viewer), rec[s]])) as Record<Seat, T>;
   const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen('N', viewer)]: true } : {}) };
@@ -207,10 +213,10 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
         hands={screen(st.hands)}
         faceUp={faceUp}
         seats={screen({
-          N: { name: nameOf('N'), tricks: p.showScore ? st.declarerTricks : undefined },
-          S: { name: nameOf('S'), tricks: p.showScore ? st.declarerTricks : undefined },
-          E: { name: nameOf('E'), tricks: p.showScore ? st.defenderTricks : undefined },
-          W: { name: nameOf('W'), tricks: p.showScore ? st.defenderTricks : undefined },
+          N: { name: nameOf('N'), avatar: avatarOf('N'), tricks: p.showScore ? st.declarerTricks : undefined },
+          S: { name: nameOf('S'), avatar: avatarOf('S'), tricks: p.showScore ? st.declarerTricks : undefined },
+          E: { name: nameOf('E'), avatar: avatarOf('E'), tricks: p.showScore ? st.defenderTricks : undefined },
+          W: { name: nameOf('W'), avatar: avatarOf('W'), tricks: p.showScore ? st.defenderTricks : undefined },
         })}
         trick={showTrick.map((t) => ({ seat: toScreen(t.seat, viewer), card: t.card }))}
         turn={!done && !pause ? toScreen(st.turn, viewer) : null}

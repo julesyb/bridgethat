@@ -8,6 +8,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Btn, Seg } from '../ui/kit';
 import { FadeIn } from '../ui/motion';
+import { AvatarPicker, newAvatarSeed } from '../ui/Avatar';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { useProgress } from '../progress';
 import { isRoomCode, newRoomCode } from '../net/room';
@@ -36,7 +37,7 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
     const done = () => {
       const n = name.trim();
       if (!n) return;
-      update((x) => ({ ...x, name: n }));
+      update((x) => ({ ...x, name: n, avatar: x.avatar || newAvatarSeed() }));
       if (step.then) onRoom(step.then.code, step.then.host, n, step.then.expect);
       else setStep({ kind: 'pin' });
     };
@@ -56,6 +57,8 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
               accessibilityLabel="Your name"
               style={[field, { fontFamily: font.semibold, fontSize: size.heading }]}
             />
+            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 8 }}>Pick an avatar</Text>
+            <AvatarPicker value={p.avatar} onChange={(v) => update((x) => ({ ...x, avatar: v }))} />
             <Btn title={step.then ? 'Continue' : 'Save'} disabled={!name.trim()} onPress={done} />
           </View>
         </FadeIn>

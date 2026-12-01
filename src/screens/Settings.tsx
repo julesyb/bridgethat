@@ -1,4 +1,5 @@
 import { LEVELS } from '../engine/robots';
+import { AvatarPicker } from '../ui/Avatar';
 import type { ReactNode } from 'react';
 import { Alert, Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -52,6 +53,10 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const set = <K extends keyof Progress>(k: K, v: Progress[K]) => update((x) => ({ ...x, [k]: v }));
   return (
     <Screen title="Settings" onBack={onBack}>
+      <Eyebrow>Your avatar</Eyebrow>
+      <Card pad={16}>
+        <AvatarPicker value={p.avatar} onChange={(v) => set('avatar', v)} />
+      </Card>
       <Eyebrow>Comfort</Eyebrow>
       <Card pad={16}>
         <Block label="Text size" sub="Size of all text.">

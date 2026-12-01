@@ -37,6 +37,8 @@ export interface Progress {
   showScore: boolean;
   /** how strong the computer opponents are */
   robots: Level;
+  /** seed for your generated avatar ('' until you choose one) */
+  avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
   textScale: number;
   xp: number;
@@ -74,6 +76,7 @@ export const freshProgress = (): Progress => ({
   tips: true,
   showScore: true,
   robots: 'intermediate',
+  avatar: '',
   name: '',
   textScale: 1,
   xp: 0,

@@ -10,6 +10,7 @@ import { Btn, Rich, Seg } from '../ui/kit';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableButton, TableHeader } from '../ui/TableHeader';
+import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
 import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
@@ -173,10 +174,10 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((seat) => [toScreen(seat, viewer), rec[seat]])) as Record<Seat, T>;
   const won = (n: number) => (p.showScore ? n : undefined);
   const seats = screen({
-    N: { name: nameOf('N'), tricks: won(defending ? st.defenderTricks : st.declarerTricks) },
-    S: { name: nameOf('S'), tricks: won(defending ? st.defenderTricks : st.declarerTricks) },
-    E: { name: nameOf('E'), tricks: won(defending ? st.declarerTricks : st.defenderTricks) },
-    W: { name: nameOf('W'), tricks: won(defending ? st.declarerTricks : st.defenderTricks) },
+    N: { name: nameOf('N'), avatar: ROBOT_AVATAR.N, tricks: won(defending ? st.defenderTricks : st.declarerTricks) },
+    S: { name: nameOf('S'), avatar: p.avatar || ROBOT_AVATAR.S, tricks: won(defending ? st.defenderTricks : st.declarerTricks) },
+    E: { name: nameOf('E'), avatar: ROBOT_AVATAR.E, tricks: won(defending ? st.declarerTricks : st.defenderTricks) },
+    W: { name: nameOf('W'), avatar: ROBOT_AVATAR.W, tricks: won(defending ? st.declarerTricks : st.defenderTricks) },
   });
   // your own hand, plus dummy once the opening lead is made
   const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen(dummy, viewer)]: true } : {}) };
