@@ -407,5 +407,96 @@ export const unit: Unit = {
         { kind: 'drill', drill: 'score', count: 4 },
       ],
     },
+    // ------------------------------------------------------------------
+    {
+      id: 'u11-strategy',
+      title: 'Scoring Strategy',
+      summary: 'How vulnerability and the form of scoring change your bidding decisions.',
+      core: false,
+      steps: [
+        {
+          kind: 'teach',
+          title: 'Same cards, different best bid',
+          body: "Hold the same hand at a team match and at a pairs game, and the winning call can be different. The scoring decides what you're risking and what you stand to gain. This lesson turns those numbers into simple habits.",
+        },
+        {
+          kind: 'teach',
+          title: 'Vulnerable games at IMPs',
+          body: "Teams, vulnerable. Bid 4♠ and make it: +620, against +170 if your teammates stopped in 3♠. That's about **10 IMPs** won. Go down one: -100, against +140: about **6 IMPs** lost. Risking 6 to win 10 means a vulnerable game is worth bidding if it makes more than about **3 times in 8**.",
+          tip: 'Teams, vulnerable: bid the close games.',
+        },
+        {
+          kind: 'teach',
+          title: 'Not vulnerable: closer to even',
+          body: "Not vulnerable, making 4♠ gains about 6 IMPs (+420 against +170) and going down one loses about 5 (-50 against +140). Nearly even money, so bid non-vulnerable games that are about 50-50 or better, and don't stretch for the thin ones.",
+        },
+        {
+          kind: 'bid',
+          prompt: 'Teams (IMPs), your side vulnerable. Partner opened 1♠, you raised to 2♠, and partner invited with 3♠. Your call?',
+          hand: 'Q84.K73.J962.K53',
+          auction: { dealer: 'N', calls: ['1S', 'P', '2S', 'P', '3S', 'P', '?'] },
+          answer: '4S',
+          explain: "4♠. 9 HCP is the upper half of your 6-10 raise, so accept. Vulnerable at IMPs, a game that makes even 40% of the time is worth bidding: you win about 10 IMPs when it makes and lose about 6 when it doesn't. Passing plays for the small plus.",
+        },
+        {
+          kind: 'teach',
+          title: 'Matchpoints: how often, not how much',
+          body: "At pairs you're ranked against everyone else on each board, so beating the field by 10 points is as good as beating it by 1000. Two habits follow: overtricks matter, and the highest-scoring strain matters (3NT making 10 tricks, 430, beats 4♥ making 10, 420).",
+        },
+        {
+          kind: 'teach',
+          title: 'Fight for the partscores',
+          body: "Most boards are partscores, and at matchpoints each one counts as much as a slam. Don't sell out cheaply when your side has a fit: -50 or -100 beats letting them score 110. At IMPs those small differences are worth a single IMP or less, so there you can afford to be more cautious.",
+        },
+        {
+          kind: 'bid',
+          prompt: 'Matchpoints, neither side vulnerable. LHO opened 1♦, partner overcalled 1♥, and RHO raised to 2♦. Your call?',
+          hand: 'Q73.K84.J952.Q63',
+          auction: { dealer: 'W', calls: ['1D', '1H', '2D', '?'] },
+          answer: '2H',
+          explain: "2♥. 8 HCP and three hearts: raise and fight for the partscore. If both sides can make eight tricks, the pair that plays it scores +110. Passing hands the opponents that score without a fight.",
+        },
+        {
+          kind: 'teach',
+          title: 'The magic 200',
+          body: "At matchpoints, say you could make 3♥ for +140 and the opponents, vulnerable, push on to 3♠. Down one undoubled gives you only +100, less than your partscore. **Doubled**, down one vulnerable is +200, which beats it. So pairs players double vulnerable opponents in partscore battles more often. At IMPs that gains very little and risks a lot if they make it doubled.",
+        },
+        {
+          kind: 'teach',
+          title: 'Vulnerability sets your nerve',
+          body: "- **Favorable** (you not vulnerable, they are): preempt and sacrifice freely. Three down doubled costs 500, less than their vulnerable game.\n- **Unfavorable** (you vulnerable, they not): take care. Two down doubled costs 500, more than their partscore or even their non-vulnerable game (420).",
+        },
+        {
+          kind: 'mcq',
+          prompt: 'Teams (IMPs), vulnerable. You judge that a close game will make about 40% of the time. Should you bid it?',
+          choices: [
+            'No: under 50% is always a losing bet',
+            'Yes: you win about 10 IMPs when it makes and lose about 6 when it fails',
+            'Only if you would also bid it at matchpoints',
+          ],
+          answer: 1,
+          explain: "Yes. Vulnerable at IMPs, winning about 10 against losing about 6 means a game better than roughly 3 in 8 is worth bidding. 50% is the break-even only when the gain and loss are about equal, which is closer to the non-vulnerable case.",
+        },
+        {
+          kind: 'mcq',
+          prompt: 'Matchpoints. You could make 3♥ for +140. The opponents, vulnerable, compete to 3♠, and you are confident it goes down exactly one. What is your best call?',
+          choices: ['Pass, for +100', 'Bid 4♥', 'Double, for +200'],
+          answer: 2,
+          explain: "Double. Down one doubled vulnerable is +200, beating the +140 you'd score in 3♥. Passing takes only +100, less than your own partscore, and 4♥ needs a trick you don't expect to have.",
+        },
+        {
+          kind: 'number',
+          prompt: 'You are vulnerable. You compete to 3♦, get doubled and go down two. How many points do you lose?',
+          answer: 500,
+          explain: "200 for the first undertrick doubled vulnerable, plus 300 for the second: 500. That's more than the 110 or 140 the opponents would have scored, which is why you take care at unfavorable vulnerability. 300 would be the non-vulnerable price.",
+        },
+        {
+          kind: 'truefalse',
+          statement: 'At IMPs, an overtrick is worth fighting for even if it puts your contract at some risk.',
+          answer: false,
+          explain: "False. An overtrick is worth about 1 IMP, while going down in a game can cost 10 or more. At IMPs, make your contract first. At matchpoints the answer can be different, because there every 10 points can change your ranking.",
+        },
+      ],
+    },
   ],
 };

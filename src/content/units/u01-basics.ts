@@ -305,7 +305,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "4. Score",
-          body: "If the contract makes, the declaring side scores points, with extra for any **overtricks** (tricks beyond what was needed). If it fails, it 'goes down', and the defenders score for each trick short (**undertricks**). Unit 11 covers the numbers.",
+          body: "If the contract makes, the declaring side scores points, with extra for any **overtricks** (tricks beyond what was needed). If it fails, it 'goes down', and the defenders score for each trick short (**undertricks**). Module 3 covers the numbers.",
         },
         {
           kind: 'mcq',
@@ -498,7 +498,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The score",
-          body: "North-South made 4♠ with an overtrick, so they score. Bidding a game like 4♠ earns a big bonus, which is why North and South pushed to the 4 level. Unit 11 shows how the points are worked out.",
+          body: "North-South made 4♠ with an overtrick, so they score. Bidding a game like 4♠ earns a big bonus, which is why North and South pushed to the 4 level. Module 3 shows how the points are worked out.",
         },
         {
           kind: 'mcq',
