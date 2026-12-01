@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight';
 import { FadeIn } from './src/ui/motion';
+import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { GameMode } from './src/ui/GameMode';
 import { useLayout } from './src/ui/layout';
 import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
@@ -180,8 +181,14 @@ function Themed() {
     applyTextScale(scale);
     return { ...(isDark ? dark : light) };
   }, [isDark, scale]);
-  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, InterTight_600SemiBold });
-  const show = fontsLoaded && ready;
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, InterTight_600SemiBold });
+  // never hold the app on a blank screen for fonts: after a few seconds, or on an error, go on with the system font
+  const [fontWait, setFontWait] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setFontWait(false), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  const show = (fontsLoaded || !!fontError || !fontWait) && ready;
   useEffect(() => {
     if (show) SplashScreen.hideAsync().catch(() => {});
   }, [show]);
@@ -198,7 +205,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ProgressProvider>
-        <Themed />
+        <ErrorBoundary>
+          <Themed />
+        </ErrorBoundary>
       </ProgressProvider>
     </SafeAreaProvider>
   );

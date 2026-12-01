@@ -308,7 +308,7 @@ The per-trick rule behind the table:
 | 3NT | NV | +2 | +460 | 100 + 60 + 300 |
 | 2H | V | made | +110 | 60 + 50 |
 | 2H doubled | NV | made | +470 | 120 (game) + 300 + 50 insult |
-| 1NT redoubled | V | +1 | +1360 | 160 + 400 + 500 + 100 |
+| 1NT redoubled | V | +1 | +1160 | 160 + 400 + 500 + 100 |
 | 6H | V | made | +1430 | 180 + 750 + 500 |
 | 7NT | V | made | +2220 | 220 + 1500 + 500 |
 | 3C | NV | -2 | -100 | 2 x 50 |

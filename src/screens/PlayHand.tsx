@@ -16,7 +16,7 @@ import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, 
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { LEVELS, robotCard, type Level } from '../engine/robots';
 import { duplicateScore, contractLabel } from '../engine/scoring';
-import { liveCount, tipFor, canClaimAll, playOutPerfectly, type Decision, type LiveCount } from '../engine/coach';
+import { liveCount, tipFor, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { challengeUrl } from '../engine/challenge';
 import { freshDeal, randomSetup, rotate, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
@@ -134,7 +134,7 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
           hands: { played: x.hands.played + 1, made: x.hands.made + (made && !defending ? 1 : 0) },
           dailyHands: setup.daily ? { ...x.dailyHands, [setup.daily]: st.declarerTricks } : x.dailyHands,
         },
-        made ? 20 : 8,
+        made !== defending ? 20 : 8,
       ),
     );
     onScored(ourScore(setup, st.declarerTricks));
@@ -163,7 +163,10 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
   const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
   const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
   // whose eyes are on the screen: declarer, or a friend defending in pass and play
-  const viewer: Seat = people.length && !declarerTurn && humans.includes(st.turn) ? st.turn : 'S';
+  // during a trick pause the screen stays with whoever played the last card, so the next person's hand is never shown early
+  const viewerFor = (seat: Seat): Seat => (people.length && !(!defending && sideOf(seat) === 'NS') && humans.includes(seat) ? seat : 'S');
+  const handoff = !!people.length && humans.includes(st.turn) && personOf(st.turn) !== lastPerson.current;
+  const viewer: Seat = holding ? viewerFor(st.tricks[st.tricks.length - 1].cards[3].seat) : cover || handoff ? (lastPerson.current as Seat) : viewerFor(st.turn);
   const showCounts = coached && !defending && !cover && viewer === 'S';
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
@@ -234,7 +237,7 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
                     onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
                   />
                 ) : null}
-                {claimable ? <Btn title="Claim the rest" kind="ghost" small onPress={() => setSt(playOutPerfectly(st))} style={{ backgroundColor: c.surface }} /> : null}
+                {claimable ? <Btn title="Claim the rest" kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: c.surface }} /> : null}
               </View>
             ) : null
           }

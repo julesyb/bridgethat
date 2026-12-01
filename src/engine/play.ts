@@ -176,7 +176,7 @@ export function botCard(s: PlayState): Card {
   if (trickSafe) return discard(s, hand);
   const trumps = s.trump ? legal.filter((c) => c.suit === s.trump) : [];
   const ruffWinners = trumps.filter((c) => beats(c, win.card, led, s.trump));
-  if (ruffWinners.length && !(partnerWinning && position === 2)) return lowest(ruffWinners);
+  if (ruffWinners.length && !(partnerWinning && position === 3)) return lowest(ruffWinners);
   return discard(s, hand);
 }
 

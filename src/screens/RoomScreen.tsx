@@ -105,10 +105,14 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
     if (st && st.trick.length === 0 && st.tricks.length > shown.current) {
       shown.current = st.tricks.length;
       setPause(true);
-      const t = setTimeout(() => setPause(false), 1200);
-      return () => clearTimeout(t);
     }
   }, [st]);
+  // ends the pause in its own effect, so a new state arriving mid-pause can't cancel the timer and leave the table frozen
+  useEffect(() => {
+    if (!pause) return;
+    const t = setTimeout(() => setPause(false), 1200);
+    return () => clearTimeout(t);
+  }, [pause]);
 
   // the host plays the robots in empty seats
   useEffect(() => {
