@@ -1,195 +1,190 @@
 /**
- * Bridge That's cast: 30 original cartoon characters, drawn in code. Animals with an expression and a silly
- * accessory, on a coloured tile. No outside artwork is used, so they belong to the app.
+ * Bridge That's avatars: 30 playing cards with a fun court character in the middle (kings, queens, jacks and
+ * jesters with personality), small suit pips in the corners, on a single-colour tile. No letters on the cards.
+ * Drawn in code, with no outside artwork, so they belong to the app.
  */
 import type { ReactElement } from 'react';
-import { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
+import { Circle, ClipPath, Defs, Ellipse, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-type Animal = 'cat' | 'dog' | 'bear' | 'owl' | 'frog' | 'pig' | 'penguin' | 'fox' | 'bunny' | 'panda';
-type Eyes = 'dot' | 'wink' | 'sleepy' | 'wide' | 'smug' | 'hearts';
-type Mouth = 'smile' | 'grin' | 'oh' | 'tongue' | 'flat';
-type Acc = 'none' | 'tophat' | 'crown' | 'party' | 'beret' | 'curlers' | 'glasses' | 'sunglasses' | 'monocle' | 'bowtie' | 'mustache' | 'headphones' | 'flower';
+type Role = 'king' | 'queen' | 'jack' | 'jester';
+type Eyes = 'dot' | 'wink' | 'sleepy' | 'wide' | 'smug';
+type Mouth = 'smile' | 'grin' | 'oh' | 'tongue' | 'smirk';
+type Extra = 'none' | 'sunglasses' | 'monocle' | 'glasses' | 'cheeks';
+type Suit = 'S' | 'H' | 'D' | 'C';
 
 interface Character {
   id: string;
   label: string;
-  animal: Animal;
+  role: Role;
+  skin: string;
+  hair: string;
   eyes: Eyes;
   mouth: Mouth;
-  acc: Acc[];
+  extra: Extra[];
+  suit: Suit;
+  /** the tile behind the card */
   bg: string;
+  /** robe, cap or hat colour */
+  robe: string;
 }
+
+const SKIN = ['#F6D2B8', '#EDBB94', '#D49A6A', '#A86B43', '#7A4A2E'];
+const HAIR = { white: '#F2F2F2', grey: '#B9BCC4', brown: '#6B4423', black: '#2A2220', ginger: '#C8642B', blonde: '#E8C15A' };
+
+const c = (
+  id: string, label: string, role: Role, skin: number, hair: keyof typeof HAIR, eyes: Eyes, mouth: Mouth, extra: Extra[], suit: Suit, bg: string, robe: string,
+): Character => ({ id, label, role, skin: SKIN[skin], hair: HAIR[hair], eyes, mouth, extra, suit, bg, robe });
 
 export const CHARACTERS: Character[] = [
-  { id: 'c01', label: 'Pig in sunglasses', animal: 'pig', eyes: 'dot', mouth: 'grin', acc: ['sunglasses'], bg: '#5B8CFF' },
-  { id: 'c02', label: 'Owl with a monocle and top hat', animal: 'owl', eyes: 'wide', mouth: 'flat', acc: ['monocle', 'tophat'], bg: '#FFD166' },
-  { id: 'c03', label: 'Frog wearing a crown', animal: 'frog', eyes: 'smug', mouth: 'smile', acc: ['crown'], bg: '#9B7BFF' },
-  { id: 'c04', label: 'Cat in hair curlers', animal: 'cat', eyes: 'sleepy', mouth: 'smile', acc: ['curlers'], bg: '#2EC4B6' },
-  { id: 'c05', label: 'Dog with glasses and a bow tie', animal: 'dog', eyes: 'dot', mouth: 'tongue', acc: ['glasses', 'bowtie'], bg: '#FF8A5B' },
-  { id: 'c06', label: 'Bear with a party hat', animal: 'bear', eyes: 'wink', mouth: 'grin', acc: ['party'], bg: '#2EC4B6' },
-  { id: 'c07', label: 'Penguin in a bow tie', animal: 'penguin', eyes: 'dot', mouth: 'flat', acc: ['bowtie'], bg: '#FF8A5B' },
-  { id: 'c08', label: 'Fox in a beret', animal: 'fox', eyes: 'smug', mouth: 'smile', acc: ['beret'], bg: '#5B8CFF' },
-  { id: 'c09', label: 'Bunny with headphones', animal: 'bunny', eyes: 'sleepy', mouth: 'smile', acc: ['headphones'], bg: '#FFD166' },
-  { id: 'c10', label: 'Panda with heart eyes', animal: 'panda', eyes: 'hearts', mouth: 'grin', acc: ['none'], bg: '#EF476F' },
-  { id: 'c11', label: 'Pig with a moustache', animal: 'pig', eyes: 'smug', mouth: 'flat', acc: ['mustache', 'tophat'], bg: '#2EC4B6' },
-  { id: 'c12', label: 'Cat in sunglasses', animal: 'cat', eyes: 'dot', mouth: 'smile', acc: ['sunglasses'], bg: '#EF476F' },
-  { id: 'c13', label: 'Owl in glasses', animal: 'owl', eyes: 'dot', mouth: 'flat', acc: ['glasses'], bg: '#5B8CFF' },
-  { id: 'c14', label: 'Frog with a flower', animal: 'frog', eyes: 'wink', mouth: 'tongue', acc: ['flower'], bg: '#FF8A5B' },
-  { id: 'c15', label: 'Dog in a party hat', animal: 'dog', eyes: 'wide', mouth: 'grin', acc: ['party'], bg: '#9B7BFF' },
-  { id: 'c16', label: 'Bear with a moustache', animal: 'bear', eyes: 'dot', mouth: 'flat', acc: ['mustache', 'beret'], bg: '#FFD166' },
-  { id: 'c17', label: 'Penguin wearing a crown', animal: 'penguin', eyes: 'smug', mouth: 'flat', acc: ['crown'], bg: '#2EC4B6' },
-  { id: 'c18', label: 'Fox with headphones', animal: 'fox', eyes: 'wink', mouth: 'grin', acc: ['headphones'], bg: '#EF476F' },
-  { id: 'c19', label: 'Bunny in hair curlers', animal: 'bunny', eyes: 'dot', mouth: 'oh', acc: ['curlers'], bg: '#9B7BFF' },
-  { id: 'c20', label: 'Panda in a top hat', animal: 'panda', eyes: 'smug', mouth: 'smile', acc: ['tophat', 'bowtie'], bg: '#FFD166' },
-  { id: 'c21', label: 'Pig with heart eyes', animal: 'pig', eyes: 'hearts', mouth: 'smile', acc: ['flower'], bg: '#9B7BFF' },
-  { id: 'c22', label: 'Cat with a monocle', animal: 'cat', eyes: 'wide', mouth: 'oh', acc: ['monocle'], bg: '#FFD166' },
-  { id: 'c23', label: 'Owl in a party hat', animal: 'owl', eyes: 'wink', mouth: 'flat', acc: ['party'], bg: '#EF476F' },
-  { id: 'c24', label: 'Frog in sunglasses', animal: 'frog', eyes: 'dot', mouth: 'grin', acc: ['sunglasses'], bg: '#5B8CFF' },
-  { id: 'c25', label: 'Dog in a beret', animal: 'dog', eyes: 'sleepy', mouth: 'smile', acc: ['beret'], bg: '#2EC4B6' },
-  { id: 'c26', label: 'Bear with headphones', animal: 'bear', eyes: 'sleepy', mouth: 'smile', acc: ['headphones'], bg: '#9B7BFF' },
-  { id: 'c27', label: 'Penguin in sunglasses', animal: 'penguin', eyes: 'dot', mouth: 'grin', acc: ['sunglasses'], bg: '#FFD166' },
-  { id: 'c28', label: 'Fox wearing a crown', animal: 'fox', eyes: 'dot', mouth: 'tongue', acc: ['crown'], bg: '#2EC4B6' },
-  { id: 'c29', label: 'Bunny with a bow tie', animal: 'bunny', eyes: 'wide', mouth: 'grin', acc: ['bowtie'], bg: '#5B8CFF' },
-  { id: 'c30', label: 'Panda in hair curlers', animal: 'panda', eyes: 'sleepy', mouth: 'oh', acc: ['curlers'], bg: '#FF8A5B' },
+  c('k01', 'King in sunglasses', 'king', 0, 'white', 'dot', 'grin', ['sunglasses'], 'S', '#5B8CFF', '#E63946'),
+  c('q01', 'Queen with a wink', 'queen', 1, 'ginger', 'wink', 'smile', ['cheeks'], 'H', '#FF8A5B', '#9B7BFF'),
+  c('j01', 'Jack looking smug', 'jack', 2, 'black', 'smug', 'smirk', ['none'], 'D', '#2EC4B6', '#E63946'),
+  c('x01', 'Jester sticking out his tongue', 'jester', 0, 'brown', 'wink', 'tongue', ['cheeks'], 'C', '#FFD166', '#9B7BFF'),
+  c('k02', 'Sleepy king', 'king', 3, 'grey', 'sleepy', 'oh', ['none'], 'H', '#9B7BFF', '#2EC4B6'),
+  c('q02', 'Queen in sunglasses', 'queen', 4, 'black', 'dot', 'grin', ['sunglasses'], 'S', '#EF476F', '#FFD166'),
+  c('j02', 'Jack with glasses', 'jack', 0, 'blonde', 'wide', 'smile', ['glasses'], 'C', '#FF8A5B', '#5B8CFF'),
+  c('x02', 'Surprised jester', 'jester', 3, 'black', 'wide', 'oh', ['none'], 'D', '#5B8CFF', '#EF476F'),
+  c('k03', 'King with a monocle', 'king', 1, 'brown', 'smug', 'smirk', ['monocle'], 'D', '#FFD166', '#5B8CFF'),
+  c('q03', 'Sleepy queen', 'queen', 0, 'blonde', 'sleepy', 'smile', ['cheeks'], 'C', '#2EC4B6', '#EF476F'),
+  c('j03', 'Grinning jack', 'jack', 4, 'black', 'dot', 'grin', ['none'], 'H', '#9B7BFF', '#FFD166'),
+  c('x03', 'Jester in sunglasses', 'jester', 1, 'ginger', 'dot', 'grin', ['sunglasses'], 'S', '#EF476F', '#2EC4B6'),
+  c('k04', 'Winking king', 'king', 2, 'black', 'wink', 'grin', ['cheeks'], 'C', '#EF476F', '#FFD166'),
+  c('q04', 'Queen with a monocle', 'queen', 2, 'grey', 'smug', 'smirk', ['monocle'], 'D', '#5B8CFF', '#2EC4B6'),
+  c('j04', 'Sleepy jack', 'jack', 1, 'brown', 'sleepy', 'oh', ['none'], 'S', '#FFD166', '#9B7BFF'),
+  c('x04', 'Smug jester', 'jester', 2, 'blonde', 'smug', 'smirk', ['none'], 'H', '#2EC4B6', '#FF8A5B'),
+  c('k05', 'Wide-eyed king', 'king', 4, 'white', 'wide', 'oh', ['none'], 'S', '#2EC4B6', '#9B7BFF'),
+  c('q05', 'Queen with glasses', 'queen', 3, 'brown', 'wide', 'smile', ['glasses'], 'H', '#FFD166', '#E63946'),
+  c('j05', 'Jack in sunglasses', 'jack', 3, 'ginger', 'dot', 'smirk', ['sunglasses'], 'D', '#EF476F', '#2EC4B6'),
+  c('x05', 'Sleepy jester', 'jester', 4, 'grey', 'sleepy', 'smile', ['cheeks'], 'S', '#9B7BFF', '#FFD166'),
+  c('k06', 'King with glasses', 'king', 0, 'ginger', 'dot', 'smile', ['glasses'], 'H', '#FF8A5B', '#5B8CFF'),
+  c('q06', 'Queen sticking out her tongue', 'queen', 1, 'black', 'wink', 'tongue', ['none'], 'C', '#9B7BFF', '#FF8A5B'),
+  c('j06', 'Jack with a monocle', 'jack', 2, 'grey', 'smug', 'oh', ['monocle'], 'C', '#5B8CFF', '#FFD166'),
+  c('x06', 'Jester with glasses', 'jester', 0, 'blonde', 'wide', 'grin', ['glasses'], 'H', '#FF8A5B', '#5B8CFF'),
+  c('k07', 'King sticking out his tongue', 'king', 2, 'grey', 'wink', 'tongue', ['none'], 'D', '#9B7BFF', '#E63946'),
+  c('q07', 'Grinning queen', 'queen', 4, 'white', 'dot', 'grin', ['cheeks'], 'S', '#2EC4B6', '#5B8CFF'),
+  c('j07', 'Winking jack', 'jack', 0, 'brown', 'wink', 'tongue', ['cheeks'], 'H', '#FF8A5B', '#2EC4B6'),
+  c('x07', 'Grinning jester', 'jester', 3, 'brown', 'dot', 'grin', ['cheeks'], 'C', '#5B8CFF', '#FFD166'),
+  c('k08', 'Smiling king', 'king', 3, 'white', 'dot', 'smile', ['cheeks'], 'C', '#FFD166', '#2EC4B6'),
+  c('q08', 'Surprised queen', 'queen', 0, 'brown', 'wide', 'oh', ['none'], 'D', '#EF476F', '#9B7BFF'),
 ];
 
-export const characterById = (id: string) => CHARACTERS.find((c) => c.id === id);
+export const characterById = (id: string) => CHARACTERS.find((ch) => ch.id === id);
 
 const INK = '#1B1B1F';
-const SKIN: Record<Animal, string> = { cat: '#B8BFCB', dog: '#C8925A', bear: '#8B5E3C', owl: '#9C7B5B', frog: '#6CC24A', pig: '#F6A6B2', penguin: '#1F2937', fox: '#F08A3C', bunny: '#EDE7E3', panda: '#FFFFFF' };
+const GOLD = '#FFC53D';
+const GOLD_EDGE = '#D99A00';
+const RED_SUIT = '#C8243C';
+const SYM: Record<Suit, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
 
-/** Where the eyes sit for each animal. */
-function eyeSpots(a: Animal): [number, number][] {
-  if (a === 'frog') return [[34, 38], [66, 38]];
-  if (a === 'owl') return [[38, 50], [62, 50]];
-  return [[40, 52], [60, 52]];
-}
+// face geometry (inside the 100 x 100 tile)
+const FX = 50;
+const FY = 58;
+const FR = 14;
+const EYE_L: [number, number] = [44.5, 56];
+const EYE_R: [number, number] = [55.5, 56];
+const MOUTH_Y = 64;
 
-function head(a: Animal): ReactElement {
-  const s = SKIN[a];
-  switch (a) {
-    case 'cat':
+/** Behind the face: hair, beard, and the body in its robe. */
+function back(ch: Character): ReactElement {
+  const shoulders = <Path d="M26 98 C28 80 72 80 74 98 Z" fill={ch.robe} />;
+  const ermine = (
+    <G>
+      <Path d="M34 84 C40 80 60 80 66 84 L66 89 C60 86 40 86 34 89 Z" fill="#FFFFFF" />
+      <Circle cx="42" cy="85" r="1.1" fill={INK} />
+      <Circle cx="50" cy="84" r="1.1" fill={INK} />
+      <Circle cx="58" cy="85" r="1.1" fill={INK} />
+    </G>
+  );
+  switch (ch.role) {
+    case 'king':
       return (
         <G>
-          <Path d="M24 40 L27 14 L45 30 Z M76 40 L73 14 L55 30 Z" fill={s} />
-          <Path d="M28 34 L29 20 L39 29 Z M72 34 L71 20 L61 29 Z" fill="#F7B7C3" />
-          <Circle cx="50" cy="56" r="30" fill={s} />
-          <Path d="M46 61 L54 61 L50 66 Z" fill="#F48CA0" />
-          <Line x1="22" y1="62" x2="38" y2="64" stroke={INK} strokeWidth="1.5" />
-          <Line x1="22" y1="68" x2="38" y2="67" stroke={INK} strokeWidth="1.5" />
-          <Line x1="78" y1="62" x2="62" y2="64" stroke={INK} strokeWidth="1.5" />
-          <Line x1="78" y1="68" x2="62" y2="67" stroke={INK} strokeWidth="1.5" />
+          {shoulders}
+          {ermine}
+          {/* the beard sits under the face */}
+          <Path d={`M${FX - 15} ${FY + 1} C${FX - 15} ${FY + 26} ${FX + 15} ${FY + 26} ${FX + 15} ${FY + 1} Z`} fill={ch.hair} />
         </G>
       );
-    case 'dog':
+    case 'queen':
       return (
         <G>
-          <Ellipse cx="23" cy="52" rx="9" ry="19" fill="#8A5A2B" transform="rotate(18 23 52)" />
-          <Ellipse cx="77" cy="52" rx="9" ry="19" fill="#8A5A2B" transform="rotate(-18 77 52)" />
-          <Circle cx="50" cy="56" r="29" fill={s} />
-          <Ellipse cx="50" cy="66" rx="13" ry="10" fill="#F1D6B0" />
-          <Ellipse cx="50" cy="61" rx="5" ry="3.6" fill={INK} />
+          <Ellipse cx={FX} cy={FY + 4} rx="20" ry="23" fill={ch.hair} />
+          {shoulders}
+          {ermine}
         </G>
       );
-    case 'bear':
+    case 'jack':
       return (
         <G>
-          <Circle cx="26" cy="31" r="10" fill={s} />
-          <Circle cx="74" cy="31" r="10" fill={s} />
-          <Circle cx="26" cy="31" r="5" fill="#D9B38C" />
-          <Circle cx="74" cy="31" r="5" fill="#D9B38C" />
-          <Circle cx="50" cy="56" r="30" fill={s} />
-          <Ellipse cx="50" cy="66" rx="12" ry="10" fill="#D9B38C" />
-          <Ellipse cx="50" cy="61" rx="4.5" ry="3.2" fill={INK} />
+          {shoulders}
+          <Path d="M40 82 L50 90 L60 82" stroke="#FFFFFF" strokeWidth="2.5" fill="none" />
         </G>
       );
-    case 'owl':
+    case 'jester':
       return (
         <G>
-          <Path d="M24 34 L28 16 L40 28 Z M76 34 L72 16 L60 28 Z" fill={s} />
-          <Ellipse cx="50" cy="56" rx="31" ry="30" fill={s} />
-          <Circle cx="38" cy="50" r="12" fill="#F3E3C3" />
-          <Circle cx="62" cy="50" r="12" fill="#F3E3C3" />
-          <Path d="M46 58 L54 58 L50 66 Z" fill="#F2A93B" />
-        </G>
-      );
-    case 'frog':
-      return (
-        <G>
-          <Circle cx="34" cy="38" r="12" fill={s} />
-          <Circle cx="66" cy="38" r="12" fill={s} />
-          <Ellipse cx="50" cy="62" rx="35" ry="24" fill={s} />
-          <Circle cx="34" cy="38" r="7.5" fill="#FFFFFF" />
-          <Circle cx="66" cy="38" r="7.5" fill="#FFFFFF" />
-          <Circle cx="45" cy="56" r="1.6" fill={INK} />
-          <Circle cx="55" cy="56" r="1.6" fill={INK} />
-        </G>
-      );
-    case 'pig':
-      return (
-        <G>
-          <Path d="M26 36 L24 18 L40 28 Z M74 36 L76 18 L60 28 Z" fill="#F48CA0" />
-          <Circle cx="50" cy="56" r="30" fill={s} />
-          <Ellipse cx="50" cy="64" rx="11" ry="8" fill="#F48CA0" />
-          <Ellipse cx="46" cy="64" rx="2" ry="3" fill="#B5455C" />
-          <Ellipse cx="54" cy="64" rx="2" ry="3" fill="#B5455C" />
-        </G>
-      );
-    case 'penguin':
-      return (
-        <G>
-          <Circle cx="50" cy="56" r="31" fill={s} />
-          <Path d="M50 40 C34 30 22 46 28 64 C34 82 66 82 72 64 C78 46 66 30 50 40 Z" fill="#FFFFFF" />
-          <Path d="M43 60 L57 60 L50 69 Z" fill="#F59E0B" />
-        </G>
-      );
-    case 'fox':
-      return (
-        <G>
-          <Path d="M22 42 L24 12 L44 30 Z M78 42 L76 12 L56 30 Z" fill={s} />
-          <Path d="M27 34 L28 20 L38 29 Z M73 34 L72 20 L62 29 Z" fill="#FFFFFF" />
-          <Circle cx="50" cy="56" r="30" fill={s} />
-          <Path d="M22 58 C30 76 44 82 50 82 C56 82 70 76 78 58 C68 66 58 64 50 72 C42 64 32 66 22 58 Z" fill="#FFFFFF" />
-          <Circle cx="50" cy="64" r="3.6" fill={INK} />
-        </G>
-      );
-    case 'bunny':
-      return (
-        <G>
-          <Ellipse cx="38" cy="20" rx="8" ry="20" fill={s} />
-          <Ellipse cx="62" cy="20" rx="8" ry="20" fill={s} />
-          <Ellipse cx="38" cy="20" rx="4" ry="14" fill="#F7B7C3" />
-          <Ellipse cx="62" cy="20" rx="4" ry="14" fill="#F7B7C3" />
-          <Circle cx="50" cy="58" r="29" fill={s} />
-          <Circle cx="50" cy="61" r="3" fill="#F48CA0" />
-          <Rect x="46" y="72" width="8" height="6" rx="1.5" fill="#FFFFFF" stroke={INK} strokeWidth="1" />
-        </G>
-      );
-    case 'panda':
-      return (
-        <G>
-          <Circle cx="27" cy="31" r="10" fill={INK} />
-          <Circle cx="73" cy="31" r="10" fill={INK} />
-          <Circle cx="50" cy="56" r="30" fill={s} />
-          <Ellipse cx="40" cy="52" rx="8" ry="10" fill={INK} transform="rotate(25 40 52)" />
-          <Ellipse cx="60" cy="52" rx="8" ry="10" fill={INK} transform="rotate(-25 60 52)" />
-          <Ellipse cx="50" cy="62" rx="4.5" ry="3.2" fill={INK} />
+          {shoulders}
+          {/* a zigzag ruff collar */}
+          <Path d="M32 80 L36 86 L40 80 L44 86 L48 80 L52 86 L56 80 L60 86 L64 80 L68 86 L68 79 L32 79 Z" fill="#FFFFFF" stroke={INK} strokeWidth="0.8" />
         </G>
       );
   }
 }
 
-function eyes(kind: Eyes, a: Animal): ReactElement {
-  const [[lx, ly], [rx, ry]] = eyeSpots(a);
-  // on dark patches (panda, penguin) the pupils are white
-  const pupil = a === 'panda' ? '#FFFFFF' : INK;
+/** On top of the head: crown, tiara, cap with a feather, or the three-pointed jester hat. */
+function headwear(ch: Character): ReactElement {
+  const top = FY - FR;
+  switch (ch.role) {
+    case 'king':
+      return (
+        <G>
+          <Path d={`M${FX - 14} ${top + 4} L${FX - 12} ${top - 12} L${FX - 5} ${top - 3} L${FX} ${top - 15} L${FX + 5} ${top - 3} L${FX + 12} ${top - 12} L${FX + 14} ${top + 4} Z`} fill={GOLD} stroke={GOLD_EDGE} strokeWidth="1.2" />
+          <Circle cx={FX} cy={top - 1} r="2.2" fill="#E63946" />
+          <Circle cx={FX - 8} cy={top + 1} r="1.6" fill="#2EC4B6" />
+          <Circle cx={FX + 8} cy={top + 1} r="1.6" fill="#2EC4B6" />
+        </G>
+      );
+    case 'queen':
+      return (
+        <G>
+          <Path d={`M${FX - 11} ${top + 3} Q${FX} ${top - 6} ${FX + 11} ${top + 3} L${FX + 9} ${top - 3} L${FX + 4} ${top} L${FX} ${top - 8} L${FX - 4} ${top} L${FX - 9} ${top - 3} Z`} fill={GOLD} stroke={GOLD_EDGE} strokeWidth="1" />
+          <Circle cx={FX} cy={top - 8} r="1.8" fill="#EF476F" />
+        </G>
+      );
+    case 'jack':
+      return (
+        <G>
+          {/* a soft cap tipped to one side, with a feather */}
+          <Path d={`M${FX - 16} ${top + 6} C${FX - 16} ${top - 8} ${FX + 16} ${top - 10} ${FX + 16} ${top + 4} Z`} fill={ch.robe} />
+          <Rect x={FX - 16} y={top + 3} width="32" height="4" rx="2" fill={INK} opacity="0.25" />
+          <Path d={`M${FX + 8} ${top - 2} C${FX + 18} ${top - 14} ${FX + 22} ${top - 20} ${FX + 16} ${top - 24} C${FX + 16} ${top - 14} ${FX + 12} ${top - 8} ${FX + 8} ${top - 2} Z`} fill="#FFFFFF" stroke={INK} strokeWidth="0.8" />
+        </G>
+      );
+    case 'jester':
+      return (
+        <G>
+          <Path d={`M${FX - 15} ${top + 5} C${FX - 20} ${top - 6} ${FX - 26} ${top - 10} ${FX - 30} ${top - 14} C${FX - 20} ${top - 13} ${FX - 10} ${top - 8} ${FX - 6} ${top - 2} L${FX} ${top + 5} Z`} fill={ch.robe} />
+          <Path d={`M${FX - 6} ${top - 2} C${FX - 4} ${top - 12} ${FX - 2} ${top - 18} ${FX} ${top - 22} C${FX + 2} ${top - 18} ${FX + 4} ${top - 12} ${FX + 6} ${top - 2} L${FX} ${top + 5} Z`} fill="#FFFFFF" stroke={INK} strokeWidth="0.6" />
+          <Path d={`M${FX + 15} ${top + 5} C${FX + 20} ${top - 6} ${FX + 26} ${top - 10} ${FX + 30} ${top - 14} C${FX + 20} ${top - 13} ${FX + 10} ${top - 8} ${FX + 6} ${top - 2} L${FX} ${top + 5} Z`} fill={ch.robe} />
+          <Rect x={FX - 15} y={top + 2} width="30" height="5" rx="2.5" fill={GOLD} />
+          <Circle cx={FX - 30} cy={top - 14} r="3" fill={GOLD} stroke={GOLD_EDGE} strokeWidth="0.8" />
+          <Circle cx={FX} cy={top - 22} r="3" fill={GOLD} stroke={GOLD_EDGE} strokeWidth="0.8" />
+          <Circle cx={FX + 30} cy={top - 14} r="3" fill={GOLD} stroke={GOLD_EDGE} strokeWidth="0.8" />
+        </G>
+      );
+  }
+}
+
+function eyes(kind: Eyes): ReactElement {
   const dot = (x: number, y: number) => (
-    <G key={`${x}`}>
-      <Circle cx={x} cy={y} r="4.2" fill={pupil} />
-      <Circle cx={x - 1.3} cy={y - 1.3} r="1.3" fill={a === 'panda' ? INK : '#FFFFFF'} />
+    <G key={`d${x}`}>
+      <Circle cx={x} cy={y} r="2.5" fill={INK} />
+      <Circle cx={x - 0.8} cy={y - 0.8} r="0.8" fill="#FFFFFF" />
     </G>
   );
-  const shut = (x: number, y: number, up: boolean) => <Path key={`s${x}`} d={`M${x - 5} ${y} Q${x} ${up ? y - 5 : y + 4} ${x + 5} ${y}`} stroke={pupil} strokeWidth="2.6" fill="none" strokeLinecap="round" />;
+  const shut = (x: number, y: number, up: boolean) => <Path key={`s${x}`} d={`M${x - 3.2} ${y} Q${x} ${up ? y - 3.2 : y + 2.6} ${x + 3.2} ${y}`} stroke={INK} strokeWidth="1.8" fill="none" strokeLinecap="round" />;
+  const [lx, ly] = EYE_L;
+  const [rx, ry] = EYE_R;
   switch (kind) {
     case 'dot':
       return <G>{[dot(lx, ly), dot(rx, ry)]}</G>;
@@ -200,10 +195,10 @@ function eyes(kind: Eyes, a: Animal): ReactElement {
     case 'wide':
       return (
         <G>
-          {[lx, rx].map((x, i) => (
+          {[EYE_L, EYE_R].map(([x, y]) => (
             <G key={x}>
-              <Circle cx={x} cy={i ? ry : ly} r="7" fill="#FFFFFF" stroke={INK} strokeWidth="1.5" />
-              <Circle cx={x + 1} cy={(i ? ry : ly) + 1} r="3.2" fill={INK} />
+              <Circle cx={x} cy={y} r="4" fill="#FFFFFF" stroke={INK} strokeWidth="1.1" />
+              <Circle cx={x + 0.6} cy={y + 0.6} r="2" fill={INK} />
             </G>
           ))}
         </G>
@@ -211,167 +206,132 @@ function eyes(kind: Eyes, a: Animal): ReactElement {
     case 'smug':
       return (
         <G>
-          {[lx, rx].map((x, i) => (
+          {[EYE_L, EYE_R].map(([x, y]) => (
             <G key={x}>
-              <Circle cx={x} cy={i ? ry : ly} r="4.2" fill={pupil} />
-              <Line x1={x - 6} y1={(i ? ry : ly) - 1.5} x2={x + 6} y2={(i ? ry : ly) - 1.5} stroke={pupil} strokeWidth="2.6" strokeLinecap="round" />
+              <Circle cx={x} cy={y + 0.6} r="2.4" fill={INK} />
+              <Line x1={x - 3.6} y1={y - 1} x2={x + 3.6} y2={y - 1} stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
             </G>
           ))}
         </G>
       );
-    case 'hearts':
-      return (
-        <G>
-          {[lx, rx].map((x, i) => {
-            const y = i ? ry : ly;
-            return <Path key={x} d={`M${x} ${y + 4} C${x - 8} ${y - 1} ${x - 4} ${y - 7} ${x} ${y - 3} C${x + 4} ${y - 7} ${x + 8} ${y - 1} ${x} ${y + 4} Z`} fill="#E63946" />;
-          })}
-        </G>
-      );
   }
 }
 
-function mouth(kind: Mouth, a: Animal): ReactElement | null {
-  if (a === 'penguin' || a === 'owl') return kind === 'grin' || kind === 'oh' ? <Ellipse cx="50" cy="74" rx="3" ry="3.5" fill="#3B1F1F" /> : null;
-  const y = a === 'dog' || a === 'bear' ? 70 : a === 'pig' ? 74 : a === 'frog' ? 66 : 70;
-  const w = a === 'frog' ? 14 : 8;
-  switch (kind) {
-    case 'smile':
-      return <Path d={`M${50 - w} ${y} Q50 ${y + 8} ${50 + w} ${y}`} stroke={INK} strokeWidth="2.6" fill="none" strokeLinecap="round" />;
-    case 'grin':
-      return (
-        <G>
-          <Path d={`M${50 - w - 2} ${y - 1} Q50 ${y + 13} ${50 + w + 2} ${y - 1} Z`} fill="#3B1F1F" />
-          <Rect x={50 - w + 1} y={y - 1} width={(w - 1) * 2} height="3.5" fill="#FFFFFF" />
-        </G>
-      );
-    case 'oh':
-      return <Ellipse cx="50" cy={y + 2} rx="3.5" ry="4.5" fill="#3B1F1F" />;
-    case 'tongue':
-      return (
-        <G>
-          <Ellipse cx="53" cy={y + 5} rx="4" ry="5" fill="#F27C93" />
-          <Path d={`M${50 - w} ${y} Q50 ${y + 8} ${50 + w} ${y}`} stroke={INK} strokeWidth="2.6" fill="none" strokeLinecap="round" />
-        </G>
-      );
-    case 'flat':
-      return <Line x1={50 - w + 2} y1={y + 1} x2={50 + w - 2} y2={y + 1} stroke={INK} strokeWidth="2.6" strokeLinecap="round" />;
-  }
+function mouth(kind: Mouth, ch: Character): ReactElement {
+  const y = MOUTH_Y;
+  const king = ch.role === 'king';
+  const m = (() => {
+    switch (kind) {
+      case 'smile':
+        return <Path d={`M${FX - 4.5} ${y} Q${FX} ${y + 4.5} ${FX + 4.5} ${y}`} stroke={INK} strokeWidth="1.8" fill="none" strokeLinecap="round" />;
+      case 'grin':
+        return (
+          <G>
+            <Path d={`M${FX - 6} ${y - 0.5} Q${FX} ${y + 8} ${FX + 6} ${y - 0.5} Z`} fill="#5A2328" />
+            <Rect x={FX - 4.5} y={y - 0.5} width="9" height="2.2" fill="#FFFFFF" />
+          </G>
+        );
+      case 'oh':
+        return <Ellipse cx={FX} cy={y + 1.5} rx="2.4" ry="3" fill="#5A2328" />;
+      case 'tongue':
+        return (
+          <G>
+            <Ellipse cx={FX + 1.5} cy={y + 3} rx="2.6" ry="3.2" fill="#F27C93" />
+            <Path d={`M${FX - 4.5} ${y} Q${FX} ${y + 4.5} ${FX + 4.5} ${y}`} stroke={INK} strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          </G>
+        );
+      case 'smirk':
+        return <Path d={`M${FX - 4} ${y + 1} Q${FX + 1} ${y + 3} ${FX + 5} ${y - 1.5}`} stroke={INK} strokeWidth="1.8" fill="none" strokeLinecap="round" />;
+    }
+  })();
+  // kings get a curly moustache over the mouth
+  const tash = king ? <Path d={`M${FX} ${y - 2} C${FX - 3} ${y - 5} ${FX - 9} ${y - 4} ${FX - 10} ${y - 1} C${FX - 7} ${y - 2.5} ${FX - 3} ${y - 1} ${FX} ${y - 1} C${FX + 3} ${y - 1} ${FX + 7} ${y - 2.5} ${FX + 10} ${y - 1} C${FX + 9} ${y - 4} ${FX + 3} ${y - 5} ${FX} ${y - 2} Z`} fill={ch.hair === HAIR.white ? '#D9D9D9' : ch.hair} stroke={INK} strokeWidth="0.4" /> : null;
+  return (
+    <G>
+      {m}
+      {tash}
+    </G>
+  );
 }
 
-function accessory(kind: Acc, a: Animal): ReactElement | null {
-  const [[lx, ly], [rx, ry]] = eyeSpots(a);
-  const top = a === 'bunny' ? 30 : a === 'frog' ? 28 : 27;
-  switch (kind) {
-    case 'none':
-      return null;
-    case 'tophat':
-      return (
+function extras(ch: Character): ReactElement {
+  const [lx, ly] = EYE_L;
+  const [rx, ry] = EYE_R;
+  return (
+    <G>
+      {ch.extra.includes('cheeks') ? (
         <G>
-          <Rect x="35" y={top - 22} width="30" height="22" rx="2" fill={INK} />
-          <Rect x="35" y={top - 6} width="30" height="5" fill="#E63946" />
-          <Rect x="27" y={top - 2} width="46" height="5" rx="2.5" fill={INK} />
+          <Circle cx={FX - 9} cy={FY + 4} r="2.6" fill="#F27C93" opacity="0.55" />
+          <Circle cx={FX + 9} cy={FY + 4} r="2.6" fill="#F27C93" opacity="0.55" />
         </G>
-      );
-    case 'crown':
-      return (
+      ) : null}
+      {ch.extra.includes('sunglasses') ? (
         <G>
-          <Path d={`M31 ${top + 2} L34 ${top - 16} L42 ${top - 5} L50 ${top - 20} L58 ${top - 5} L66 ${top - 16} L69 ${top + 2} Z`} fill="#FFD166" stroke="#D99A00" strokeWidth="1.5" />
-          <Circle cx="50" cy={top - 4} r="2.6" fill="#EF476F" />
-          <Circle cx="38" cy={top - 2} r="2" fill="#2EC4B6" />
-          <Circle cx="62" cy={top - 2} r="2" fill="#2EC4B6" />
+          <Rect x={lx - 5} y={ly - 3.5} width="9" height="7" rx="3" fill={INK} />
+          <Rect x={rx - 4} y={ry - 3.5} width="9" height="7" rx="3" fill={INK} />
+          <Line x1={lx + 4} y1={ly - 1.5} x2={rx - 4} y2={ry - 1.5} stroke={INK} strokeWidth="1.6" />
+          <Line x1={lx - 3} y1={ly - 1.5} x2={lx} y2={ly - 1.5} stroke="#FFFFFF" strokeWidth="1" strokeLinecap="round" />
         </G>
-      );
-    case 'party':
-      return (
-        <G transform={`rotate(-14 50 ${top})`}>
-          <Polygon points={`38,${top + 2} 50,${top - 26} 62,${top + 2}`} fill="#EF476F" />
-          <Line x1="42" y1={top - 7} x2="56" y2={top - 3} stroke="#FFD166" strokeWidth="3" />
-          <Line x1="46" y1={top - 16} x2="53" y2={top - 14} stroke="#FFD166" strokeWidth="3" />
-          <Circle cx="50" cy={top - 26} r="4" fill="#FFD166" />
-        </G>
-      );
-    case 'beret':
-      return (
+      ) : null}
+      {ch.extra.includes('glasses') ? (
         <G>
-          <Ellipse cx="45" cy={top + 1} rx="24" ry="8" fill="#E63946" transform={`rotate(-10 45 ${top})`} />
-          <Circle cx="44" cy={top - 7} r="3" fill="#E63946" />
+          <Circle cx={lx} cy={ly} r="4.6" fill="none" stroke={INK} strokeWidth="1.5" />
+          <Circle cx={rx} cy={ry} r="4.6" fill="none" stroke={INK} strokeWidth="1.5" />
+          <Line x1={lx + 4.6} y1={ly} x2={rx - 4.6} y2={ry} stroke={INK} strokeWidth="1.5" />
         </G>
-      );
-    case 'curlers':
-      return (
+      ) : null}
+      {ch.extra.includes('monocle') ? (
         <G>
-          <Rect x="28" y={top - 2} width="13" height="9" rx="4.5" fill="#F7A8C4" stroke="#FFFFFF" strokeWidth="1.5" />
-          <Rect x="43.5" y={top - 7} width="13" height="9" rx="4.5" fill="#8EC5FF" stroke="#FFFFFF" strokeWidth="1.5" />
-          <Rect x="59" y={top - 2} width="13" height="9" rx="4.5" fill="#FFD166" stroke="#FFFFFF" strokeWidth="1.5" />
+          <Circle cx={rx} cy={ry} r="4.8" fill="rgba(255,255,255,0.25)" stroke={GOLD_EDGE} strokeWidth="1.6" />
+          <Path d={`M${rx + 4} ${ry + 3} Q${rx + 8} ${ry + 12} ${rx + 3} ${ry + 20}`} stroke={GOLD_EDGE} strokeWidth="1" fill="none" strokeDasharray="1.5 1.5" />
         </G>
-      );
-    case 'glasses':
-      return (
-        <G>
-          <Circle cx={lx} cy={ly} r="9" fill="rgba(255,255,255,0.25)" stroke={INK} strokeWidth="2.6" />
-          <Circle cx={rx} cy={ry} r="9" fill="rgba(255,255,255,0.25)" stroke={INK} strokeWidth="2.6" />
-          <Line x1={lx + 9} y1={ly} x2={rx - 9} y2={ry} stroke={INK} strokeWidth="2.6" />
-        </G>
-      );
-    case 'sunglasses':
-      return (
-        <G>
-          <Rect x={lx - 10} y={ly - 6} width="18" height="12" rx="5" fill={INK} />
-          <Rect x={rx - 8} y={ry - 6} width="18" height="12" rx="5" fill={INK} />
-          <Line x1={lx + 8} y1={ly - 2} x2={rx - 8} y2={ry - 2} stroke={INK} strokeWidth="3" />
-          <Line x1={lx - 6} y1={ly - 3} x2={lx - 1} y2={ly - 3} stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
-        </G>
-      );
-    case 'monocle':
-      return (
-        <G>
-          <Circle cx={rx} cy={ry} r="9" fill="rgba(255,255,255,0.25)" stroke="#D4A017" strokeWidth="2.6" />
-          <Path d={`M${rx + 7} ${ry + 6} Q${rx + 12} ${ry + 22} ${rx + 4} ${ry + 32}`} stroke="#D4A017" strokeWidth="1.6" fill="none" strokeDasharray="2 2" />
-        </G>
-      );
-    case 'bowtie':
-      return (
-        <G>
-          <Path d="M50 88 L37 81 L37 95 Z M50 88 L63 81 L63 95 Z" fill="#E63946" />
-          <Circle cx="50" cy="88" r="3.2" fill="#B81D2B" />
-        </G>
-      );
-    case 'mustache':
-      return <Path d="M50 66 C45 60 36 61 32 68 C37 66 43 68 50 68 C57 68 63 66 68 68 C64 61 55 60 50 66 Z" fill="#3B2A1A" />;
-    case 'headphones':
-      return (
-        <G>
-          <Path d="M20 58 A30 30 0 0 1 80 58" stroke={INK} strokeWidth="5" fill="none" />
-          <Rect x="13" y="50" width="11" height="18" rx="4" fill="#EF476F" />
-          <Rect x="76" y="50" width="11" height="18" rx="4" fill="#EF476F" />
-        </G>
-      );
-    case 'flower':
-      return (
-        <G>
-          {[0, 72, 144, 216, 288].map((d) => (
-            <Circle key={d} cx={72 + 6 * Math.cos((d * Math.PI) / 180)} cy={top + 4 + 6 * Math.sin((d * Math.PI) / 180)} r="5" fill="#FF8FB1" />
-          ))}
-          <Circle cx="72" cy={top + 4} r="3.5" fill="#FFD166" />
-        </G>
-      );
-  }
+      ) : null}
+    </G>
+  );
 }
 
-/** The SVG body of one character (inside a 100 x 100 viewBox), background tile included. */
+/** The art for one avatar (inside a 100 x 100 viewBox): coloured tile, white card, corner pips, the character. */
 export function CharacterArt({ ch }: { ch: Character }) {
+  const red = ch.suit === 'H' || ch.suit === 'D';
+  const clip = `card-${ch.id}`;
   return (
     <G>
       <Rect width="100" height="100" fill={ch.bg} />
-      <G transform="translate(0 4)">
-        {head(ch.animal)}
-        {eyes(ch.eyes, ch.animal)}
-        {mouth(ch.mouth, ch.animal)}
-        {ch.acc.map((x) => (
-          <G key={x}>{accessory(x, ch.animal)}</G>
-        ))}
+      <Defs>
+        <ClipPath id={clip}>
+          <Rect x="15" y="6" width="70" height="88" rx="9" />
+        </ClipPath>
+      </Defs>
+      <Rect x="15" y="6" width="70" height="88" rx="9" fill="#FFFFFF" />
+      <G clipPath={`url(#${clip})`}>
+        {/* the character is drawn large so the face reads at small avatar sizes */}
+        <G transform="translate(50 64) scale(1.32) translate(-50 -58)">
+        {back(ch)}
+        {/* ears, then the face */}
+        <Circle cx={FX - FR + 0.5} cy={FY + 1} r="3" fill={ch.skin} />
+        <Circle cx={FX + FR - 0.5} cy={FY + 1} r="3" fill={ch.skin} />
+        {ch.role === 'queen' ? (
+          <G>
+            <Circle cx={FX - FR + 0.5} cy={FY + 5} r="1.8" fill="#FFFFFF" stroke={INK} strokeWidth="0.4" />
+            <Circle cx={FX + FR - 0.5} cy={FY + 5} r="1.8" fill="#FFFFFF" stroke={INK} strokeWidth="0.4" />
+          </G>
+        ) : null}
+        <Circle cx={FX} cy={FY} r={FR} fill={ch.skin} />
+        {/* a fringe of hair for queens, jacks and jesters */}
+        {ch.role !== 'king' ? <Path d={`M${FX - FR + 1} ${FY - 3} C${FX - FR + 2} ${FY - FR - 2} ${FX + FR - 2} ${FY - FR - 2} ${FX + FR - 1} ${FY - 3} C${FX + 6} ${FY - 8} ${FX - 6} ${FY - 8} ${FX - FR + 1} ${FY - 3} Z`} fill={ch.hair} /> : null}
+        {eyes(ch.eyes)}
+        {mouth(ch.mouth, ch)}
+        {extras(ch)}
+        {headwear(ch)}
+        </G>
       </G>
+      <Rect x="15" y="6" width="70" height="88" rx="9" fill="none" stroke="rgba(0,0,0,0.14)" strokeWidth="1.2" />
+      <SvgText x="23" y="19" fontSize="11" fontWeight="bold" fill={red ? RED_SUIT : INK} textAnchor="middle">
+        {SYM[ch.suit]}
+      </SvgText>
+      <SvgText x="77" y="89" fontSize="11" fontWeight="bold" fill={red ? RED_SUIT : INK} textAnchor="middle" transform="rotate(180 78 84)">
+        {SYM[ch.suit]}
+      </SvgText>
     </G>
   );
 }

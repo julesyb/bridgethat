@@ -25,7 +25,7 @@ function rngFrom(seed: string) {
 }
 
 /** The robots' avatars: the same every game, so you get to know them. */
-export const ROBOT_AVATAR: Record<'N' | 'E' | 'S' | 'W', string> = { N: 'c05', E: 'c08', S: 'c13', W: 'c02' };
+export const ROBOT_AVATAR: Record<'N' | 'E' | 'S' | 'W', string> = { N: 'j02', E: 'x03', S: 'k08', W: 'q04' };
 
 /** A random character from the cast (used when someone hasn't picked one). */
 export const newAvatarSeed = () => CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
