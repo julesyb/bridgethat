@@ -6,9 +6,15 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { font, radius, size, useTheme } from './theme';
 import { CallText, CardFace, FanHand, HandView } from './bridge';
-import { parseHand, parseCard, type Card, type Seat, sameCard } from '../engine/cards';
+import { parseHand, parseCard, partnerOf, type Card, type Seat, sameCard } from '../engine/cards';
 
 export const ROLE: Record<Seat, string> = { N: 'Partner', E: 'Opponent', S: 'You', W: 'Opponent' };
+
+/** Role names from one player's point of view (pass and play hands the device around). */
+function roleFor(seat: Seat, viewer: Seat): string {
+  if (seat === viewer) return 'You';
+  return seat === partnerOf(viewer) ? 'Partner' : 'Opponent';
+}
 export const SEAT_NAME: Record<Seat, string> = { N: 'North', E: 'East', S: 'South', W: 'West' };
 
 type HandInput = string | Card[] | undefined;
@@ -42,26 +48,28 @@ export interface TableProps {
   /** Show East/West face-up hands as compact text (narrow screens). */
   compactSides?: boolean;
   footer?: ReactNode;
+  /** whose point of view the role labels use (default South) */
+  viewer?: Seat;
 }
 
-function SeatTag({ seat, highlight, turn, bid, onPress, winner }: { seat: Seat; highlight?: boolean; turn?: boolean; bid?: string; onPress?: () => void; winner?: boolean }) {
+function SeatTag({ seat, viewer, highlight, turn, bid, onPress, winner }: { seat: Seat; viewer: Seat; highlight?: boolean; turn?: boolean; bid?: string; onPress?: () => void; winner?: boolean }) {
   const c = useTheme();
-  const you = seat === 'S';
+  const you = seat === viewer;
   const side = seat === 'E' || seat === 'W';
-  const partner = seat === 'N';
+  const partner = seat === partnerOf(viewer);
   const dot = you ? c.primary : partner ? c.primary : c.inkSoft;
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      accessibilityLabel={`${SEAT_NAME[seat]} (${ROLE[seat]})`}
+      accessibilityLabel={`${SEAT_NAME[seat]} (${roleFor(seat, viewer)})`}
       style={{ alignItems: 'center', gap: 4 }}
     >
       <View style={{ flexDirection: side ? 'column' : 'row', alignItems: 'center', gap: side ? 2 : 6, backgroundColor: highlight ? c.accentSoft : c.surface, borderRadius: side ? 16 : radius.chip, paddingVertical: side ? 8 : 5, paddingLeft: side ? 8 : 6, paddingRight: side ? 8 : 12, minWidth: side ? 64 : undefined, minHeight: 44, justifyContent: 'center', borderWidth: highlight ? 2 : 1, borderColor: highlight ? c.accent : c.line }}>
         <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: you || partner ? c.primarySoft : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: font.bold, fontSize: 11, color: dot }}>{seat}</Text>
         </View>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.ink }}>{ROLE[seat]}</Text>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.ink }}>{roleFor(seat, viewer)}</Text>
         {turn ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.accent }} /> : null}
         {winner ? <Text style={{ fontFamily: font.medium, fontSize: 11, color: c.accent }}>won</Text> : null}
       </View>
@@ -90,7 +98,7 @@ export function Table(props: TableProps) {
   const { hands = {}, hidden = {}, trick = [], bids = {}, highlight = [] } = props;
   const cards = (s: Seat) => toCards(hands[s]);
   const tag = (s: Seat) => (
-    <SeatTag seat={s} highlight={highlight.includes(s)} turn={props.turn === s} bid={bids[s]} winner={props.winner === s} onPress={props.onSeat ? () => props.onSeat!(s) : undefined} />
+    <SeatTag seat={s} viewer={props.viewer ?? 'S'} highlight={highlight.includes(s)} turn={props.turn === s} bid={bids[s]} winner={props.winner === s} onPress={props.onSeat ? () => props.onSeat!(s) : undefined} />
   );
   const sideHand = (s: Seat) => {
     const cs = cards(s);

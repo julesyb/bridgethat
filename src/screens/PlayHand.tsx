@@ -136,7 +136,8 @@ export function PlayHand({ onExit, initial, people = [] }: { onExit: () => void;
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 + insets.bottom, maxWidth: 600, width: '100%', alignSelf: 'center' }}>
-        <CountBar won={count.won} lost={count.lost} need={need} trumpsOut={count.trumpsOut} outBySuit={count.outBySuit} />
+        {/* declarer's counts would leak partner's shape to a defender in pass and play */}
+        {!cover && !activeDefender && !(people.length && (st.turn === 'E' || st.turn === 'W')) ? <CountBar won={count.won} lost={count.lost} need={need} trumpsOut={count.trumpsOut} outBySuit={count.outBySuit} /> : null}
 
         {tip ? (
           <View style={{ backgroundColor: c.accentSoft, borderRadius: 16, padding: 12, marginBottom: 10 }}>
@@ -148,7 +149,7 @@ export function PlayHand({ onExit, initial, people = [] }: { onExit: () => void;
           <Card pad={24} style={{ alignItems: 'center', marginVertical: 20 }}>
             <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>Pass to {cover === 'S' || cover === 'N' ? 'declarer' : SEAT_NAME[cover]}</Text>
             <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginVertical: 12 }}>Everyone else, look away. Cards stay hidden until the right player taps.</Text>
-            <Btn title={`I'm ${cover === 'S' || cover === 'N' ? 'declarer' : SEAT_NAME[cover]}, show my cards`} onPress={() => setCover(null)} />
+            <Btn title={`I'm ${cover === 'S' || cover === 'N' ? 'declarer' : SEAT_NAME[cover]}, show my cards`} onPress={() => { lastPerson.current = personOf(cover); setCover(null); }} />
           </Card>
         ) : (
           <Table
@@ -158,6 +159,7 @@ export function PlayHand({ onExit, initial, people = [] }: { onExit: () => void;
             winner={lastWinner}
             turn={phase === 'play' && !over && !pause ? st.turn : undefined}
             compactSides
+            viewer={activeDefender ?? 'S'}
             onCard={play}
             isEnabled={(seat, cd) => myTurn && seat === st.turn && legal.some((l) => sameCard(l, cd))}
             isDimmed={(seat, cd) => myTurn && seat === st.turn && !legal.some((l) => sameCard(l, cd))}
@@ -172,7 +174,7 @@ export function PlayHand({ onExit, initial, people = [] }: { onExit: () => void;
           </View>
         ) : null}
 
-        {phase === 'play' && !over && !cover ? (
+        {phase === 'play' && !over && !cover && !planning ? (
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 12 }}>
             {pause ? `${SEAT_NAME[lastWinner ?? 'S']} wins the trick` : myTurn ? `Your turn: play from ${st.turn === 'N' ? 'dummy (North)' : st.turn === 'S' ? 'your hand' : SEAT_NAME[st.turn]}` : `${SEAT_NAME[st.turn]} is thinking...`}
           </Text>
