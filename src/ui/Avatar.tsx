@@ -3,10 +3,11 @@
  * Made on the device from a short seed string, so nothing is fetched and nothing leaves the phone.
  * The same seed always draws the same avatar, so a seed is all that needs storing or sending to friends.
  */
-import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { Pressable, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Rect } from 'react-native-svg';
-import { font, radius, size, useTheme } from './theme';
+import { useTheme } from './theme';
+import { CHARACTERS, CharacterArt, characterById } from './characters';
 
 const PALETTE = ['#5B8CFF', '#0F1B47', '#FFFFFF', '#FF8A5B', '#FFD166', '#2EC4B6', '#EF476F', '#9B7BFF'];
 
@@ -24,9 +25,10 @@ function rngFrom(seed: string) {
 }
 
 /** The robots' avatars: the same every game, so you get to know them. */
-export const ROBOT_AVATAR: Record<'N' | 'E' | 'S' | 'W', string> = { N: 'partner-k', E: 'east-q3', S: 'south-j', W: 'west-a7' };
+export const ROBOT_AVATAR: Record<'N' | 'E' | 'S' | 'W', string> = { N: 'c05', E: 'c08', S: 'c13', W: 'c02' };
 
-export const newAvatarSeed = () => Math.random().toString(36).slice(2, 9);
+/** A random character from the cast (used when someone hasn't picked one). */
+export const newAvatarSeed = () => CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
 
 export function Avatar({ seed, size: S = 40, ring }: { seed: string; size?: number; ring?: string }) {
   const shapes = useMemo(() => {
@@ -48,6 +50,15 @@ export function Avatar({ seed, size: S = 40, ring }: { seed: string; size?: numb
     };
   }, [seed]);
   const id = `av-${seed}`;
+  const ch = characterById(seed);
+  if (ch)
+    return (
+      <View accessibilityLabel={ch.label} style={{ width: S, height: S, borderRadius: S * 0.3, overflow: 'hidden', borderWidth: ring ? 2.5 : 0, borderColor: ring }}>
+        <Svg width="100%" height="100%" viewBox="0 0 100 100">
+          <CharacterArt ch={ch} />
+        </Svg>
+      </View>
+    );
   return (
     <View style={{ width: S, height: S, borderRadius: S * 0.3, overflow: 'hidden', borderWidth: ring ? 2.5 : 0, borderColor: ring }}>
       <Svg width="100%" height="100%" viewBox="0 0 100 100">
@@ -68,24 +79,22 @@ export function Avatar({ seed, size: S = 40, ring }: { seed: string; size?: numb
   );
 }
 
-/** A grid of generated avatars to choose from, with More for a fresh batch. */
+/** The 30 characters to choose from. */
 export function AvatarPicker({ value, onChange }: { value: string; onChange: (seed: string) => void }) {
   const c = useTheme();
-  const fresh = () => Array.from({ length: 11 }, newAvatarSeed);
-  const [batch, setBatch] = useState<string[]>(() => fresh());
-  const options = value ? [value, ...batch.filter((x) => x !== value)].slice(0, 12) : [...batch, newAvatarSeed()].slice(0, 12);
   return (
-    <View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
-        {options.map((s) => (
-          <Pressable key={s} onPress={() => onChange(s)} accessibilityRole="button" accessibilityLabel={s === value ? 'Your avatar, selected' : 'Choose this avatar'} style={{ padding: 3, borderRadius: 18, borderWidth: 3, borderColor: s === value ? c.primary : 'transparent' }}>
-            <Avatar seed={s} size={54} />
-          </Pressable>
-        ))}
-      </View>
-      <Pressable onPress={() => setBatch(fresh())} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 12, minHeight: 44, paddingHorizontal: 18, borderRadius: radius.chip, borderWidth: 1, borderColor: c.lineControl, justifyContent: 'center' }}>
-        <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>More</Text>
-      </Pressable>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+      {CHARACTERS.map((ch) => (
+        <Pressable
+          key={ch.id}
+          onPress={() => onChange(ch.id)}
+          accessibilityRole="button"
+          accessibilityLabel={ch.id === value ? `${ch.label}, selected` : ch.label}
+          style={({ pressed }) => ({ padding: 3, borderRadius: 20, borderWidth: 3, borderColor: ch.id === value ? c.primary : 'transparent', transform: [{ scale: pressed ? 0.95 : 1 }] })}
+        >
+          <Avatar seed={ch.id} size={58} />
+        </Pressable>
+      ))}
     </View>
   );
 }
