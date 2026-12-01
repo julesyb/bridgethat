@@ -143,5 +143,35 @@ export type Palette = Colors & { dark: boolean };
 export const light: Palette = { ...lightColors, dark: false };
 export const dark: Palette = { ...darkColors, dark: true };
 
+/**
+ * Game mode: every screen at the table (bidding, play, the result, the debrief, live tables) sits on the
+ * royal blue board, the same in light and dark. Dark text, white panels and cards, navy buttons.
+ */
+export const board: Palette = {
+  ...lightColors,
+  dark: false,
+  bg: '#5B8CFF',
+  surface: '#FFFFFF',
+  surfaceAlt: 'rgba(255,255,255,0.55)',
+  ink: '#0B0B0D',
+  inkSoft: '#1E2A4A',
+  inkFaint: '#2B3A63',
+  line: 'rgba(11,11,13,0.14)',
+  lineControl: 'rgba(11,11,13,0.45)',
+  track: 'rgba(11,11,13,0.25)',
+  primary: '#0F1B47',
+  onPrimary: '#FFFFFF',
+  primarySoft: 'rgba(255,255,255,0.55)',
+  onPrimarySoft: 'rgba(255,255,255,0.18)',
+  accent: '#0B0B0D',
+  accentSoft: 'rgba(255,255,255,0.55)',
+  brand: '#0F1B47',
+  brandText: '#0F1B47',
+  good: '#0E5C2F',
+  bad: '#8A0E1F',
+  heart: '#A0001C',
+  spade: '#0B0B0D',
+};
+
 export const ThemeContext = createContext<Palette>(dark);
 export const useTheme = () => useContext(ThemeContext);

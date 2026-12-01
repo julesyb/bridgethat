@@ -6,7 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight';
 import { FadeIn } from './src/ui/motion';
-import { ThemeContext, dark, light, applyTextScale, useTheme } from './src/ui/theme';
+import { GameMode } from './src/ui/GameMode';
+import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
 import type { NavIntent, Page } from './src/nav';
@@ -132,8 +133,18 @@ function Main() {
     if (overlay?.type === 'session')
       return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
     if (overlay?.type === 'results') return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
-    if (overlay?.type === 'play') return <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} onExit={() => setOverlay(null)} />;
-    if (overlay?.type === 'room') return <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} onExit={() => setOverlay(null)} />;
+    if (overlay?.type === 'play')
+      return (
+        <GameMode>
+          <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} onExit={() => setOverlay(null)} />
+        </GameMode>
+      );
+    if (overlay?.type === 'room')
+      return (
+        <GameMode>
+          <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} onExit={() => setOverlay(null)} />
+        </GameMode>
+      );
     if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
     if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
     return null;
@@ -141,7 +152,7 @@ function Main() {
   // every screen change fades in, so moving around never snaps or blinks
   if (screen)
     return (
-      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: c.bg }}>
+      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: overlay!.type === 'play' || overlay!.type === 'room' ? board.bg : c.bg }}>
         {screen}
       </FadeIn>
     );
