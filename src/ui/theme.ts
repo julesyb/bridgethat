@@ -1,89 +1,103 @@
 /**
  * Bridge That style guide, in code. EVERYTHING visual comes from here.
- * To restyle the app: change the tokens below (colors, fonts, sizes, radii, spacing). No component hard-codes a color or font.
- * See docs/STYLE_GUIDE.md.
+ * Follows the That Apps family system (tokens.css): grey chrome, one amber accent used sparingly,
+ * green and red only for right and wrong. The cards carry the colour.
+ * Older key names (ink, inkSoft, primary...) are kept so components read the same tokens.
  */
 import { createContext, useContext } from 'react';
 
-/**
- * Light palette: "Card Room Blue". Built around the app icon's blue (#5B8CFF): calm, high-contrast,
- * and easy on older eyes. The card table is a deep blue felt, not the usual green.
- */
-const lightColors = {
-  bg: '#F3F5FA', //          app background
-  surface: '#FFFFFF', //     cards, sheets, buttons
-  surfaceAlt: '#E6EAF3', //  quiet fills: segmented controls, chips
-  ink: '#141A2B', //         main text
-  inkSoft: '#525C73', //     secondary text
-  line: '#D5DBE8', //        hairlines and borders
-  primary: '#2E5BD6', //     main action color (a deeper shade of the icon blue, for contrast)
-  onPrimary: '#FFFFFF', //   text on primary
-  primarySoft: '#DCE5FB', // selected states, progress tracks
-  accent: '#C2702E', //      coach, highlights
-  accentSoft: '#F7E6D7',
-  heart: '#C8243C', //       ♥ ♦
-  spade: '#141A2B', //       ♠ ♣
-  good: '#1F8A55',
-  goodSoft: '#DDF1E6',
-  bad: '#B83A2E',
-  badSoft: '#F8E0DC',
-  table: '#1D3466', //       the card table felt
-  tableRim: '#2C4A88',
-  tableInk: '#E9EEFA', //    text on the table
+const darkColors = {
+  bg: '#0B0B0D',
+  surface: '#141417',
+  surfaceAlt: '#1B1B1F', //  surface-2
+  ink: '#F2F3F5', //         text-1
+  inkSoft: '#9A9CA5', //     text-2
+  inkFaint: '#7E8086', //    text-3
+  line: 'rgba(255,255,255,0.08)',
+  lineControl: '#626267', // borders on anything you can tap
+  track: '#5D5D62',
+  primary: '#F2F3F5', //     the primary button
+  onPrimary: '#0B0B0D',
+  primarySoft: '#1B1B1F',
+  accent: '#F2F3F5', //      chrome emphasis stays grey
+  accentSoft: '#1B1B1F',
+  brand: '#EAB308', //       bridge accent (tournament amber): streak dot, active marker, winning card
+  brandText: '#FACC15',
+  good: '#4ADE80', //        ok-text
+  goodMark: '#22C55E',
+  goodSoft: '#0F2A19',
+  bad: '#F87171', //         no-text
+  badMark: '#EF4444',
+  badSoft: '#2C1214',
+  heart: '#FF7A8A', //       red suits in text on the page
+  spade: '#F2F3F5',
+  table: '#0B0B0D', //       the table is the page; the cards are the colour
+  tableRim: 'rgba(255,255,255,0.08)',
+  tableInk: '#F2F3F5',
+  cardFace: '#F7F7F5',
+  cardInk: '#111114',
+  cardRed: '#C8243C', //     red suits on a card face
+  cardBack: '#EAB308',
+  cardBackPattern: '#A16207',
+  scrim: 'rgba(0,0,0,0.45)',
+};
+
+export type Colors = typeof darkColors;
+
+const lightColors: Colors = {
+  bg: '#FBFBFA',
+  surface: '#FFFFFF',
+  surfaceAlt: '#F2F2F0',
+  ink: '#111114',
+  inkSoft: '#565962',
+  inkFaint: '#6B6E76',
+  line: '#E6E6E3',
+  lineControl: '#8B8D94',
+  track: '#8F9198',
+  primary: '#111114',
+  onPrimary: '#FFFFFF',
+  primarySoft: '#F2F2F0',
+  accent: '#111114',
+  accentSoft: '#F2F2F0',
+  brand: '#A16207', //       deeper amber so small marks stay readable on white
+  brandText: '#A16207',
+  good: '#166534',
+  goodMark: '#16A34A',
+  goodSoft: '#ECF8F0',
+  bad: '#B91C1C',
+  badMark: '#DC2626',
+  badSoft: '#FDEEEE',
+  heart: '#C8243C',
+  spade: '#111114',
+  table: '#F2F2F0',
+  tableRim: '#E6E6E3',
+  tableInk: '#111114',
   cardFace: '#FFFFFF',
-  cardInk: '#141A2B', //     black-suit ink on a card face
-  cardBack: '#5B8CFF', //    card backs: the icon blue
-  cardBackPattern: '#2E5BD6',
-  scrim: 'rgba(12,18,32,0.5)',
+  cardInk: '#111114',
+  cardRed: '#C8243C',
+  cardBack: '#EAB308',
+  cardBackPattern: '#A16207',
+  scrim: 'rgba(0,0,0,0.25)',
 };
 
-export type Colors = typeof lightColors;
-
-const darkColors: Colors = {
-  bg: '#0F1320',
-  surface: '#181E2E',
-  surfaceAlt: '#222A3D',
-  ink: '#EDF1FA',
-  inkSoft: '#A3ACC2',
-  line: '#2A3349',
-  primary: '#7EA3FF',
-  onPrimary: '#0B1226',
-  primarySoft: '#1F2C4F',
-  accent: '#E89A62',
-  accentSoft: '#3A2A1E',
-  heart: '#FF7A8A',
-  spade: '#EDF1FA',
-  good: '#5FD196',
-  goodSoft: '#16352A',
-  bad: '#F2877A',
-  badSoft: '#3B2220',
-  table: '#16284F',
-  tableRim: '#223A6E',
-  tableInk: '#E9EEFA',
-  cardFace: '#F8FAFF',
-  cardInk: '#141A2B',
-  cardBack: '#5B8CFF',
-  cardBackPattern: '#2E5BD6',
-  scrim: 'rgba(0,0,0,0.6)',
-};
-
-/** One family keeps it clean. Lexend was designed for reading ease, which suits learners of every age. */
+/** Inter Tight for headings and numbers, Inter for reading. Weights 400 to 600 only. */
 export const font = {
-  regular: 'Lexend_400Regular',
-  medium: 'Lexend_500Medium',
-  semibold: 'Lexend_600SemiBold',
-  bold: 'Lexend_700Bold',
-  /** headings */
-  display: 'Lexend_600SemiBold',
-  /** card ranks, scores */
-  number: 'Lexend_600SemiBold',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_600SemiBold',
+  display: 'InterTight_600SemiBold',
+  number: 'InterTight_600SemiBold',
 };
 
-/** Type scale at "Standard". Generous on purpose: many bridge players read without glasses on a phone. */
+/**
+ * Type scale at "Standard". Larger than the family defaults on purpose: our players are often
+ * older and read on phones without glasses. Text size in Settings scales all of it.
+ */
 const baseSize = {
   display: 32,
-  title: 25,
-  heading: 20,
+  title: 26,
+  heading: 21,
   body: 18,
   small: 16,
   tiny: 14,
@@ -101,24 +115,28 @@ export function applyTextScale(scale: number) {
 }
 
 export const radius = {
-  card: 20,
-  button: 999,
+  card: 12,
+  xl: 20,
+  button: 10,
   chip: 999,
-  small: 10,
-  playingCard: 8,
+  small: 6,
+  playingCard: 6,
 };
 
 export const space = {
   /** widest the content column gets on tablets and the web */
-  maxContent: 600,
-  page: 18,
+  maxContent: 560,
+  page: 16,
   gap: 12,
-  section: 26,
+  section: 24,
 };
+
+/** Motion: short and calm. */
+export const motion = { fast: 150, base: 200, card: 280 };
 
 export type Palette = Colors & { dark: boolean };
 export const light: Palette = { ...lightColors, dark: false };
 export const dark: Palette = { ...darkColors, dark: true };
 
-export const ThemeContext = createContext<Palette>(light);
+export const ThemeContext = createContext<Palette>(dark);
 export const useTheme = () => useContext(ThemeContext);

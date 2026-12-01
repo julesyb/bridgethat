@@ -33,7 +33,7 @@ function BigChoice({ icon, title, sub, onPress, primary }: { icon: ReactNode; ti
         transform: [{ scale: pressed ? 0.99 : 1 }],
       })}
     >
-      <View style={{ width: 60, height: 60, borderRadius: 18, backgroundColor: primary ? 'rgba(255,255,255,0.18)' : c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      <View style={{ width: 60, height: 60, borderRadius: 18, backgroundColor: primary ? c.surfaceAlt : c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: size.title, color: primary ? c.onPrimary : c.ink }}>{title}</Text>
         <Text style={{ fontFamily: font.regular, fontSize: size.small, color: primary ? c.onPrimary : c.inkSoft, opacity: primary ? 0.9 : 1, marginTop: 2, lineHeight: size.small * 1.35 }}>{sub}</Text>

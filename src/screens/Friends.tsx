@@ -59,7 +59,7 @@ export function Friends({ onBack, onRoom, onPassAndPlay }: { onBack: () => void;
         <View style={{ marginTop: 14, marginBottom: 14 }}>
           <Seg options={[{ label: 'Friend as West', value: 'W' as Friends }, { label: 'Both', value: 'EW' as Friends }, { label: 'Friend as East', value: 'E' as Friends }]} value={friends} onChange={setFriends} />
         </View>
-        <Btn title="Start pass and play" kind="secondary" onPress={() => onPassAndPlay(friends === 'EW' ? ['E', 'W'] : [friends])} />
+        <Btn title="Start pass and play" kind="ghost" onPress={() => onPassAndPlay(friends === 'EW' ? ['E', 'W'] : [friends])} />
       </Card>
     </Screen>
   );

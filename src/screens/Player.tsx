@@ -270,7 +270,7 @@ function FeedbackSheet({ fb, onNext, bottom }: { fb: Feedback | null; onNext: ()
         />
       </ScrollView>
       <View style={{ marginTop: 6 }}>
-        <Btn title="Continue" kind={fb.correct ? 'green' : 'primary'} onPress={onNext} />
+        <Btn title="Continue"  onPress={onNext} />
       </View>
     </View>
   );

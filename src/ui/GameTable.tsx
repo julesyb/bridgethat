@@ -1,15 +1,19 @@
 /**
  * The full-screen card table for Play: you at the bottom with your hand fanned large,
- * partner (dummy) across the top, opponents' card backs down each side, name chips with tricks,
- * and the trick in the middle. Blue felt, our own card backs.
+ * partner (dummy) across the top, opponents' card backs down each side, name chips,
+ * and the trick in the middle. The table is the page; the cards carry the colour.
+ *
+ * Motion: a card you play glides from where it sat in your hand to its place in the trick,
+ * the rest of the hand closes up behind it, and a finished trick sweeps toward whoever won it.
  */
-import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
-import { font, radius, size, useTheme } from './theme';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
+import { font, motion, radius, size, useTheme } from './theme';
 import { type Card, type Seat, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId } from '../engine/cards';
 
 export interface SeatInfo {
   name: string;
+  /** tricks won; leave out to hide the count (Settings > Show score) */
   tricks?: number;
 }
 
@@ -28,15 +32,25 @@ export interface GameTableProps {
   active?: Seat | null;
   /** safe-area space below your hand */
   bottomInset?: number;
+  /** something to float just above your hand (the coach's tip), clear of dummy and the trick */
+  aboveHand?: ReactNode;
 }
 
-/** Suit order on a fanned hand alternates colors so suits are easy to tell apart. */
+const native = Platform.OS !== 'web';
+const ease = Easing.out(Easing.cubic);
+
+/** Suit order on a fanned hand alternates colours so suits are easy to tell apart. */
 const FAN_ORDER = ['S', 'H', 'C', 'D'] as const;
+
+/** Each trick card rests at a slight, fixed angle, like cards dropped on a real table. */
+const REST_ANGLE: Record<Seat, number> = { N: 3, E: -4, S: -2, W: 4 };
+
+type Box = { x: number; y: number; w: number };
 
 function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) {
   const c = useTheme();
   return (
-    <View style={{ width: rotate ? h : w, height: rotate ? w : h, borderRadius: 6, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace, padding: 3 }}>
+    <View style={{ width: rotate ? h : w, height: rotate ? w : h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace, padding: 3 }}>
       <View style={{ flex: 1, borderRadius: 3, borderWidth: 1.5, borderColor: c.cardBackPattern, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: c.cardBackPattern, fontSize: Math.min(w, h) * 0.35, lineHeight: Math.min(w, h) * 0.4 }}>{'♠'}</Text>
       </View>
@@ -44,31 +58,108 @@ function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) 
   );
 }
 
-export function PlayingCard({ card, w, h, onPress, dim, lift, ring }: { card: Card; w: number; h: number; onPress?: () => void; dim?: boolean; lift?: boolean; ring?: string }) {
+/** One card frame for every face-up card: true proportions, rank and suit in the corner. */
+export function PlayingCard({ card, w, h, dim, ring }: { card: Card; w: number; h: number; dim?: boolean; ring?: string }) {
   const c = useTheme();
-  const red = isRed(card.suit);
-  const ink = red ? c.heart : c.cardInk;
+  const ink = isRed(card.suit) ? c.cardRed : c.cardInk;
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityLabel={cardId(card)}
-      style={({ pressed }) => ({
+    <View
+      style={{
         width: w,
         height: h,
-        borderRadius: Math.max(6, w * 0.12),
+        borderRadius: Math.max(6, w * 0.1),
         backgroundColor: c.cardFace,
         borderWidth: ring ? 3 : 1,
-        borderColor: ring ?? 'rgba(20,26,43,0.18)',
+        borderColor: ring ?? 'rgba(0,0,0,0.14)',
         paddingTop: h * 0.05,
         paddingLeft: w * 0.1,
         opacity: dim ? 0.45 : 1,
-        transform: [{ translateY: (pressed || lift) && onPress ? -h * 0.14 : 0 }],
-      })}
+        // the one shadow in the system belongs to the game subject: the cards
+        shadowColor: '#000',
+        shadowOpacity: 0.22,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 3,
+      }}
     >
       <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankLabel(card.rank)}</Text>
       <Text style={{ fontSize: w * 0.34, lineHeight: w * 0.38, color: ink }}>{SUIT_SYMBOL[card.suit]}</Text>
-    </Pressable>
+    </View>
+  );
+}
+
+/** A card in a fan. Glides to its new spot when the hand closes up; lifts under the finger or pointer. */
+function FanCard({ card, x, y, rot, w, h, z, onPress, dim }: { card: Card; x: number; y: number; rot: number; w: number; h: number; z: number; onPress?: () => void; dim?: boolean }) {
+  const ax = useRef(new Animated.Value(x)).current;
+  const lift = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(ax, { toValue: x, duration: motion.card, easing: ease, useNativeDriver: native }).start();
+  }, [x, ax]);
+  const raise = (on: boolean) => Animated.timing(lift, { toValue: on ? 1 : 0, duration: motion.fast, easing: ease, useNativeDriver: native }).start();
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        zIndex: z,
+        transform: [{ translateX: ax }, { translateY: Animated.add(y, Animated.multiply(lift, -h * 0.16)) }, { rotate: `${rot}deg` }],
+      }}
+    >
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole="button"
+        accessibilityLabel={cardId(card)}
+        onPressIn={() => onPress && raise(true)}
+        onPressOut={() => raise(false)}
+        onHoverIn={() => onPress && raise(true)}
+        onHoverOut={() => raise(false)}
+      >
+        <PlayingCard card={card} w={w} h={h} dim={dim} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/**
+ * A card in the trick. On arrival it slides from where it came from (your fan, dummy, or an
+ * opponent's side) and settles at its resting angle. When the trick is won it sweeps toward the winner.
+ */
+function TrickCard({ card, from, to, seat, w, h, sweep, ring }: { card: Card; from: Box; to: { x: number; y: number }; seat: Seat; w: number; h: number; sweep?: { x: number; y: number } | null; ring?: string }) {
+  const t = useRef(new Animated.Value(0)).current;
+  const gone = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: motion.card, easing: ease, useNativeDriver: native }).start();
+  }, [t]);
+  useEffect(() => {
+    if (!sweep) return;
+    const a = Animated.sequence([Animated.delay(520), Animated.timing(gone, { toValue: 1, duration: 260, easing: Easing.in(Easing.cubic), useNativeDriver: native })]);
+    a.start();
+    return () => a.stop();
+  }, [sweep, gone]);
+  const scale0 = from.w / w;
+  const dx = sweep ? sweep.x - to.x : 0;
+  const dy = sweep ? sweep.y - to.y : 0;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: to.x,
+        top: to.y,
+        zIndex: 20,
+        opacity: gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+        transform: [
+          { translateX: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [from.x - to.x, 0] }), Animated.multiply(gone, dx)) },
+          { translateY: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [from.y - to.y, 0] }), Animated.multiply(gone, dy)) },
+          { scale: t.interpolate({ inputRange: [0, 1], outputRange: [scale0, 1] }) },
+          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`${REST_ANGLE[seat] * 3}deg`, `${REST_ANGLE[seat]}deg`] }) },
+        ],
+      }}
+    >
+      <PlayingCard card={card} w={w} h={h} ring={ring} />
+    </Animated.View>
   );
 }
 
@@ -76,26 +167,38 @@ export function PlayingCard({ card, w, h, onPress, dim, lift, ring }: { card: Ca
 function SideHand({ cards }: { cards: Card[] }) {
   const c = useTheme();
   return (
-    <View style={{ backgroundColor: c.cardFace, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 8, gap: 2 }}>
+    <View style={{ backgroundColor: c.cardFace, borderRadius: radius.small, paddingVertical: 6, paddingHorizontal: 8, gap: 2 }}>
       {(['S', 'H', 'D', 'C'] as const).map((s) => (
-        <Text key={s} style={{ fontFamily: font.number, fontSize: size.small, color: isRed(s) ? c.heart : c.cardInk }}>
-          {SUIT_SYMBOL[s]} {suitCards(cards, s).map((x) => rankLabel(x.rank)).join(' ') || '\u2014'}
+        <Text key={s} style={{ fontFamily: font.number, fontSize: size.small, color: isRed(s) ? c.cardRed : c.cardInk }}>
+          {SUIT_SYMBOL[s]} {suitCards(cards, s).map((x) => rankLabel(x.rank)).join(' ') || '–'}
         </Text>
       ))}
     </View>
   );
 }
 
-function SeatChip({ info, turn, won }: { info: SeatInfo; turn?: boolean; won?: boolean }) {
+function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
   const c = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: turn ? c.accent : 'rgba(10,16,32,0.55)', borderRadius: radius.chip, paddingVertical: 4, paddingLeft: 4, paddingRight: 12, borderWidth: won ? 2 : 0, borderColor: c.accentSoft }}>
-      <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: c.tableInk, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
-        <Text style={{ fontFamily: font.bold, fontSize: size.tiny, color: c.table }}>{info.tricks ?? 0}</Text>
-      </View>
-      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.tableInk }} numberOfLines={1}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: turn ? c.primary : c.surface,
+        borderRadius: radius.chip,
+        borderWidth: 1,
+        borderColor: turn ? c.primary : c.line,
+        paddingVertical: 5,
+        paddingHorizontal: 12,
+      }}
+    >
+      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? c.onPrimary : c.ink }} numberOfLines={1}>
         {info.name}
       </Text>
+      {info.tricks !== undefined ? (
+        <Text style={{ fontFamily: font.number, fontSize: size.small, color: turn ? c.onPrimary : c.inkSoft }}>{info.tricks}</Text>
+      ) : null}
     </View>
   );
 }
@@ -106,31 +209,51 @@ export function GameTable(p: GameTableProps) {
   const onLayout = (e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const W = box.w;
   const H = box.h;
+  /** where each card last sat in a fan, in table coordinates, so a played card leaves from there */
+  const seen = useRef(new Map<string, Box>()).current;
 
-  // card sizes scale with the screen
   // card sizes follow the screen: width limits how many fit across, height limits how tall they can be,
   // so the same table works on a small phone, a phone held sideways, a foldable, an iPad and a desktop
   const fit = (perWidth: number, perHeight: number, max: number) => {
-    const w = Math.min(max, W / perWidth, (H / perHeight) / 1.4);
+    const w = Math.min(max, W / perWidth, H / perHeight / 1.4);
     return { w, h: w * 1.4 };
   };
   const big = fit(6.2, 4.6, 110);
   const small = fit(9.5, 7.5, 72);
   const trickCard = fit(6.5, 5, 100);
+  const bottom = 12 + (p.bottomInset ?? 0);
 
   const sorted = (cs: Card[]) => FAN_ORDER.flatMap((s) => suitCards(cs, s));
-  const fanRow = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number) => {
+
+  /** A fanned hand across the full table width. `top` is where the fan sits in table coordinates. */
+  const fan = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number, top: number, arc: boolean) => {
     const list = sorted(cs);
-    const step = list.length > 1 ? Math.min(cw * 0.72, (maxW - cw) / (list.length - 1)) : 0;
+    const n = list.length;
+    const step = n > 1 ? Math.min(cw * 0.72, (maxW - cw) / (n - 1)) : 0;
+    const start = W / 2 - (cw + step * (n - 1)) / 2;
+    const lift = arc ? ch * 0.08 : 0;
+    const mine = p.onCard && p.active === seat;
     return (
-      <View style={{ flexDirection: 'row', height: ch + ch * 0.16, alignItems: 'flex-end' }}>
+      <View style={{ width: W, height: ch + lift + ch * 0.18 }}>
         {list.map((cd, i) => {
+          const k = n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0;
+          const x = start + i * step;
+          const y = ch * 0.18 + (arc ? k * k * lift : 0);
+          seen.set(cardId(cd), { x, y: top + y, w: cw });
           const legal = p.isLegal ? p.isLegal(seat, cd) : true;
-          const mine = p.onCard && p.active === seat;
           return (
-            <View key={cardId(cd)} style={{ marginLeft: i === 0 ? 0 : step - cw, zIndex: i }}>
-              <PlayingCard card={cd} w={cw} h={ch} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} dim={!!mine && !legal} />
-            </View>
+            <FanCard
+              key={cardId(cd)}
+              card={cd}
+              x={x}
+              y={y}
+              rot={arc ? k * 7 : 0}
+              w={cw}
+              h={ch}
+              z={i}
+              dim={!!mine && !legal}
+              onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined}
+            />
           );
         })}
       </View>
@@ -162,22 +285,32 @@ export function GameTable(p: GameTableProps) {
   };
 
   const sideH = H * 0.42;
-  const pos: Record<Seat, object> = {
-    N: { left: W / 2 - trickCard.w / 2, top: H / 2 - trickCard.h * 1.25 },
-    S: { left: W / 2 - trickCard.w / 2, top: H / 2 - trickCard.h * 0.05 },
-    W: { left: W / 2 - trickCard.w * 1.7, top: H / 2 - trickCard.h * 0.65 },
-    E: { left: W / 2 + trickCard.w * 0.7, top: H / 2 - trickCard.h * 0.65 },
+  const tw = trickCard.w;
+  const th = trickCard.h;
+  const pos: Record<Seat, { x: number; y: number }> = {
+    N: { x: W / 2 - tw / 2, y: H / 2 - th * 1.25 },
+    S: { x: W / 2 - tw / 2, y: H / 2 - th * 0.05 },
+    W: { x: W / 2 - tw * 1.7, y: H / 2 - th * 0.65 },
+    E: { x: W / 2 + tw * 0.7, y: H / 2 - th * 0.65 },
   };
+  /** where a card comes from when it wasn't in a visible fan: the seat's edge of the table */
+  const edge: Record<Seat, Box> = {
+    N: { x: W / 2 - tw / 2, y: -th * 0.6, w: tw * 0.8 },
+    S: { x: W / 2 - tw / 2, y: H - th * 0.6, w: tw },
+    W: { x: -tw * 0.6, y: H / 2 - th / 2, w: tw * 0.8 },
+    E: { x: W - tw * 0.4, y: H / 2 - th / 2, w: tw * 0.8 },
+  };
+  const sweepTo = p.winner && p.trick.length === 4 ? edge[p.winner] : null;
+
+  const nTop = 14;
+  const sFanH = big.h * 1.26;
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden' }}>
-      {/* soft rim so the felt reads as a table */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: 8, right: 8, top: 8, bottom: 8, borderRadius: 28, borderWidth: 2, borderColor: c.tableRim }} />
-
       {/* North: dummy face up once it's down, otherwise backs */}
-      <View style={{ position: 'absolute', top: 14, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
-        {p.faceUp.N ? fanRow('N', p.hands.N, small.w, small.h, W - 40) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
-        <SeatChip info={p.seats.N} turn={p.turn === 'N'} won={p.winner === 'N'} />
+      <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
+        {p.faceUp.N ? fan('N', p.hands.N, small.w, small.h, W - 40, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
+        <SeatChip info={p.seats.N} turn={p.turn === 'N'} />
       </View>
 
       {/* West and East: card backs down the sides */}
@@ -185,29 +318,43 @@ export function GameTable(p: GameTableProps) {
         {p.faceUp.W ? <SideHand cards={p.hands.W} /> : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
       <View style={{ position: 'absolute', left: 12, top: H * 0.24 + sideH + 14 }}>
-        <SeatChip info={p.seats.W} turn={p.turn === 'W'} won={p.winner === 'W'} />
+        <SeatChip info={p.seats.W} turn={p.turn === 'W'} />
       </View>
       <View style={{ position: 'absolute', right: 12, top: H * 0.24, alignItems: 'flex-end' }}>
         {p.faceUp.E ? <SideHand cards={p.hands.E} /> : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
       <View style={{ position: 'absolute', right: 12, top: H * 0.24 + sideH + 14 }}>
-        <SeatChip info={p.seats.E} turn={p.turn === 'E'} won={p.winner === 'E'} />
+        <SeatChip info={p.seats.E} turn={p.turn === 'E'} />
       </View>
 
-      {/* the trick */}
-      {p.trick.map((t) => (
-        <View key={t.seat} style={[{ position: 'absolute' }, pos[t.seat]]}>
-          <PlayingCard card={t.card} w={trickCard.w} h={trickCard.h} ring={p.winner === t.seat ? c.accent : undefined} />
-        </View>
-      ))}
       {p.trick.length === 0 && p.center ? <View style={{ position: 'absolute', left: 0, right: 0, top: H / 2 - 40, alignItems: 'center' }}>{p.center}</View> : null}
 
       {/* You */}
-      <View style={{ position: 'absolute', bottom: 12 + (p.bottomInset ?? 0), left: 0, right: 0, alignItems: 'center', gap: 8 }}>
-        <SeatChip info={p.seats.S} turn={p.turn === 'S'} won={p.winner === 'S'} />
-        {p.faceUp.S !== false ? fanRow('S', p.hands.S, big.w, big.h, W - 24) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
+      <View style={{ position: 'absolute', bottom, left: 0, right: 0, alignItems: 'center', gap: 4 }}>
+        <SeatChip info={p.seats.S} turn={p.turn === 'S'} />
+        {p.faceUp.S !== false ? fan('S', p.hands.S, big.w, big.h, W - 24, H - bottom - sFanH, true) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
       </View>
+
+      {p.aboveHand ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: bottom + sFanH + 2, alignItems: 'center', zIndex: 40 }}>
+          {p.aboveHand}
+        </View>
+      ) : null}
+
+      {/* the trick, on top of everything so a played card glides over the table */}
+      {p.trick.map((t) => (
+        <TrickCard
+          key={`${t.seat}-${cardId(t.card)}`}
+          card={t.card}
+          seat={t.seat}
+          from={seen.get(cardId(t.card)) ?? edge[t.seat]}
+          to={pos[t.seat]}
+          w={tw}
+          h={th}
+          sweep={sweepTo}
+          ring={p.winner === t.seat ? c.brand : undefined}
+        />
+      ))}
     </View>
   );
 }
-

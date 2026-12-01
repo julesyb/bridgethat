@@ -69,6 +69,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
           </>
         ) : null}
         <Divider />
+        <Toggle label="Show score" sub="Tricks won on the table, and points when a hand ends." value={p.showScore} onChange={(v) => set('showScore', v)} />
         <Toggle label="Coach tips while playing" sub="Hints during hands, so you understand what is happening." value={p.tips} onChange={(v) => set('tips', v)} />
       </Card>
 

@@ -3,7 +3,9 @@ import { BackHandler, Linking, Platform, useColorScheme, View } from 'react-nati
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Lexend_400Regular, Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold } from '@expo-google-fonts/lexend';
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight';
+import { FadeIn } from './src/ui/motion';
 import { ThemeContext, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
@@ -119,23 +121,32 @@ function Main() {
 
   if (!p.onboarded) return <Onboarding />;
 
-  if (overlay?.type === 'session')
-    return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
-  if (overlay?.type === 'results')
-    return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
-  if (overlay?.type === 'play') return <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} onExit={() => setOverlay(null)} />;
-  if (overlay?.type === 'room') return <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} onExit={() => setOverlay(null)} />;
-  if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
-  if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
+  const screen = (() => {
+    if (overlay?.type === 'session')
+      return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
+    if (overlay?.type === 'results') return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
+    if (overlay?.type === 'play') return <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} onExit={() => setOverlay(null)} />;
+    if (overlay?.type === 'room') return <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} onExit={() => setOverlay(null)} />;
+    if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
+    if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
+    return null;
+  })();
+  // every screen change fades in, so moving around never snaps or blinks
+  if (screen)
+    return (
+      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: c.bg }}>
+        {screen}
+      </FadeIn>
+    );
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
       {page === 'home' && <Home go={go} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
       {page === 'computer' && <ComputerSetup go={go} onBack={home} />}
       {page === 'friends' && <Friends onBack={home} onRoom={(code, host, name) => setOverlay({ type: 'room', code, host, name })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
       {page === 'me' && <Stats onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
-    </View>
+    </FadeIn>
   );
 }
 
@@ -149,7 +160,7 @@ function Themed() {
     applyTextScale(scale);
     return { ...(isDark ? dark : light) };
   }, [isDark, scale]);
-  const [fontsLoaded] = useFonts({ Lexend_400Regular, Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold });
+  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, InterTight_600SemiBold });
   const show = fontsLoaded && ready;
   useEffect(() => {
     if (show) SplashScreen.hideAsync().catch(() => {});

@@ -1,8 +1,10 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
 <!--
-  Bridge That app icon: "Fan Arch" in the That family style (own colour tile, near-black glyph).
-  Tile #5B8CFF, glyph #0B0B0D. Five cards fanned so their top edge makes a bridge arch; spade on the centre card.
+  Bridge That app icon: "the Hand", the That family construction.
+  Tile #EAB308 (tournament amber), objects #0B0B0D. Three cards: two behind at -22 and +22 degrees,
+  one upright on top with a thin gap around it, a frame line inside it, and a spade. No text, gradients or shadows.
+  Gap, frame and spade are cut out with a mask, so the same drawing works on a tile, transparent, or in one colour.
   Render modes (?mode=): icon (full tile), fg (glyph only, transparent, for Android adaptive foreground),
   bg (tile colour only), mono (white glyph for Android themed icons). ?scale= shrinks the glyph for safe zones.
 -->
@@ -12,7 +14,7 @@ html,body{margin:0;padding:0;background:transparent}
 </style></head>
 <body>
 <svg id="s" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <rect id="tile" width="1024" height="1024" fill="#5B8CFF"/>
+  <rect id="tile" width="1024" height="1024" fill="#EAB308"/>
   <g id="glyph"></g>
 </svg>
 <script>
@@ -20,30 +22,33 @@ const q = new URLSearchParams(location.search);
 const mode = q.get('mode') || 'icon';
 const scale = Number(q.get('scale') || 1);
 const ink = mode === 'mono' ? '#FFFFFF' : '#0B0B0D';
-const tileColor = '#5B8CFF';
 if (mode === 'fg' || mode === 'mono') document.getElementById('tile').remove();
 const g = document.getElementById('glyph');
 if (mode !== 'bg') {
-  // fan geometry: cards rotate around a pivot below the tile centre
-  const cx = 512, pivotY = 900, R = 360, W = 146, H = 222, r = 20;
-  const angles = [-48, -24, 0, 24, 48];
-  let svg = '';
-  angles.forEach((a, i) => {
-    // a tile-coloured edge separates overlapping cards, like the white edge of real cards in a fanned hand
-    const edge = mode === 'mono' ? '' : `stroke="${tileColor}" stroke-width="16"`;
-    svg += `<g transform="rotate(${a} ${cx} ${pivotY})"><rect x="${cx - W / 2}" y="${pivotY - R - H / 2}" width="${W}" height="${H}" rx="${r}" fill="${ink}" ${edge}/>`;
-    if (i === 2) {
-      // spade pip cut out of the centre card in the tile colour (transparent-looking on fg/mono)
-      const px = cx, py = pivotY - R - 40, k = 0.62;
-      const pip = `M ${px} ${py - 44 * k} C ${px + 30 * k} ${py - 14 * k}, ${px + 52 * k} ${py + 6 * k}, ${px + 40 * k} ${py + 30 * k} C ${px + 30 * k} ${py + 48 * k}, ${px + 10 * k} ${py + 44 * k}, ${px + 4 * k} ${py + 32 * k} L ${px + 12 * k} ${py + 58 * k} L ${px - 12 * k} ${py + 58 * k} L ${px - 4 * k} ${py + 32 * k} C ${px - 10 * k} ${py + 44 * k}, ${px - 30 * k} ${py + 48 * k}, ${px - 40 * k} ${py + 30 * k} C ${px - 52 * k} ${py + 6 * k}, ${px - 30 * k} ${py - 14 * k}, ${px} ${py - 44 * k} Z`;
-      svg += `<path d="${pip}" fill="${mode === 'icon' ? tileColor : mode === 'mono' ? '#000000' : tileColor}"/>`;
-    }
-    svg += '</g>';
-  });
-  // centre the fan vertically: its visual middle sits around y=470 at scale 1
-  // the fan's visual centre is about y=575 before shifting; move it to the tile centre
-  g.setAttribute('transform', `translate(512 512) scale(${scale}) translate(-512 -585)`);
-  g.innerHTML = svg;
+  const W = 262, H = 392, r = 26;          // one card size for all three
+  const cx = 512, cy = 512;                 // the top card's centre
+  const spread = 206, drop = 30, tilt = 22; // where the two back cards sit
+  const card = (x, y, a, extra = '') =>
+    `<rect x="${x - W / 2}" y="${y - H / 2}" width="${W}" height="${H}" rx="${r}" transform="rotate(${a} ${x} ${y})" ${extra}/>`;
+  // spade pip, centred on the top card
+  const k = 1.9, px = cx, py = cy - 16;
+  const pip = `M ${px} ${py - 44 * k} C ${px + 30 * k} ${py - 14 * k}, ${px + 52 * k} ${py + 6 * k}, ${px + 40 * k} ${py + 30 * k} C ${px + 30 * k} ${py + 48 * k}, ${px + 10 * k} ${py + 44 * k}, ${px + 4 * k} ${py + 32 * k} L ${px + 14 * k} ${py + 60 * k} L ${px - 14 * k} ${py + 60 * k} L ${px - 4 * k} ${py + 32 * k} C ${px - 10 * k} ${py + 44 * k}, ${px - 30 * k} ${py + 48 * k}, ${px - 40 * k} ${py + 30 * k} C ${px - 52 * k} ${py + 6 * k}, ${px - 30 * k} ${py - 14 * k}, ${px} ${py - 44 * k} Z`;
+  const inset = 30;
+  g.innerHTML = `
+    <defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      ${card(cx, cy, 0, 'fill="none" stroke="#000" stroke-width="40"')}
+      <rect x="${cx - W / 2 + inset}" y="${cy - H / 2 + inset}" width="${W - 2 * inset}" height="${H - 2 * inset}" rx="${r - 10}" fill="none" stroke="#000" stroke-width="12"/>
+      <path d="${pip}" fill="#000"/>
+    </mask></defs>
+    <g fill="${ink}" mask="url(#cut)">
+      ${card(cx - spread, cy + drop, -tilt)}
+      ${card(cx + spread, cy + drop, tilt)}
+    </g>
+    <g fill="${ink}" mask="url(#cut)">${card(cx, cy, 0)}</g>`;
+  // the back cards' outer edges must not be cut by the top card's gap ring beyond its own outline,
+  // so the gap only shows where it crosses the back cards, which is the intended look
+  g.setAttribute('transform', `translate(512 512) scale(${scale}) translate(-512 -${cy + drop / 2})`);
 }
 </script>
 </body></html>

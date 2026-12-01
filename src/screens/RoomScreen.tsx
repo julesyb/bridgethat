@@ -138,7 +138,7 @@ export function RoomScreen({ code, host, name, onExit }: { code: string; host: b
           </Text>
           {host ? (
             <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
-              <Btn title="Share the code" kind="secondary" onPress={share} />
+              <Btn title="Share the code" kind="ghost" onPress={share} />
               {note ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.good, textAlign: 'center', marginTop: 8 }}>{note}</Text> : null}
             </View>
           ) : null}
@@ -178,8 +178,9 @@ export function RoomScreen({ code, host, name, onExit }: { code: string; host: b
   // ---------- the game ----------
   const viewer = host ? 'S' : mySeat;
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
-  const showTrick = st.trick.length ? st.trick : pause && st.tricks.length ? st.tricks[st.tricks.length - 1].cards : [];
-  const lastWinner = pause && st.tricks.length ? st.tricks[st.tricks.length - 1].winner : null;
+  const holding = st.trick.length === 0 && st.tricks.length > 0 && (pause || st.tricks.length > shown.current);
+  const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
+  const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
   const nameOf = (seat: Seat) => (seats?.[seat] ? (seats[seat]!.id === me.id ? 'You' : seats[seat]!.name) : seat === 'N' ? 'Dummy' : `${SEAT_NAME[seat]} (robot)`);
   const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((s) => [toScreen(s, viewer), rec[s]])) as Record<Seat, T>;
@@ -197,10 +198,10 @@ export function RoomScreen({ code, host, name, onExit }: { code: string; host: b
         hands={screen(st.hands)}
         faceUp={faceUp}
         seats={screen({
-          N: { name: nameOf('N'), tricks: st.declarerTricks },
-          S: { name: nameOf('S'), tricks: st.declarerTricks },
-          E: { name: nameOf('E'), tricks: st.defenderTricks },
-          W: { name: nameOf('W'), tricks: st.defenderTricks },
+          N: { name: nameOf('N'), tricks: p.showScore ? st.declarerTricks : undefined },
+          S: { name: nameOf('S'), tricks: p.showScore ? st.declarerTricks : undefined },
+          E: { name: nameOf('E'), tricks: p.showScore ? st.defenderTricks : undefined },
+          W: { name: nameOf('W'), tricks: p.showScore ? st.defenderTricks : undefined },
         })}
         trick={showTrick.map((t) => ({ seat: toScreen(t.seat, viewer), card: t.card }))}
         turn={!done && !pause ? toScreen(st.turn, viewer) : null}
@@ -219,7 +220,7 @@ export function RoomScreen({ code, host, name, onExit }: { code: string; host: b
           <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
             {st.declarerTricks >= need ? 'Contract made' : `Down ${need - st.declarerTricks}`} {'·'} {st.declarerTricks} tricks
           </Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginVertical: 8 }}>
+          <Text style={{ display: p.showScore ? 'flex' : 'none', fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginVertical: 8 }}>
             Score {duplicateScore({ level: setup.level, strain: setup.strain, doubled: 0 }, st.declarerTricks, setup.vul)} for declarer's side.
           </Text>
           {host ? <Btn title="Deal another hand" onPress={start} /> : <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>Waiting for the host to deal again.</Text>}

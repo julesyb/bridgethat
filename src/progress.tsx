@@ -32,6 +32,8 @@ export interface Progress {
   name: string;
   /** coach tips while playing hands */
   tips: boolean;
+  /** show tricks won on the table and points at the end */
+  showScore: boolean;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
   textScale: number;
   xp: number;
@@ -65,6 +67,7 @@ export const freshProgress = (): Progress => ({
   haptics: true,
   sounds: true,
   tips: true,
+  showScore: true,
   name: '',
   textScale: 1,
   xp: 0,

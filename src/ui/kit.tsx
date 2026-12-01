@@ -35,12 +35,13 @@ export function Card({ children, style, pad = 18 }: { children: ReactNode; style
   return <View style={[{ backgroundColor: c.surface, borderRadius: radius.card, padding: pad, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.line }, style]}>{children}</View>;
 }
 
-export type BtnKind = 'primary' | 'secondary' | 'ghost' | 'green';
+/** The family has two buttons: one primary per screen, everything else ghost. */
+export type BtnKind = 'primary' | 'ghost';
 
 export function Btn({ title, onPress, kind = 'primary', disabled, small, style }: { title: string; onPress: () => void; kind?: BtnKind; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
-  const bg = kind === 'primary' ? c.primary : kind === 'green' ? c.good : kind === 'secondary' ? c.surfaceAlt : 'transparent';
-  const fg = kind === 'primary' || kind === 'green' ? c.onPrimary : c.ink;
+  const bg = kind === 'primary' ? c.primary : 'transparent';
+  const fg = kind === 'primary' ? c.onPrimary : c.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -48,7 +49,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, small, style }
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: radius.button, paddingVertical: small ? 11 : 16, paddingHorizontal: 22, alignItems: 'center', borderWidth: kind === 'ghost' ? 1.5 : 0, borderColor: c.line, opacity: disabled ? 0.4 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        { backgroundColor: bg, borderRadius: radius.button, paddingVertical: small ? 11 : 16, paddingHorizontal: 22, alignItems: 'center', minHeight: 44, justifyContent: 'center', borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.lineControl, opacity: disabled ? 0.4 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
         style,
       ]}
     >

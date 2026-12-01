@@ -173,12 +173,12 @@ export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, l
       disabled={disabled || !onPress}
       accessibilityLabel={cardId(card)}
       style={({ pressed }) => [
-        { width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardFace, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line, paddingTop: small ? 3 : 5, paddingLeft: small ? 4 : 6, opacity: dimmed ? 0.4 : 1, transform: [{ translateY: pressed || lifted ? -8 : 0 }] },
+        { width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardFace, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? 'rgba(0,0,0,0.14)', paddingTop: small ? 3 : 5, paddingLeft: small ? 4 : 6, opacity: dimmed ? 0.4 : 1, transform: [{ translateY: pressed || lifted ? -8 : 0 }] },
         style,
       ]}
     >
-      <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.heart : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankLabel(card.rank)}</Text>
-      <Text style={{ fontSize: small ? 13 : 16, color: red ? c.heart : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_SYMBOL[card.suit]}</Text>
+      <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankLabel(card.rank)}</Text>
+      <Text style={{ fontSize: small ? 13 : 16, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_SYMBOL[card.suit]}</Text>
     </Pressable>
   );
 }

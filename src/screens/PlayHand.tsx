@@ -6,11 +6,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { shareOrCopy } from '../ui/share';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Card, Rich } from '../ui/kit';
+import { Btn, Rich } from '../ui/kit';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { IconClose } from '../ui/icons';
-import { Coach } from '../ui/Coach';
 import { SEAT_NAME, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
@@ -21,6 +20,7 @@ import { randomSetup, type PlaySetup } from '../engine/setup';
 import { addXp, useProgress } from '../progress';
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
+import { FadeIn, SlideUp } from '../ui/motion';
 
 /** Which person controls a seat. Declarer runs South and dummy. */
 const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
@@ -49,6 +49,9 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
   const [phase, setPhase] = useState<'play' | 'done' | 'debrief'>('play');
   const [planSeen, setPlanSeen] = useState(false);
   const [pause, setPause] = useState(false);
+  /** the tip bubble: 'auto' follows the Tips setting; a number hides it until that many cards have been played */
+  const [tipOpenAt, setTipOpenAt] = useState<number | null>(null);
+  const [tipClosedAt, setTipClosedAt] = useState<number | null>(null);
   const [cover, setCover] = useState<Seat | null>(null);
   const lastPerson = useRef<string>('S');
   const decisions = useRef<Decision[]>([]);
@@ -115,25 +118,30 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
   };
 
   const declarerTurn = sideOf(st.turn) === 'NS';
-  const tipsOn = coached && p.tips;
-  const tip = useMemo(() => (myTurn && tipsOn && declarerTurn ? tipFor(st) : null), [myTurn, tipsOn, declarerTurn, st]);
-  const showTrick = st.trick.length ? st.trick : pause && st.tricks.length ? st.tricks[st.tricks.length - 1].cards : [];
-  const lastWinner = pause && st.tricks.length ? st.tricks[st.tricks.length - 1].winner : null;
+  const played = st.tricks.length * 4 + st.trick.length;
+  const tip = useMemo(() => (coached && myTurn && declarerTurn ? tipFor(st) : null), [coached, myTurn, declarerTurn, st]);
+  // tips show on their own when Tips is on; either way the Tip button opens this turn's tip, and X closes it
+  const tipShown = !!tip && tipClosedAt !== played && (p.tips || tipOpenAt === played);
+  // a finished trick stays on the table through its pause (and the render before the pause starts, so it never blinks)
+  const holding = st.trick.length === 0 && st.tricks.length > 0 && (pause || st.tricks.length > shownTricks.current);
+  const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
+  const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
   // whose eyes are on the screen: declarer, or a friend defending in pass and play
   const viewer: Seat = people.length && !declarerTurn && humans.includes(st.turn) ? st.turn : 'S';
   const showCounts = coached && !cover && viewer === 'S';
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
-  if (phase === 'debrief') return <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} />;
+  if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
 
   const nameOf = (seat: Seat): string =>
     seat === 'S' ? 'You' : seat === 'N' ? 'Partner' : people.includes(seat) ? `${SEAT_NAME[seat]} (friend)` : SEAT_NAME[seat];
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((seat) => [toScreen(seat, viewer), rec[seat]])) as Record<Seat, T>;
+  const won = (n: number) => (p.showScore ? n : undefined);
   const seats = screen({
-    N: { name: nameOf('N'), tricks: st.declarerTricks },
-    S: { name: nameOf('S'), tricks: st.declarerTricks },
-    E: { name: nameOf('E'), tricks: st.defenderTricks },
-    W: { name: nameOf('W'), tricks: st.defenderTricks },
+    N: { name: nameOf('N'), tricks: won(st.declarerTricks) },
+    S: { name: nameOf('S'), tricks: won(st.declarerTricks) },
+    E: { name: nameOf('E'), tricks: won(st.defenderTricks) },
+    W: { name: nameOf('W'), tricks: won(st.defenderTricks) },
   });
   // your own hand, plus dummy once the opening lead is made
   const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen('N', viewer)]: true } : {}) };
@@ -157,14 +165,19 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
               {setup.challenge ? ` \u00b7 challenge from ${setup.challenge.name ?? 'a friend'}` : ''}
             </Text>
           </View>
-          <View style={{ minWidth: 48 }} />
+          <View style={{ minWidth: 48, alignItems: 'flex-end' }}>
+            {tip && !planning ? (
+              <Pressable
+                onPress={() => (tipShown ? setTipClosedAt(played) : (setTipOpenAt(played), setTipClosedAt(null)))}
+                accessibilityLabel={tipShown ? 'Hide tip' : 'Show tip'}
+                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: c.lineControl, backgroundColor: tipShown ? c.surfaceAlt : 'transparent', justifyContent: 'center' }}
+              >
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Tip</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
         {showCounts ? <CountStrip count={count} /> : null}
-        {tip && !planning ? (
-          <View style={{ marginTop: 8 }}>
-            <Coach text={tip} tone="nudge" compact />
-          </View>
-        ) : null}
       </View>
 
       <View style={{ flex: 1 }}>
@@ -177,7 +190,21 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
           winner={lastWinner ? toScreen(lastWinner, viewer) : null}
           active={myTurn ? toScreen(st.turn, viewer) : null}
           bottomInset={insets.bottom}
-          isLegal={(seat) => myTurn && fromScreen(seat, viewer) === st.turn}
+          aboveHand={
+            (tipShown && !planning) || claimable ? (
+              <View style={{ width: '100%', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
+                {tipShown && !planning ? (
+                  <TipBubble
+                    text={tip!}
+                    onClose={() => setTipClosedAt(played)}
+                    onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
+                  />
+                ) : null}
+                {claimable ? <Btn title="Claim the rest" kind="ghost" small onPress={() => setSt(playOutPerfectly(st))} style={{ backgroundColor: c.surface }} /> : null}
+              </View>
+            ) : null
+          }
+          isLegal={(seat, cd) => myTurn && fromScreen(seat, viewer) === st.turn && isLegal(cd)}
           onCard={(seat, cd) => play(fromScreen(seat, viewer), cd)}
           center={
             <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, opacity: 0.9, textAlign: 'center' }}>
@@ -185,11 +212,6 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
             </Text>
           }
         />
-        {claimable ? (
-          <View style={{ position: 'absolute', right: 14, bottom: 170 + insets.bottom }}>
-            <Btn title="Claim the rest" small onPress={() => setSt(playOutPerfectly(st))} />
-          </View>
-        ) : null}
       </View>
 
       {/* sheets over the table */}
@@ -214,12 +236,34 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
   );
 }
 
+/** A small tip that floats above your hand. Close it for this turn, or turn tips off. */
+function TipBubble({ text, onClose, onOff }: { text: string; onClose: () => void; onOff?: () => void }) {
+  const c = useTheme();
+  return (
+    <FadeIn rise={6} style={{ width: '100%', alignItems: 'center' }}>
+      <View style={{ width: '100%', maxWidth: 520, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
+        <View style={{ flex: 1, paddingTop: 2 }}>
+          <Rich text={text} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} />
+          {onOff ? (
+            <Pressable onPress={onOff} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', marginTop: 2 }}>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textDecorationLine: 'underline' }}>Turn tips off</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Pressable onPress={onClose} accessibilityLabel="Close tip" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <IconClose color={c.inkSoft} size={18} />
+        </Pressable>
+      </View>
+    </FadeIn>
+  );
+}
+
 function Sheet({ children, bottom }: { children: ReactNode; bottom: number }) {
   const c = useTheme();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingBottom: 20 + bottom }}>
+    <SlideUp style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderTopWidth: 1, borderColor: c.line, padding: 20, paddingBottom: 20 + bottom }}>
       <View style={{ maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>{children}</View>
-    </View>
+    </SlideUp>
   );
 }
 
@@ -254,7 +298,7 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
   const losers = SUITS.reduce((t, s) => t + l[s], 0);
   const canLose = 13 - need;
   return (
-    <Card style={{ marginTop: 14 }} pad={18}>
+    <View>
       <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Plan before trick one</Text>
       <Rich
         text={
@@ -266,8 +310,9 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
       />
       <View style={{ marginTop: 14 }}>
         <Btn title="I have a plan" onPress={onStart} />
+        <Btn title="Skip" kind="ghost" small onPress={onStart} style={{ marginTop: 8 }} />
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -278,6 +323,7 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
   const made = final.declarerTricks >= need;
   const score = duplicateScore({ level: setup.level, strain: setup.strain, doubled: 0 }, final.declarerTricks, setup.vul);
   const ch = setup.challenge;
+  const showScore = useProgress().p.showScore;
   const share = async (reply: boolean) => {
     const url = challengeUrl(
       reply && ch
@@ -291,13 +337,13 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
     if (r === 'copied') setNote('Copied. Paste it into a message to your friend.');
   };
   return (
-    <Card style={{ marginTop: 14 }} pad={20}>
+    <View>
       <Text style={{ fontFamily: font.display, fontSize: size.title, color: made ? c.good : c.ink }}>
         {made ? (final.declarerTricks > need ? `Made, plus ${final.declarerTricks - need}` : 'Contract made') : `Down ${need - final.declarerTricks}`}
       </Text>
       <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>
-        {final.declarerTricks} tricks {'·'} score {score > 0 ? '+' : ''}
-        {score} ({setup.vul ? 'vulnerable' : 'not vulnerable'})
+        {final.declarerTricks} tricks
+        {showScore ? ` \u00b7 ${score > 0 ? '+' : ''}${score} points (${setup.vul ? 'vulnerable' : 'not vulnerable'})` : ''}
       </Text>
       {ch ? (
         <View style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.small, padding: 12, marginTop: 12 }}>
@@ -310,13 +356,13 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
       {note ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.good, marginTop: 10 }}>{note}</Text> : null}
       <View style={{ gap: 10, marginTop: 16 }}>
         {onDebrief ? <Btn title="Debrief with the coach" onPress={onDebrief} /> : null}
-        {ch ? <Btn title="Send your result back" kind="secondary" onPress={() => share(true)} /> : <Btn title="Challenge a friend" kind="secondary" onPress={() => share(false)} />}
+        {ch ? <Btn title="Send your result back" kind="ghost" onPress={() => share(true)} /> : <Btn title="Challenge a friend" kind="ghost" onPress={() => share(false)} />}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Btn title="Play it again" kind="ghost" small onPress={onReplay} style={{ flex: 1 }} />
           <Btn title="New deal" kind="ghost" small onPress={onNew} style={{ flex: 1 }} />
         </View>
       </View>
-    </Card>
+    </View>
   );
 }
 
