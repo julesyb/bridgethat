@@ -32,9 +32,9 @@ const darkColors = {
   badSoft: '#2C1214',
   heart: '#FF7A8A', //       red suits in text on the page
   spade: '#F2F3F5',
-  table: '#1A3178', //       the card table: a deep royal blue felt
-  tableRim: 'rgba(255,255,255,0.10)',
-  tableInk: '#F2F3F5',
+  table: '#5B8CFF', //       the game board is the app's royal blue, the same in light and dark
+  tableRim: 'rgba(11,11,13,0.12)',
+  tableInk: '#0B0B0D', //    dark text sits best on the bright blue
   cardFace: '#F7F7F5',
   cardInk: '#111114',
   cardRed: '#C8243C', //     red suits on a card face
@@ -71,9 +71,9 @@ const lightColors: Colors = {
   badSoft: '#FDEEEE',
   heart: '#C8243C',
   spade: '#111114',
-  table: '#2A55C4', //       royal blue felt
-  tableRim: 'rgba(255,255,255,0.14)',
-  tableInk: '#FFFFFF',
+  table: '#5B8CFF',
+  tableRim: 'rgba(11,11,13,0.12)',
+  tableInk: '#0B0B0D',
   cardFace: '#FFFFFF',
   cardInk: '#111114',
   cardRed: '#C8243C',

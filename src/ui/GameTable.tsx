@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
-import { type Card, type Seat, type Strain, type Suit, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId } from '../engine/cards';
+import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId } from '../engine/cards';
 
 export interface SeatInfo {
   name: string;
@@ -32,7 +32,7 @@ export interface GameTableProps {
   active?: Seat | null;
   /** safe-area space below your hand */
   bottomInset?: number;
-  /** the contract's strain, so dummy lays trumps out first like a real dummy */
+  /** the contract's strain (kept for callers; dummy now sorts like your own hand) */
   trump?: Strain;
   /** something to float just above your hand (the coach's tip), clear of dummy and the trick */
   aboveHand?: ReactNode;
@@ -43,9 +43,6 @@ const ease = Easing.out(Easing.cubic);
 
 /** Suit order on a fanned hand alternates colours so suits are easy to tell apart. */
 const FAN_ORDER = ['S', 'H', 'C', 'D'] as const;
-
-/** Dummy's suit order, left to right as declarer sees it: trumps first, then colours alternating. */
-const DUMMY_ORDER: Record<Strain, Suit[]> = { NT: ['S', 'H', 'C', 'D'], S: ['S', 'H', 'C', 'D'], H: ['H', 'S', 'D', 'C'], D: ['D', 'S', 'H', 'C'], C: ['C', 'H', 'S', 'D'] };
 
 /** Each trick card rests at a slight, fixed angle, like cards dropped on a real table. */
 const REST_ANGLE: Record<Seat, number> = { N: 3, E: -4, S: -2, W: 4 };
@@ -187,9 +184,9 @@ function TrickCard({ card, from, to, seat, w, h, sweep, ring }: { card: Card; fr
 function SideHand({ cards }: { cards: Card[] }) {
   const c = useTheme();
   return (
-    <View style={{ backgroundColor: c.cardFace, borderRadius: radius.small, paddingVertical: 6, paddingHorizontal: 8, gap: 2 }}>
-      {(['S', 'H', 'D', 'C'] as const).map((s) => (
-        <Text key={s} style={{ fontFamily: font.number, fontSize: size.small, color: isRed(s) ? c.cardRed : c.cardInk }}>
+    <View style={{ backgroundColor: c.cardFace, borderRadius: radius.card, paddingVertical: 10, paddingHorizontal: 12, gap: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
+      {(['S', 'H', 'C', 'D'] as const).map((s) => (
+        <Text key={s} style={{ fontFamily: font.number, fontSize: size.body + 2, letterSpacing: 1, color: isRed(s) ? c.cardRed : c.cardInk }}>
           {SUIT_SYMBOL[s]} {suitCards(cards, s).map((x) => rankLabel(x.rank)).join(' ') || '–'}
         </Text>
       ))}
@@ -205,19 +202,19 @@ function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        // on the blue felt: whoever's turn it is shows white, the others sit quietly
-        backgroundColor: turn ? '#FFFFFF' : 'rgba(0,0,0,0.28)',
+        // on the blue board: whoever's turn it is shows navy, the others soft white
+        backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.55)',
         borderRadius: radius.chip,
         borderWidth: 0,
         paddingVertical: 5,
         paddingHorizontal: 12,
       }}
     >
-      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? '#111114' : c.tableInk }} numberOfLines={1}>
+      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk }} numberOfLines={1}>
         {info.name}
       </Text>
       {info.tricks !== undefined ? (
-        <Text style={{ fontFamily: font.number, fontSize: size.small, color: turn ? '#565962' : c.tableInk, opacity: turn ? 1 : 0.75 }}>{info.tricks}</Text>
+        <Text style={{ fontFamily: font.number, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk, opacity: 0.75 }}>{info.tricks}</Text>
       ) : null}
     </View>
   );
@@ -246,12 +243,10 @@ export function GameTable(p: GameTableProps) {
   const sFanH = big.h * 1.26;
 
   // dummy's size comes first (a share of the height), then the trick fits in the space left
-  const dummyCols = DUMMY_ORDER[p.trump ?? 'NT'].map((s) => suitCards(p.hands.N, s));
-  const longest = Math.max(1, ...dummyCols.map((col) => col.length));
-  const dW = Math.max(38, Math.min(big.w * 0.9, (W - 2 * (small.h * 0.75 + 30) - 24) / 4, (H * 0.26) / (1 + 0.32 * (longest - 1)) / 1.4));
+  // dummy is a row like your own hand, a little smaller
+  const dW = Math.max(40, Math.min(big.w * 0.82, (H * 0.16) / 1.4));
   const dH = dW * 1.4;
-  const dOff = dH * 0.32;
-  const northBottom = nTop + (p.faceUp.N ? dH + dOff * (longest - 1) : small.h * 0.8) + 44;
+  const northBottom = nTop + (p.faceUp.N ? dH * 1.18 : small.h * 0.8) + 44;
   const handTop = H - bottom0 - sFanH - 40;
   const avail = Math.max(120, handTop - northBottom);
   const tFit = fit(6.5, 5, 100);
@@ -266,8 +261,13 @@ export function GameTable(p: GameTableProps) {
   const fan = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number, top: number, arc: boolean) => {
     const list = sorted(cs);
     const n = list.length;
-    const step = n > 1 ? Math.min(cw * 0.72, (maxW - cw) / (n - 1)) : 0;
-    const start = W / 2 - (cw + step * (n - 1)) / 2;
+    // a small gap between suits makes each suit easy to pick out
+    const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
+    const gap = cw * 0.16;
+    const step = n > 1 ? Math.max(cw * 0.3, Math.min(cw * 0.72, (maxW - cw - breaks * gap) / (n - 1))) : 0;
+    const xs: number[] = [];
+    list.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
+    const start = W / 2 - (cw + (xs[n - 1] ?? 0)) / 2;
     const lift = arc ? ch * 0.08 : 0;
     const mine = p.onCard && p.active === seat;
     // when only some cards can be played, those rise out of the hand
@@ -276,7 +276,7 @@ export function GameTable(p: GameTableProps) {
       <View style={{ width: W, height: ch + lift + ch * 0.18 }}>
         {list.map((cd, i) => {
           const k = n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0;
-          const x = start + i * step;
+          const x = start + xs[i];
           const y = ch * 0.18 + (arc ? k * k * lift : 0);
           seen.set(cardId(cd), { x, y: top + y, w: cw });
           const legal = p.isLegal ? p.isLegal(seat, cd) : true;
@@ -296,29 +296,6 @@ export function GameTable(p: GameTableProps) {
             />
           );
         })}
-      </View>
-    );
-  };
-  /** Dummy laid out like a real dummy: four suit columns, each card overlapping the one above. */
-  const dummy = (seat: Seat, cs: Card[], top: number) => {
-    const cols = DUMMY_ORDER[p.trump ?? 'NT'].map((s) => suitCards(cs, s));
-    const w = dW;
-    const h = dH;
-    const off = dOff;
-    const gap = w * 0.16;
-    const start = W / 2 - (4 * w + 3 * gap) / 2;
-    const mine = p.onCard && p.active === seat;
-    return (
-      <View style={{ width: W, height: h + off * (longest - 1) }}>
-        {cols.flatMap((col, ci) =>
-          col.map((cd, i) => {
-            const x = start + ci * (w + gap);
-            const y = i * off;
-            seen.set(cardId(cd), { x, y: top + y, w });
-            const legal = p.isLegal ? p.isLegal(seat, cd) : true;
-            return <FanCard key={cardId(cd)} card={cd} x={x} y={y} rot={0} w={w} h={h} z={i} inline dim={!!mine && !legal} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} />;
-          }),
-        )}
       </View>
     );
   };
@@ -370,7 +347,7 @@ export function GameTable(p: GameTableProps) {
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden' }}>
       {/* North: dummy face up once it's down, otherwise backs */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
-        {p.faceUp.N ? dummy('N', p.hands.N, nTop) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
+        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
         <SeatChip info={p.seats.N} turn={p.turn === 'N'} />
       </View>
 
@@ -413,7 +390,7 @@ export function GameTable(p: GameTableProps) {
           w={tw}
           h={th}
           sweep={sweepTo}
-          ring={p.winner === t.seat ? c.brand : undefined}
+          ring={p.winner === t.seat ? c.cardBack : undefined}
         />
       ))}
     </View>

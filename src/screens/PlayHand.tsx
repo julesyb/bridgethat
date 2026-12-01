@@ -42,6 +42,9 @@ export function PlayHand({ onExit, initial, people = [], level, coached = false 
   }));
   const next = () =>
     setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh: bidFirst ? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null }));
+  /** running total for this sitting, in points for your side */
+  const [session, setSession] = useState({ total: 0, hands: 0 });
+  const scored = (n: number) => setSession((x) => ({ total: x.total + n, hands: x.hands + 1 }));
   const restart = (setup?: PlaySetup) => (setup ? setGame((g) => ({ ...g, id: g.id + 1, setup })) : next());
   if (!game.setup)
     return (
@@ -51,7 +54,7 @@ export function PlayHand({ onExit, initial, people = [], level, coached = false 
     );
   return (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} people={people} level={level} coached={coached} onExit={onExit} onRestart={restart} />
+      <Game setup={game.setup} people={people} level={level} coached={coached} session={session} onScored={scored} onExit={onExit} onRestart={restart} />
     </FadeIn>
   );
 }
@@ -61,7 +64,7 @@ const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
 export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
 export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
 
-function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; coached: boolean; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
+function Game({ setup, people, level: fixedLevel, coached, session, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; coached: boolean; session: { total: number; hands: number }; onScored: (n: number) => void; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
@@ -131,6 +134,7 @@ function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: 
         made ? 20 : 8,
       ),
     );
+    onScored(ourScore(setup, st.declarerTricks));
     setPhase('done');
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -186,7 +190,7 @@ function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: 
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.tableInk }}>
               {setup.level}
-              <Text style={{ color: isRed(setup.strain === 'NT' ? 'S' : setup.strain) ? '#FF9AA8' : c.tableInk }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
+              <Text style={{ color: isRed(setup.strain === 'NT' ? 'S' : setup.strain) ? '#A0001C' : c.tableInk }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
               {setup.doubled === 2 ? ' XX' : setup.doubled === 1 ? ' X' : ''}
               {'  '}by {defending ? SEAT_NAME[declarer] : 'you'}
             </Text>
@@ -201,13 +205,19 @@ function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: 
               <Pressable
                 onPress={() => (tipShown ? setTipClosedAt(played) : (setTipOpenAt(played), setTipClosedAt(null)))}
                 accessibilityLabel={tipShown ? 'Hide tip' : 'Show tip'}
-                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: c.tableInk, backgroundColor: tipShown ? 'rgba(255,255,255,0.18)' : 'transparent', justifyContent: 'center' }}
+                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: c.tableInk, backgroundColor: tipShown ? 'rgba(255,255,255,0.45)' : 'transparent', justifyContent: 'center' }}
               >
                 <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk }}>Tip</Text>
               </Pressable>
             ) : null}
           </View>
         </View>
+        {p.showScore && phase === 'play' ? (
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, textAlign: 'center', marginTop: 2 }}>
+            Tricks: us {defending ? st.defenderTricks : st.declarerTricks}, them {defending ? st.declarerTricks : st.defenderTricks}
+            {session.hands ? `   \u00b7   Total ${signed(session.total)}` : ''}
+          </Text>
+        ) : null}
         {showCounts ? <CountStrip count={count} /> : null}
       </View>
 
@@ -260,9 +270,17 @@ function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: 
         </Sheet>
       ) : null}
       {phase === 'done' ? (
-        <Sheet bottom={insets.bottom}>
-          <DoneCard setup={setup} final={st} name={p.name} chooseRobots={!fixedLevel && !people.length} onDebrief={coached && !defending ? () => setPhase('debrief') : undefined} onReplay={() => onRestart(setup)} onNew={() => onRestart()} />
-        </Sheet>
+        <ResultScreen
+          setup={setup}
+          final={st}
+          name={p.name}
+          session={session}
+          chooseRobots={!fixedLevel && !people.length}
+          onDebrief={coached && !defending ? () => setPhase('debrief') : undefined}
+          onReplay={() => onRestart(setup)}
+          onNew={() => onRestart()}
+          onExit={onExit}
+        />
       ) : null}
     </View>
   );
@@ -348,18 +366,27 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
   );
 }
 
-function DoneCard({ setup, final, name, chooseRobots, onDebrief, onReplay, onNew }: { setup: PlaySetup; final: PlayState; name: string; chooseRobots?: boolean; onDebrief?: () => void; onReplay: () => void; onNew: () => void }) {
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+/** Points for your side on a finished hand (negative when the other side scores). */
+function ourScore(setup: PlaySetup, declarerTricks: number): number {
+  const defending = sideOf(setup.declarer ?? 'S') === 'EW';
+  return (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, declarerTricks, setup.vul);
+}
+
+/** The end of a hand: a clean full screen with the result, three numbers, and one clear next step. */
+function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, onReplay, onNew, onExit }: { setup: PlaySetup; final: PlayState; name: string; session: { total: number; hands: number }; chooseRobots?: boolean; onDebrief?: () => void; onReplay: () => void; onNew: () => void; onExit: () => void }) {
   const c = useTheme();
+  const insets = useSafeAreaInsets();
   const [note, setNote] = useState('');
+  const { p, update } = useProgress();
   const need = tricksNeeded(setup.level);
   const made = final.declarerTricks >= need;
   const defending = sideOf(setup.declarer ?? 'S') === 'EW';
-  // points for your side
-  const score = (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, final.declarerTricks, setup.vul);
+  const score = ourScore(setup, final.declarerTricks);
   const good = defending ? !made : made;
   const ch = setup.challenge;
-  const { p, update } = useProgress();
-  const showScore = p.showScore;
+  const ourTricks = defending ? 13 - final.declarerTricks : final.declarerTricks;
   const share = async (reply: boolean) => {
     const url = challengeUrl(
       reply && ch
@@ -367,47 +394,71 @@ function DoneCard({ setup, final, name, chooseRobots, onDebrief, onReplay, onNew
         : { deal: setup.deal, level: setup.level, strain: setup.strain, tricks: final.declarerTricks, name },
     );
     const msg = reply
-      ? `I took ${final.declarerTricks} tricks on your Bridge That deal. Here's how we compare: ${url}`
-      : `I took ${final.declarerTricks} tricks in ${contractLabel({ level: setup.level, strain: setup.strain, doubled: 0 })} on this deal. Can you beat me? ${url}`;
+      ? `I took ${final.declarerTricks} tricks on your Bridge That deal: ${url}`
+      : `I took ${final.declarerTricks} tricks in ${contractLabel({ level: setup.level, strain: setup.strain, doubled: 0 })} on this deal: ${url}`;
     const r = await shareOrCopy(msg);
-    if (r === 'copied') setNote('Copied. Paste it into a message to your friend.');
+    if (r === 'copied') setNote('Link copied.');
   };
+  const red = setup.strain !== 'NT' && isRed(setup.strain);
+  const numbers: [string, string][] = [
+    ['Tricks', String(ourTricks)],
+    ...(p.showScore ? ([['This hand', signed(score)], ['Total', signed(session.total)]] as [string, string][]) : []),
+  ];
   return (
-    <View>
-      <Text style={{ fontFamily: font.display, fontSize: size.title, color: good ? c.good : c.ink }}>
-        {/* the result as a scorecard states it: contract, declarer, made or down */}
-        {contractLabel({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 })} by {defending ? SEAT_NAME[setup.declarer!] : 'you'},{' '}
-        {made ? (final.declarerTricks > need ? `made +${final.declarerTricks - need}` : 'made') : `down ${need - final.declarerTricks}`}
-      </Text>
-      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>
-        {defending ? `Your side: ${13 - final.declarerTricks} tricks` : `${final.declarerTricks} tricks`}
-        {showScore ? ` \u00b7 ${score > 0 ? '+' : ''}${score}${setup.vul ? ' \u00b7 vulnerable' : ''}` : ''}
-      </Text>
-      {ch ? (
-        <View style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.small, padding: 12, marginTop: 12 }}>
-          <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink }}>
-            {ch.name ?? 'Friend'}: {ch.tricks} tricks. You: {final.declarerTricks} tricks.{' '}
-            {final.declarerTricks > ch.tricks ? 'Won.' : final.declarerTricks === ch.tricks ? 'Tied.' : 'Lost.'}
+    <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
+      <View style={{ flex: 1, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
+        <Pressable onPress={onExit} accessibilityLabel="Close" style={{ padding: 12, marginLeft: -10, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
+          <IconClose color={c.ink} />
+        </Pressable>
+        <View style={{ flex: 1, justifyContent: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>
+            {setup.board ? `Board ${setup.board}` : setup.daily ? "Today's hand" : 'Result'}
           </Text>
-        </View>
-      ) : null}
-      {note ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.good, marginTop: 10 }}>{note}</Text> : null}
-      <View style={{ gap: 10, marginTop: 16 }}>
-        {onDebrief ? <Btn title="Debrief with the coach" onPress={onDebrief} /> : null}
-        {defending ? null : ch ? <Btn title="Send your result back" kind="ghost" onPress={() => share(true)} /> : <Btn title="Challenge a friend" kind="ghost" onPress={() => share(false)} />}
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Btn title="Play it again" kind="ghost" small onPress={onReplay} style={{ flex: 1 }} />
-          <Btn title="New deal" kind="ghost" small onPress={onNew} style={{ flex: 1 }} />
-        </View>
-        {chooseRobots ? (
-          <View style={{ marginTop: 6, gap: 6 }}>
-            <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>Opponents for the next deal</Text>
-            <Seg options={LEVELS.map((l) => ({ label: l.title, value: l.id }))} value={p.robots} onChange={(v) => update((x) => ({ ...x, robots: v }))} />
+          <Text style={{ fontFamily: font.display, fontSize: 44, color: c.ink, textAlign: 'center', marginTop: 6 }}>
+            {setup.level}
+            <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
+            {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
+          </Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center' }}>by {defending ? SEAT_NAME[setup.declarer!] : 'you'}</Text>
+          <Text style={{ fontFamily: font.display, fontSize: size.title + 4, color: good ? c.primary : c.ink, textAlign: 'center', marginTop: 14 }}>
+            {made ? (final.declarerTricks > need ? `Made +${final.declarerTricks - need}` : 'Made') : `Down ${need - final.declarerTricks}`}
+          </Text>
+
+          <View style={{ flexDirection: 'row', marginTop: 26, borderWidth: 1, borderColor: c.line, borderRadius: radius.card, backgroundColor: c.surface }}>
+            {numbers.map(([label, v], i) => (
+              <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 14, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
+                <Text style={{ fontFamily: font.number, fontSize: size.title, color: c.ink }}>{v}</Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{label}</Text>
+              </View>
+            ))}
           </View>
-        ) : null}
+          {ch ? (
+            <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textAlign: 'center', marginTop: 14 }}>
+              {ch.name ?? 'Friend'}: {ch.tricks} tricks. You: {final.declarerTricks} tricks. {final.declarerTricks > ch.tricks ? 'Won.' : final.declarerTricks === ch.tricks ? 'Tied.' : 'Lost.'}
+            </Text>
+          ) : null}
+
+          <View style={{ gap: 10, marginTop: 28 }}>
+            <Btn title="Next deal" onPress={onNew} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Btn title="Play it again" kind="ghost" onPress={onReplay} style={{ flex: 1 }} />
+              {onDebrief ? <Btn title="Debrief" kind="ghost" onPress={onDebrief} style={{ flex: 1 }} /> : null}
+            </View>
+            {!defending ? (
+              <Pressable onPress={() => share(!!ch)} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.primary }}>{note || (ch ? 'Send your result back' : 'Challenge a friend with this deal')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {chooseRobots ? (
+            <View style={{ marginTop: 18, gap: 6 }}>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>Opponents</Text>
+              <Seg options={LEVELS.map((l) => ({ label: l.title, value: l.id }))} value={p.robots} onChange={(v) => update((x) => ({ ...x, robots: v }))} />
+            </View>
+          ) : null}
+        </View>
       </View>
-    </View>
+    </FadeIn>
   );
 }
-
-
