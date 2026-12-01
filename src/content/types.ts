@@ -1,0 +1,167 @@
+/**
+ * Content schema for the Julesy B Bridge curriculum.
+ *
+ * NOTATION
+ * - A hand is written spades.hearts.diamonds.clubs, e.g. "AKQ32.K4.JT2.83".
+ *   Ranks: A K Q J T 9 8 7 6 5 4 3 2 (T = ten). A void is "-" (e.g. "AKQ32.-.JT92.832").
+ *   Full hands have exactly 13 cards. Diagrams may show partial hands (endings).
+ * - A card is suit letter + rank: "SA" (ace of spades), "HT" (ten of hearts), "C2".
+ * - A call is "P" (pass), "X" (double), "XX" (redouble) or level+strain: "1C" "1D" "1H" "1S" "1NT" ... "7NT".
+ * - Seats: "N" | "E" | "S" | "W". The learner is always South unless a step says otherwise.
+ *
+ * TEXT
+ * - Body/prompt/explain strings support **bold**, line breaks ("\n"), and bullet lines that start with "- ".
+ * - Use the symbols ♠ ♥ ♦ ♣ directly; the app colors ♥ ♦ red automatically.
+ */
+
+export type Seat = 'N' | 'E' | 'S' | 'W';
+
+export interface AuctionDisplay {
+  /** Who called first. */
+  dealer: Seat;
+  /** Calls in order starting with the dealer. Use "?" as the final entry to mark the learner's turn. */
+  calls: string[];
+}
+
+export interface DealDiagram {
+  N?: string;
+  E?: string;
+  S?: string;
+  W?: string;
+  caption?: string;
+  /** e.g. "4♠ by South" */
+  contract?: string;
+  /** e.g. "West leads ♥K" */
+  lead?: string;
+}
+
+/** A short explanation screen. Keep to ONE idea, 1-4 short sentences. */
+export interface TeachStep {
+  kind: 'teach';
+  title?: string;
+  body: string;
+  hand?: string;
+  diagram?: DealDiagram;
+  auction?: AuctionDisplay;
+  /** Optional memory hook shown in a highlighted box. */
+  tip?: string;
+}
+
+export interface McqStep {
+  kind: 'mcq';
+  prompt: string;
+  hand?: string;
+  diagram?: DealDiagram;
+  auction?: AuctionDisplay;
+  choices: string[];
+  /** Index into choices (0-based). */
+  answer: number;
+  explain: string;
+}
+
+export interface TrueFalseStep {
+  kind: 'truefalse';
+  statement: string;
+  hand?: string;
+  diagram?: DealDiagram;
+  auction?: AuctionDisplay;
+  answer: boolean;
+  explain: string;
+}
+
+export interface NumberStep {
+  kind: 'number';
+  prompt: string;
+  hand?: string;
+  diagram?: DealDiagram;
+  auction?: AuctionDisplay;
+  answer: number;
+  explain: string;
+}
+
+/** Learner picks a call from the bidding box. */
+export interface BidStep {
+  kind: 'bid';
+  prompt: string;
+  /** Full 13-card hand for the learner. */
+  hand: string;
+  auction?: AuctionDisplay;
+  answer: string;
+  /** Other calls that are also accepted as correct. */
+  accept?: string[];
+  explain: string;
+}
+
+/** Learner taps a card from a hand. */
+export interface PickCardStep {
+  kind: 'pickcard';
+  prompt: string;
+  /** The hand the learner picks from (may be partial). */
+  hand: string;
+  diagram?: DealDiagram;
+  auction?: AuctionDisplay;
+  answer: string;
+  accept?: string[];
+  explain: string;
+}
+
+/**
+ * Engine-generated practice. The app deals fresh random examples every time.
+ * Valid drill ids are listed in DRILL_IDS.
+ */
+export interface DrillStep {
+  kind: 'drill';
+  drill: DrillId;
+  count: number;
+}
+
+export const DRILL_IDS = [
+  'hcp', //            count high-card points in a random hand
+  'balanced', //       is this hand balanced? yes/no
+  'tricksNeeded', //   how many tricks does contract X need?
+  'opening', //        choose the opening bid (SAYC) for a random hand
+  'respond1NT', //     partner opened 1NT, choose a response (Stayman / transfers / NT raises)
+  'respondMajor', //   partner opened 1♥ or 1♠, choose a response
+  'overcall', //       RHO opened one of a suit: pass, overcall, 1NT or takeout double?
+  'winners', //        count sure winners for a notrump contract (North + South shown)
+  'leadcard', //       which card do you lead from this suit holding?
+  'score', //          duplicate score for a contract and result
+] as const;
+export type DrillId = (typeof DRILL_IDS)[number];
+
+export type Step =
+  | TeachStep
+  | McqStep
+  | TrueFalseStep
+  | NumberStep
+  | BidStep
+  | PickCardStep
+  | DrillStep;
+
+export interface Lesson {
+  /** Globally unique, kebab-case, prefixed with unit number, e.g. "u02-hcp". */
+  id: string;
+  title: string;
+  /** One line shown on the path. */
+  summary: string;
+  /** true = part of the Quick Start path. Deep Dive includes every lesson. */
+  core: boolean;
+  steps: Step[];
+}
+
+export interface Unit {
+  id: string;
+  number: number;
+  title: string;
+  subtitle: string;
+  /** Hex color for the unit banner. */
+  color: string;
+  lessons: Lesson[];
+}
+
+export interface GlossaryEntry {
+  term: string;
+  definition: string;
+  /** Lesson id where this is taught, if any. */
+  lessonId?: string;
+}
