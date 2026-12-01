@@ -18,7 +18,7 @@ import { Player, type SessionResult } from './src/screens/Player';
 import { Results } from './src/screens/Results';
 import { PlayHand } from './src/screens/PlayHand';
 import { IconBrowse, IconHome, IconLearn, IconModes, IconSettings, IconStats } from './src/ui/icons';
-import { lessonSession, unitTestSession, roundSession, dailySession, reviewSession, drillSession, type Session } from './src/session';
+import { lessonSession, unitTestSession, testOutSession, placementSession, roundSession, dailySession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -90,6 +90,7 @@ function Main() {
   const onHome = (a: HomeAction) => {
     if (a.type === 'lesson') start(() => lessonSession(p, a.id));
     else if (a.type === 'test') start(() => unitTestSession(p, a.unitId));
+    else if (a.type === 'testOut') start(() => testOutSession(p, a.unitId));
     else if (a.type === 'review') start(() => reviewSession(p));
     else if (a.type === 'round') start(() => roundSession(p, a.count, a.diff));
     else if (a.type === 'daily') start(() => dailySession(p));
@@ -102,16 +103,20 @@ function Main() {
     else start(() => drillSession(a.drill));
   };
 
+  useEffect(() => {
+    if (p.onboarded && p.placement === 'pending' && !overlay) start(() => placementSession());
+  }, [p.onboarded, p.placement]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const finish = (session: Session, make: () => Session, r: SessionResult) => {
     const { p: np, outcome } = applyResult(p, session, r);
-    update(() => np);
+    update(() => (session.kind === 'placement' ? { ...np, placement: 'done' } : np));
     setOverlay({ type: 'results', outcome, make: outcome.passed === false ? make : undefined });
   };
 
   if (!p.onboarded) return <Onboarding />;
 
   if (overlay?.type === 'session')
-    return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={() => setOverlay(null)} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
+    return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
   if (overlay?.type === 'results')
     return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
   if (overlay?.type === 'play') return <PlayHand onExit={() => setOverlay(null)} />;

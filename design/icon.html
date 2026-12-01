@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: LB; src: url('../node_modules/@expo-google-fonts/libre-baskerville/700Bold/LibreBaskerville_700Bold.ttf'); }
+@font-face { font-family: LBI; src: url('../node_modules/@expo-google-fonts/libre-baskerville/400Regular_Italic/LibreBaskerville_400Regular_Italic.ttf'); }
+html,body{margin:0;padding:0}
+.stage{width:1024px;height:1024px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.bg{background:radial-gradient(120% 120% at 30% 20%, #2a2933 0%, #1C1B22 60%, #141319 100%)}
+.clear{background:transparent}
+.card{position:absolute;width:420px;height:580px;border-radius:44px}
+.back{background:linear-gradient(160deg,#F2C964,#E8B84B 55%,#C9962F);transform:translate(70px,-14px) rotate(12deg);box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.front{background:#F7F2E9;transform:translate(-50px,14px) rotate(-7deg);box-shadow:0 40px 80px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.front .pip{font-family:LB,serif;font-size:360px;line-height:1;color:#1C1B22;margin-top:-20px}
+.front .c1,.front .c2{position:absolute;font-family:LB,serif;font-size:64px;color:#1C1B22;line-height:1}
+.front .c1{top:34px;left:38px}
+.front .c2{bottom:34px;right:38px;transform:rotate(180deg)}
+.mono .back{background:#fff;opacity:.55;box-shadow:none}
+.mono .front{background:#fff;box-shadow:none}
+.mono .front *{color:#000 !important}
+.small .card{transform-origin:center}
+</style></head>
+<body>
+<div id="s" class="stage bg">
+  <div class="card back"></div>
+  <div class="card front"><span class="c1">A</span><span class="pip">&#9824;</span><span class="c2">A</span></div>
+</div>
+<script>
+const q=new URLSearchParams(location.search);const mode=q.get('mode')||'icon';const s=document.getElementById('s');
+if(mode!=='icon'&&mode!=='bg'){s.classList.remove('bg');s.classList.add('clear')}
+if(mode==='mono'){s.classList.add('mono')}
+if(mode==='bg'){s.innerHTML=''}
+const scale=Number(q.get('scale')||1);document.querySelectorAll('.card').forEach(c=>c.style.scale=scale);
+</script>
+</body></html>

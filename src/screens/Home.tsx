@@ -14,6 +14,7 @@ import { IconStar } from '../ui/icons';
 export type HomeAction =
   | { type: 'lesson'; id: string }
   | { type: 'test'; unitId: string }
+  | { type: 'testOut'; unitId: string }
   | { type: 'review' }
   | { type: 'round'; count: number; diff: Difficulty }
   | { type: 'daily' }
