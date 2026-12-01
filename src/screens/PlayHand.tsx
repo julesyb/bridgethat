@@ -182,6 +182,7 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
 
       <View style={{ flex: 1 }}>
         <GameTable
+          trump={setup.strain}
           hands={screen(st.hands)}
           faceUp={faceUp}
           seats={seats}

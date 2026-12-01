@@ -53,7 +53,7 @@
     "android": {
       "package": "com.jbi.bridgethat",
       "adaptiveIcon": {
-        "backgroundColor": "#EAB308",
+        "backgroundColor": "#5B8CFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -92,10 +92,10 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#EAB308",
+          "backgroundColor": "#5B8CFF",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#EAB308"
+            "backgroundColor": "#5B8CFF"
           }
         }
       ],

@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
-import { type Card, type Seat, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId } from '../engine/cards';
+import { type Card, type Seat, type Strain, type Suit, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId } from '../engine/cards';
 
 export interface SeatInfo {
   name: string;
@@ -32,6 +32,8 @@ export interface GameTableProps {
   active?: Seat | null;
   /** safe-area space below your hand */
   bottomInset?: number;
+  /** the contract's strain, so dummy lays trumps out first like a real dummy */
+  trump?: Strain;
   /** something to float just above your hand (the coach's tip), clear of dummy and the trick */
   aboveHand?: ReactNode;
 }
@@ -41,6 +43,9 @@ const ease = Easing.out(Easing.cubic);
 
 /** Suit order on a fanned hand alternates colours so suits are easy to tell apart. */
 const FAN_ORDER = ['S', 'H', 'C', 'D'] as const;
+
+/** Dummy's suit order, left to right as declarer sees it: trumps first, then colours alternating. */
+const DUMMY_ORDER: Record<Strain, Suit[]> = { NT: ['S', 'H', 'C', 'D'], S: ['S', 'H', 'C', 'D'], H: ['H', 'S', 'D', 'C'], D: ['D', 'S', 'H', 'C'], C: ['C', 'H', 'S', 'D'] };
 
 /** Each trick card rests at a slight, fixed angle, like cards dropped on a real table. */
 const REST_ANGLE: Record<Seat, number> = { N: 3, E: -4, S: -2, W: 4 };
@@ -59,7 +64,7 @@ function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) 
 }
 
 /** One card frame for every face-up card: true proportions, rank and suit in the corner. */
-export function PlayingCard({ card, w, h, dim, ring }: { card: Card; w: number; h: number; dim?: boolean; ring?: string }) {
+export function PlayingCard({ card, w, h, dim, ring, inline }: { card: Card; w: number; h: number; dim?: boolean; ring?: string; inline?: boolean }) {
   const c = useTheme();
   const ink = isRed(card.suit) ? c.cardRed : c.cardInk;
   return (
@@ -73,7 +78,6 @@ export function PlayingCard({ card, w, h, dim, ring }: { card: Card; w: number; 
         borderColor: ring ?? 'rgba(0,0,0,0.14)',
         paddingTop: h * 0.05,
         paddingLeft: w * 0.1,
-        opacity: dim ? 0.45 : 1,
         // the one shadow in the system belongs to the game subject: the cards
         shadowColor: '#000',
         shadowOpacity: 0.22,
@@ -82,16 +86,32 @@ export function PlayingCard({ card, w, h, dim, ring }: { card: Card; w: number; 
         elevation: 3,
       }}
     >
-      <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankLabel(card.rank)}</Text>
-      <Text style={{ fontSize: w * 0.34, lineHeight: w * 0.38, color: ink }}>{SUIT_SYMBOL[card.suit]}</Text>
+      {inline ? (
+        // dummy's columns overlap, so rank and suit sit side by side in the strip that shows
+        <Text style={{ fontFamily: font.number, fontSize: w * 0.34, lineHeight: w * 0.4, color: ink }}>
+          {rankLabel(card.rank)}
+          <Text style={{ fontSize: w * 0.3 }}>{SUIT_SYMBOL[card.suit]}</Text>
+        </Text>
+      ) : (
+        <>
+          <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankLabel(card.rank)}</Text>
+          <Text style={{ fontSize: w * 0.34, lineHeight: w * 0.38, color: ink }}>{SUIT_SYMBOL[card.suit]}</Text>
+        </>
+      )}
+      {/* a card you can't play stays solid (so overlapping cards never show through each other); only its face greys out */}
+      {dim ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: Math.max(6, w * 0.1) - 1, backgroundColor: c.dark ? 'rgba(11,11,13,0.32)' : 'rgba(255,255,255,0.42)' }} /> : null}
     </View>
   );
 }
 
 /** A card in a fan. Glides to its new spot when the hand closes up; lifts under the finger or pointer. */
-function FanCard({ card, x, y, rot, w, h, z, onPress, dim }: { card: Card; x: number; y: number; rot: number; w: number; h: number; z: number; onPress?: () => void; dim?: boolean }) {
+function FanCard({ card, x, y, rot, w, h, z, onPress, dim, inline, raised }: { card: Card; x: number; y: number; rot: number; w: number; h: number; z: number; onPress?: () => void; dim?: boolean; inline?: boolean; raised?: boolean }) {
   const ax = useRef(new Animated.Value(x)).current;
   const lift = useRef(new Animated.Value(0)).current;
+  const up = useRef(new Animated.Value(raised ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(up, { toValue: raised ? 1 : 0, duration: motion.base, easing: ease, useNativeDriver: native }).start();
+  }, [raised, up]);
   useEffect(() => {
     Animated.timing(ax, { toValue: x, duration: motion.card, easing: ease, useNativeDriver: native }).start();
   }, [x, ax]);
@@ -103,7 +123,7 @@ function FanCard({ card, x, y, rot, w, h, z, onPress, dim }: { card: Card; x: nu
         left: 0,
         top: 0,
         zIndex: z,
-        transform: [{ translateX: ax }, { translateY: Animated.add(y, Animated.multiply(lift, -h * 0.16)) }, { rotate: `${rot}deg` }],
+        transform: [{ translateX: ax }, { translateY: Animated.add(Animated.add(y, Animated.multiply(up, -h * 0.12)), Animated.multiply(lift, -h * 0.08)) }, { rotate: `${rot}deg` }],
       }}
     >
       <Pressable
@@ -116,7 +136,7 @@ function FanCard({ card, x, y, rot, w, h, z, onPress, dim }: { card: Card; x: nu
         onHoverIn={() => onPress && raise(true)}
         onHoverOut={() => raise(false)}
       >
-        <PlayingCard card={card} w={w} h={h} dim={dim} />
+        <PlayingCard card={card} w={w} h={h} dim={dim} inline={inline} />
       </Pressable>
     </Animated.View>
   );
@@ -218,10 +238,27 @@ export function GameTable(p: GameTableProps) {
     const w = Math.min(max, W / perWidth, H / perHeight / 1.4);
     return { w, h: w * 1.4 };
   };
-  const big = fit(6.2, 4.6, 110);
+  const big = fit(6.2, 5.4, 110);
   const small = fit(9.5, 7.5, 72);
-  const trickCard = fit(6.5, 5, 100);
-  const bottom = 12 + (p.bottomInset ?? 0);
+  const bottom0 = 12 + (p.bottomInset ?? 0);
+
+  const nTop = 14;
+  const sFanH = big.h * 1.26;
+
+  // dummy's size comes first (a share of the height), then the trick fits in the space left
+  const dummyCols = DUMMY_ORDER[p.trump ?? 'NT'].map((s) => suitCards(p.hands.N, s));
+  const longest = Math.max(1, ...dummyCols.map((col) => col.length));
+  const dW = Math.max(38, Math.min(big.w * 0.9, (W - 2 * (small.h * 0.75 + 30) - 24) / 4, (H * 0.26) / (1 + 0.32 * (longest - 1)) / 1.4));
+  const dH = dW * 1.4;
+  const dOff = dH * 0.32;
+  const northBottom = nTop + (p.faceUp.N ? dH + dOff * (longest - 1) : small.h * 0.8) + 44;
+  const handTop = H - bottom0 - sFanH - 40;
+  const avail = Math.max(120, handTop - northBottom);
+  const tFit = fit(6.5, 5, 100);
+  const trickW = Math.min(tFit.w, avail / 2.3 / 1.4);
+  const trickCard = { w: trickW, h: trickW * 1.4 };
+  const cy = northBottom + avail / 2;
+  const bottom = bottom0;
 
   const sorted = (cs: Card[]) => FAN_ORDER.flatMap((s) => suitCards(cs, s));
 
@@ -233,6 +270,8 @@ export function GameTable(p: GameTableProps) {
     const start = W / 2 - (cw + step * (n - 1)) / 2;
     const lift = arc ? ch * 0.08 : 0;
     const mine = p.onCard && p.active === seat;
+    // when only some cards can be played, those rise out of the hand
+    const mixed = !!mine && !!p.isLegal && list.some((cd) => !p.isLegal!(seat, cd));
     return (
       <View style={{ width: W, height: ch + lift + ch * 0.18 }}>
         {list.map((cd, i) => {
@@ -252,10 +291,34 @@ export function GameTable(p: GameTableProps) {
               h={ch}
               z={i}
               dim={!!mine && !legal}
+              raised={mixed && legal}
               onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined}
             />
           );
         })}
+      </View>
+    );
+  };
+  /** Dummy laid out like a real dummy: four suit columns, each card overlapping the one above. */
+  const dummy = (seat: Seat, cs: Card[], top: number) => {
+    const cols = DUMMY_ORDER[p.trump ?? 'NT'].map((s) => suitCards(cs, s));
+    const w = dW;
+    const h = dH;
+    const off = dOff;
+    const gap = w * 0.16;
+    const start = W / 2 - (4 * w + 3 * gap) / 2;
+    const mine = p.onCard && p.active === seat;
+    return (
+      <View style={{ width: W, height: h + off * (longest - 1) }}>
+        {cols.flatMap((col, ci) =>
+          col.map((cd, i) => {
+            const x = start + ci * (w + gap);
+            const y = i * off;
+            seen.set(cardId(cd), { x, y: top + y, w });
+            const legal = p.isLegal ? p.isLegal(seat, cd) : true;
+            return <FanCard key={cardId(cd)} card={cd} x={x} y={y} rot={0} w={w} h={h} z={i} inline dim={!!mine && !legal} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} />;
+          }),
+        )}
       </View>
     );
   };
@@ -288,10 +351,10 @@ export function GameTable(p: GameTableProps) {
   const tw = trickCard.w;
   const th = trickCard.h;
   const pos: Record<Seat, { x: number; y: number }> = {
-    N: { x: W / 2 - tw / 2, y: H / 2 - th * 1.25 },
-    S: { x: W / 2 - tw / 2, y: H / 2 - th * 0.05 },
-    W: { x: W / 2 - tw * 1.7, y: H / 2 - th * 0.65 },
-    E: { x: W / 2 + tw * 0.7, y: H / 2 - th * 0.65 },
+    N: { x: W / 2 - tw / 2, y: cy - th * 1.08 },
+    S: { x: W / 2 - tw / 2, y: cy + th * 0.08 },
+    W: { x: W / 2 - tw * 1.7, y: cy - th * 0.5 },
+    E: { x: W / 2 + tw * 0.7, y: cy - th * 0.5 },
   };
   /** where a card comes from when it wasn't in a visible fan: the seat's edge of the table */
   const edge: Record<Seat, Box> = {
@@ -302,14 +365,12 @@ export function GameTable(p: GameTableProps) {
   };
   const sweepTo = p.winner && p.trick.length === 4 ? edge[p.winner] : null;
 
-  const nTop = 14;
-  const sFanH = big.h * 1.26;
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden' }}>
       {/* North: dummy face up once it's down, otherwise backs */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
-        {p.faceUp.N ? fan('N', p.hands.N, small.w, small.h, W - 40, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
+        {p.faceUp.N ? dummy('N', p.hands.N, nTop) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
         <SeatChip info={p.seats.N} turn={p.turn === 'N'} />
       </View>
 

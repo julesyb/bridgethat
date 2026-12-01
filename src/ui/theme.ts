@@ -1,6 +1,6 @@
 /**
  * Bridge That style guide, in code. EVERYTHING visual comes from here.
- * Follows the That Apps family system (tokens.css): grey chrome, one amber accent used sparingly,
+ * Follows the That Apps family system (tokens.css): grey chrome, one blue accent used sparingly,
  * green and red only for right and wrong. The cards carry the colour.
  * Older key names (ink, inkSoft, primary...) are kept so components read the same tokens.
  */
@@ -21,8 +21,8 @@ const darkColors = {
   primarySoft: '#1B1B1F',
   accent: '#F2F3F5', //      chrome emphasis stays grey
   accentSoft: '#1B1B1F',
-  brand: '#EAB308', //       bridge accent (tournament amber): streak dot, active marker, winning card
-  brandText: '#FACC15',
+  brand: '#5B8CFF', //       bridge accent (royal blue): streak dot, active marker, winning card
+  brandText: '#7EA6FF',
   good: '#4ADE80', //        ok-text
   goodMark: '#22C55E',
   goodSoft: '#0F2A19',
@@ -37,8 +37,8 @@ const darkColors = {
   cardFace: '#F7F7F5',
   cardInk: '#111114',
   cardRed: '#C8243C', //     red suits on a card face
-  cardBack: '#EAB308',
-  cardBackPattern: '#A16207',
+  cardBack: '#5B8CFF',
+  cardBackPattern: '#2F5FD0',
   scrim: 'rgba(0,0,0,0.45)',
 };
 
@@ -59,8 +59,8 @@ const lightColors: Colors = {
   primarySoft: '#F2F2F0',
   accent: '#111114',
   accentSoft: '#F2F2F0',
-  brand: '#A16207', //       deeper amber so small marks stay readable on white
-  brandText: '#A16207',
+  brand: '#2F5FD0', //       deeper blue so small marks stay readable on white
+  brandText: '#2F5FD0',
   good: '#166534',
   goodMark: '#16A34A',
   goodSoft: '#ECF8F0',
@@ -75,8 +75,8 @@ const lightColors: Colors = {
   cardFace: '#FFFFFF',
   cardInk: '#111114',
   cardRed: '#C8243C',
-  cardBack: '#EAB308',
-  cardBackPattern: '#A16207',
+  cardBack: '#5B8CFF',
+  cardBackPattern: '#2F5FD0',
   scrim: 'rgba(0,0,0,0.25)',
 };
 

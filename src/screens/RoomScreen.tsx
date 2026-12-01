@@ -195,6 +195,7 @@ export function RoomScreen({ code, host, name, onExit }: { code: string; host: b
       onExit={onExit}
     >
       <GameTable
+        trump={setup.strain}
         hands={screen(st.hands)}
         faceUp={faceUp}
         seats={screen({
