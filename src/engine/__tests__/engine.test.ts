@@ -113,3 +113,23 @@ describe('drills', () => {
     for (const id of DRILL_IDS) for (let i = 0; i < 50; i++) expect(() => generate(id, rng)).not.toThrow();
   });
 });
+
+import { challengeUrl, parseChallenge } from '../challenge';
+describe('challenge links', () => {
+  it('round-trips a deal, contract, score and reply', () => {
+    const deal = dealHands(makeRng(3));
+    const url = challengeUrl({ deal, level: 4, strain: 'S', tricks: 10, name: 'Jules', reply: { tricks: 9, name: 'Mum' } });
+    expect(url.length).toBeLessThan(70);
+    const c = parseChallenge(url)!;
+    expect(c.level).toBe(4);
+    expect(c.strain).toBe('S');
+    expect(c.tricks).toBe(10);
+    expect(c.name).toBe('Jules');
+    expect(c.reply).toEqual({ tricks: 9, name: 'Mum' });
+    expect(c.deal).toEqual(deal);
+  });
+  it('rejects junk', () => {
+    expect(parseChallenge('https://bridgethat.app/c/nonsense')).toBeNull();
+    expect(parseChallenge('')).toBeNull();
+  });
+});

@@ -23,6 +23,8 @@ export interface Progress {
   theme: ThemePref;
   haptics: boolean;
   sounds: boolean;
+  /** first name shown on challenge links (optional, stays on device) */
+  name: string;
   /** coach tips while playing hands */
   tips: boolean;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
@@ -56,6 +58,7 @@ export const freshProgress = (): Progress => ({
   haptics: true,
   sounds: true,
   tips: true,
+  name: '',
   textScale: 1,
   xp: 0,
   xpByDay: {},

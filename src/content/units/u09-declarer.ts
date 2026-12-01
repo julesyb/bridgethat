@@ -7,7 +7,7 @@ export const unit: Unit = {
   subtitle: 'Plan first, then make your tricks',
   color: '#1a5276',
   lessons: [
-    // ---------------------------------------------------------------- 1
+    // ------------------------------------------------------------------
     {
       id: 'u09-plan',
       title: 'Stop and Plan',
@@ -17,20 +17,13 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The most expensive card',
-          body: "The card that costs the most in bridge is the one played too fast. When dummy goes down, stop. Good players think hardest at trick one, because that is when every option is still open.",
+          body: 'The card that costs the most in bridge is the one played too fast. When dummy goes down, stop. Good players think hardest at trick one, because that is when every option is still open.',
         },
         {
           kind: 'teach',
           title: 'Three questions',
-          body: "Before you play a card from dummy, ask:\n- How many tricks do I need?\n- How many can I take right now, without giving up the lead?\n- Where will the rest come from?",
+          body: 'Before you play a card from dummy, ask:\n- How many tricks do I need?\n- How many can I take right now, without giving up the lead?\n- Where will the rest come from?',
           tip: 'Count, plan, then play.',
-        },
-        {
-          kind: 'mcq',
-          prompt: 'You are declarer in 4♠. How many tricks do you need?',
-          choices: ['8', '9', '10', '11'],
-          answer: 2,
-          explain: 'Six tricks (the "book") plus the four you bid: 10. Saying 4 is the classic slip: the number you bid is on top of the first six.',
         },
         {
           kind: 'teach',
@@ -38,64 +31,21 @@ export const unit: Unit = {
           body: "In **notrump** you count **winners**: tricks you can take right now. In a **suit contract** you count **losers**: tricks you might lose. Why the difference? In notrump nothing stops the opponents' long suit, so a race begins. With trumps, their long suit gets ruffed, so the question becomes which of your cards could lose.",
         },
         {
-          kind: 'truefalse',
-          statement: 'In a notrump contract, a good first step is to count your sure winners.',
-          answer: true,
-          explain: 'Right. In notrump you count sure winners, then look for the extra tricks you still need. Counting losers is the trump-contract habit, and it misleads you in notrump, where long suits can run against you.',
-        },
-        {
           kind: 'teach',
           title: 'A plan in action',
-          body: "You are in 3NT and West leads the ♥Q. Before touching dummy, count your sure winners suit by suit.",
-          diagram: {
-            N: '862.A74.K863.A93',
-            S: 'AK4.K53.QJT9.K72',
-            contract: '3NT by South',
-            lead: 'West leads ♥Q',
-          },
-        },
-        {
-          kind: 'number',
-          prompt: 'How many sure winners do you have? (Tricks you can take without giving up the lead.)',
-          diagram: {
-            N: '862.A74.K863.A93',
-            S: 'AK4.K53.QJT9.K72',
-            contract: '3NT by South',
-            lead: 'West leads ♥Q',
-          },
-          answer: 6,
-          explain: '♠A K (2), ♥A K (2), ♣A K (2) = 6. Diamonds give no sure winners yet because the opponents hold the ♦A. Counting the diamonds now is the tempting mistake.',
-        },
-        {
-          kind: 'mcq',
-          prompt: 'You need 3 more tricks. Where should they come from?',
-          diagram: {
-            N: '862.A74.K863.A93',
-            S: 'AK4.K53.QJT9.K72',
-            contract: '3NT by South',
-          },
-          choices: [
-            'Spades: lead them and hope',
-            'Clubs: cash the ♣A and ♣K first',
-            'Diamonds: knock out the ♦A',
-          ],
-          answer: 2,
-          explain: 'Diamonds: once the ♦A is gone, your ♦K Q J T 9 8 give you three more tricks for 9 in all. Cashing the clubs first gives you nothing new, it just spends tricks you already had.',
+          body: 'You are in 3NT and West leads the ♥Q. Before touching dummy, count your sure winners suit by suit.',
+          diagram: { N: '862.A74.K863.A93', S: 'AK4.K53.QJT9.K72', contract: '3NT by South', lead: 'West leads ♥Q' },
         },
         {
           kind: 'teach',
           title: 'Do the work early',
-          body: "You win the heart and attack diamonds at once, while you still hold a heart stopper. If you dawdle, the opponents knock out your heart stoppers first and win the race.",
+          body: 'You win the heart and attack diamonds at once, while you still hold a heart stopper. If you dawdle, the opponents knock out your heart stoppers first and win the race.',
         },
         {
           kind: 'pickcard',
           prompt: 'You won trick one with the ♥K in hand. Which card do you lead now?',
           hand: 'AK4.53.QJT9.K72',
-          diagram: {
-            N: '862.A7.K863.A93',
-            S: 'AK4.53.QJT9.K72',
-            contract: '3NT by South',
-          },
+          diagram: { N: '862.A7.K863.A93', contract: '3NT by South' },
           answer: 'DQ',
           accept: ['DJ', 'DT', 'D9'],
           explain: 'Lead a diamond, the high one from your sequence (♦Q, J, 10 or 9 all do the same job). This drives out the ♦A while your ♥A is still there. Cashing spades or clubs first wastes time.',
@@ -106,21 +56,38 @@ export const unit: Unit = {
           body: "Beginners often cash every ace and king first. That feels productive but it rarely gains, and it sets up the opponents' cards in those suits. Take your sure tricks when the plan says so, usually after you've built the extra ones.",
         },
         {
-          kind: 'truefalse',
-          statement: 'Cashing all your aces and kings first is usually the best way to start a notrump hand.',
-          answer: false,
-          explain: "False. Build your extra tricks first, while you still control the other suits. Cashing out early just promotes the opponents' high cards.",
+          kind: 'mcq',
+          prompt: 'You are declarer in 4♠. How many tricks do you need?',
+          choices: ['8', '9', '10', '11'],
+          answer: 2,
+          explain: 'Six tricks (the "book") plus the four you bid: 10. Saying 4 is the classic slip: the number you bid is on top of the first six.',
+        },
+        {
+          kind: 'number',
+          prompt: 'You are in 3NT and West leads the ♥Q. How many sure winners do you have? (Tricks you can take without giving up the lead.)',
+          diagram: { N: '862.A74.K863.A93', S: 'AK4.K53.QJT9.K72', contract: '3NT by South', lead: 'West leads ♥Q' },
+          answer: 6,
+          explain: '♠A K (2), ♥A K (2), ♣A K (2) = 6. Diamonds give no sure winners yet because the opponents hold the ♦A. Counting the diamonds now is the tempting mistake.',
         },
         {
           kind: 'mcq',
-          prompt: 'Dummy has just come down. What should you do first?',
-          choices: [
-            'Play quickly so the opponents cannot read you',
-            'Count your tricks (or losers) and make a plan',
-            'Lead trumps no matter what',
-          ],
+          prompt: 'You are in 3NT and West led the ♥Q. You have 6 sure winners and need 3 more. Where should they come from?',
+          diagram: { N: '862.A74.K863.A93', S: 'AK4.K53.QJT9.K72', contract: '3NT by South', lead: 'West leads ♥Q' },
+          choices: ['Spades: lead them and hope', 'Diamonds: knock out the ♦A', 'Clubs: cash the ♣A and ♣K first'],
           answer: 1,
-          explain: 'Count and plan. Speed gains nothing, and a reflex like "always lead trumps" ignores what this hand needs.',
+          explain: 'Diamonds: once the ♦A is gone, your ♦K Q J T 9 8 give you three more tricks for 9 in all. Cashing the clubs first gives you nothing new, it just spends tricks you already had.',
+        },
+        {
+          kind: 'mcq',
+          prompt: 'You are in 3NT. West leads the ♥Q and you win the ♥A. You have 7 sure winners. What do you do next?',
+          diagram: { N: 'KQJ6.873.K73.A84', S: '852.AK4.AQ52.K93', contract: '3NT by South', lead: 'West leads ♥Q' },
+          choices: [
+            'Lead a spade to knock out the ♠A',
+            'Cash your diamonds and clubs first',
+            'Lead a heart to clear the suit',
+          ],
+          answer: 0,
+          explain: "Lead spades now. Once the ♠A is gone, dummy's ♠K Q J are three more tricks, and you still hold the ♥K as a stopper. Cashing diamonds and clubs first feels busy but builds nothing, and it sets up the defenders' cards in those suits.",
         },
         {
           kind: 'number',
@@ -130,7 +97,8 @@ export const unit: Unit = {
         },
       ],
     },
-    // ---------------------------------------------------------------- 2
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-winners',
       title: 'Counting Sure Winners',
@@ -140,23 +108,47 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'What is a sure winner?',
-          body: "A **sure winner** is a trick you can take right now without giving up the lead. In notrump, counting them tells you how much work is left.",
+          body: 'A **sure winner** is a trick you can take right now without giving up the lead. In notrump, counting them tells you how much work is left.',
         },
         {
           kind: 'teach',
           title: 'Top cards',
-          body: "The ♠A K Q in one hand are three sure winners: nobody can beat them. Count the top cards in a row, starting from the ace.",
-        },
-        {
-          kind: 'number',
-          prompt: 'Dummy has ♠A K Q, you have ♠5 4 3. How many sure winners in spades?',
-          answer: 3,
-          explain: 'Three top cards in a row: 3 sure winners. Your 5 4 3 just follow suit.',
+          body: 'The ♠A K Q in one hand are three sure winners: nobody can beat them. Count the top cards in a row, starting from the ace.',
         },
         {
           kind: 'teach',
           title: 'Combine both hands',
-          body: "Your top cards can be split between your hand and dummy. ♠A K in dummy and ♠Q in your hand are still three top cards in a row: A, K, Q.",
+          body: 'Your top cards can be split between your hand and dummy. ♠A K in dummy and ♠Q in your hand are still three top cards in a row: A, K, Q.',
+        },
+        {
+          kind: 'teach',
+          title: 'No ace, no sure winners',
+          body: "♠K Q J opposite 4 3 2 has strong cards but **zero** sure winners. The opponents' ace beats your king. You can build two tricks by knocking out the ace, but they aren't sure tricks yet.",
+        },
+        {
+          kind: 'teach',
+          title: 'The length limit',
+          body: "You can't take more tricks in a suit than the number of cards in the longer hand. ♥A K in dummy opposite a singleton ♥Q is three top cards, but only **two** tricks: the queen has to fall under the ace or king.",
+        },
+        {
+          kind: 'teach',
+          title: 'Count suit by suit',
+          body: 'For the whole hand, count each suit separately and add them up. Say the total to yourself before you play to trick one.',
+        },
+        {
+          kind: 'teach',
+          title: 'Count, then build',
+          body: "3NT, and West leads the ♥Q. Count suit by suit: ♠A K Q (3), ♥A K (2), ♦A K (2), clubs 0 (the ♣A is missing). That's 7. The two extra tricks come from clubs: once the ♣A is knocked out, your K, Q and J are good.",
+          diagram: { N: 'K72.A93.K75.Q864', S: 'AQ5.K84.A962.KJ3', contract: '3NT by South', lead: 'West leads ♥Q' },
+        },
+        {
+          kind: 'pickcard',
+          prompt: 'You won the ♥Q with your ♥K. You have 7 sure winners and clubs will give you two more. Go ahead and start.',
+          hand: 'AQ5.84.A962.KJ3',
+          diagram: { N: 'K72.A9.K75.Q864', contract: '3NT by South' },
+          answer: 'CK',
+          accept: ['CJ', 'C3'],
+          explain: 'Lead a club, any club, to drive out the ♣A while you still hold the ♥A. Cashing spades or diamonds first only spends tricks you already have; the extra tricks are all in clubs.',
         },
         {
           kind: 'number',
@@ -171,20 +163,10 @@ export const unit: Unit = {
           explain: 'A, K and Q are the three top cards, split between the hands, so 3. Dummy has three spades and so do you, so there is room to cash all three.',
         },
         {
-          kind: 'teach',
-          title: 'No ace, no sure winners',
-          body: "♠K Q J opposite 4 3 2 has strong cards but **zero** sure winners. The opponents' ace beats your king. You can build two tricks by knocking out the ace, but they aren't sure tricks yet.",
-        },
-        {
-          kind: 'truefalse',
-          statement: '♥K Q J in dummy opposite ♥7 6 5 is three sure winners.',
-          answer: false,
-          explain: 'False. The opponents hold the ace, so you have no sure winners. After you drive out the ace you will have two winners, not three.',
-        },
-        {
-          kind: 'teach',
-          title: 'The length limit',
-          body: "You can't take more tricks in a suit than the number of cards in the longer hand. ♥A K in dummy opposite a singleton ♥Q is three top cards, but only **two** tricks: the queen has to fall under the ace or king.",
+          kind: 'number',
+          prompt: 'Dummy has ♥K Q J, you have ♥7 6 5. How many sure winners in hearts?',
+          answer: 0,
+          explain: "None. The opponents hold the ♥A, so they can win the first heart. Once the ace is gone you'll have two winners, but they aren't sure tricks yet. Counting 3 is the trap.",
         },
         {
           kind: 'number',
@@ -193,37 +175,25 @@ export const unit: Unit = {
           explain: 'Four top honors, but each hand has only two diamonds, so the suit lasts two rounds: 2 tricks. Counting 4 is the trap.',
         },
         {
-          kind: 'teach',
-          title: 'Count suit by suit',
-          body: 'For the whole hand, count each suit separately and add them up. Say the total to yourself before you play to trick one.',
-        },
-        {
           kind: 'number',
           prompt: 'You are in 3NT. How many sure winners do North and South have in total?',
-          diagram: {
-            N: 'K72.A93.K75.Q864',
-            S: 'AQ5.K84.A962.KJ3',
-            contract: '3NT by South',
-          },
-          answer: 7,
-          explain: '♠A K Q (3), ♥A K (2), ♦A K (2), clubs 0 because the ♣A is missing. Total 7. The club K Q J will make two more tricks after the ace is knocked out, but they are not sure winners yet.',
+          diagram: { N: 'A64.Q75.K83.J962', S: 'K52.AK4.AQ5.K843', contract: '3NT by South' },
+          answer: 8,
+          explain: '♠A K (2), ♥A K Q (3), ♦A K Q (3), clubs 0 because the ♣A is missing. Total 8. The clubs may give tricks later, but not before the ace is gone, so they are not sure winners.',
         },
         {
           kind: 'mcq',
-          prompt: 'In that 3NT you have 7 sure winners. Where are the two extra tricks?',
-          diagram: {
-            N: 'K72.A93.K75.Q864',
-            S: 'AQ5.K84.A962.KJ3',
-            contract: '3NT by South',
-          },
-          choices: ['Clubs, by knocking out the ♣A', 'Hearts, by cashing them twice', 'Spades, the length limit'],
-          answer: 0,
+          prompt: 'You are in 3NT with 7 sure winners: ♠A K Q, ♥A K and ♦A K. Where are the two extra tricks?',
+          diagram: { N: 'K72.A93.K75.Q864', S: 'AQ5.K84.A962.KJ3', contract: '3NT by South' },
+          choices: ['Hearts, by cashing them twice', 'Spades, the length limit', 'Clubs, by knocking out the ♣A'],
+          answer: 2,
           explain: 'Lead clubs to drive out the ace; the K Q J then give two more. The hearts are already counted, and cashing them again adds nothing.',
         },
         { kind: 'drill', drill: 'winners', count: 5 },
       ],
     },
-    // ---------------------------------------------------------------- 3
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-losers',
       title: 'Counting Losers',
@@ -238,8 +208,24 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'How to count',
-          body: "Look at the hand with the long trumps (usually yours). In each suit, look at your first three cards. Each missing ace, king or queen among them is a loser, unless dummy holds that card.",
+          body: 'Look at the hand with the long trumps (usually yours). In each suit, look at your first three cards. Each missing ace, king or queen among them is a loser, unless dummy holds that card.',
           tip: 'Only the top three cards in each suit count: by the fourth round, someone is ruffing.',
+        },
+        {
+          kind: 'teach',
+          title: 'Short suits are good news',
+          body: "A short suit can't lose many tricks. A singleton is at most 1 loser, a doubleton at most 2, a void none. So ♦A 4 is just 1 loser: the ace wins, the 4 loses.",
+        },
+        {
+          kind: 'teach',
+          title: 'A whole hand',
+          body: 'You are in 4♠. Count your losers suit by suit, looking from your own hand.',
+          diagram: { N: 'Q852.A64.9763.K2', S: 'AKJ97.K73.A4.853', contract: '4♠ by South' },
+        },
+        {
+          kind: 'teach',
+          title: 'Then make a plan',
+          body: "Too many losers? The rest of this unit shows the tools:\n- ruff a loser in dummy\n- throw a loser on dummy's extra winner\n- finesse to turn a loser into a winner\nCount first, so you know how many you need to fix.",
         },
         {
           kind: 'number',
@@ -249,79 +235,44 @@ export const unit: Unit = {
         },
         {
           kind: 'number',
-          prompt: 'You hold ♣K 5 3. Dummy holds ♣9 7 6. How many club losers?',
-          answer: 2,
-          explain: 'Missing the A and Q: 2 losers. The king might win a trick later (we will see how in the finesse lesson), but count it as a loser for now.',
-        },
-        {
-          kind: 'teach',
-          title: 'Short suits are good news',
-          body: "A short suit can't lose many tricks. A singleton is at most 1 loser, a doubleton at most 2, a void none. So ♦A 4 is just 1 loser: the ace wins, the 4 loses.",
-        },
-        {
-          kind: 'number',
           prompt: 'You hold ♦A 4. Dummy holds ♦8 6 5 3. How many diamond losers?',
           answer: 1,
           explain: "You have only two diamonds. The ace wins and the 4 loses: 1 loser. Dummy's four little diamonds don't help.",
         },
         {
-          kind: 'teach',
-          title: 'A whole hand',
-          body: 'You are in 4♠. Count your losers suit by suit, looking from your own hand.',
-          diagram: {
-            N: 'Q852.A64.9763.K2',
-            S: 'AKJ97.K73.A4.853',
-            contract: '4♠ by South',
-          },
-        },
-        {
           kind: 'number',
-          prompt: 'How many losers do you have in 4♠?',
-          diagram: {
-            N: 'Q852.A64.9763.K2',
-            S: 'AKJ97.K73.A4.853',
-            contract: '4♠ by South',
-          },
+          prompt: 'You are in 4♠. Count from your own hand: how many losers do you have?',
+          diagram: { N: 'Q852.A64.9763.K2', S: 'AKJ97.K73.A4.853', contract: '4♠ by South' },
           answer: 4,
           explain: "Spades 0 (dummy has the Q). Hearts 1 (the Q is missing; dummy's A covers the A). Diamonds 1 (the 4). Clubs 2 (A and Q missing; dummy's K covers the K). Total 4.",
         },
         {
           kind: 'number',
-          prompt: 'How many losers can you afford in 4♠?',
+          prompt: 'You are in 4♠. How many losers can you afford?',
           answer: 3,
           explain: '13 tricks minus the 10 you need = 3. With 4 losers you need a plan to get rid of one.',
-        },
-        {
-          kind: 'teach',
-          title: 'Then make a plan',
-          body: "Too many losers? The rest of this unit shows the tools:\n- ruff a loser in dummy\n- throw a loser on dummy's extra winner\n- finesse to turn a loser into a winner\nCount first, so you know how many you need to fix.",
-        },
-        {
-          kind: 'truefalse',
-          statement: "You count losers from dummy's hand.",
-          answer: false,
-          explain: "False. Count from the hand with the long trumps, usually yours. Dummy's high cards cover your missing ones, but the count starts from your hand.",
         },
         {
           kind: 'number',
           prompt: 'You hold ♠Q 6 4 (not trumps). Dummy holds ♠A 5. How many spade losers?',
           answer: 1,
-          explain: "Missing A, K, Q? Dummy has the A, you have the Q, only the K is missing: 1 loser.",
+          explain: 'Missing A, K, Q? Dummy has the A, you have the Q, only the K is missing: 1 loser.',
         },
         {
           kind: 'mcq',
-          prompt: 'Why count losers (not winners) in a suit contract?',
+          prompt: 'You are in 4♠ and you count 4 losers. What does that tell you?',
           choices: [
-            'Because winners are harder to count',
-            "Because trumps stop the opponents' long suits, so your weak spots are what matter",
-            'Because the rules require it',
+            'The contract is hopeless, so cash your winners',
+            'Nothing yet: in a trump contract you count winners',
+            'You need a plan to get rid of one loser: a ruff, a discard or a finesse',
           ],
-          answer: 1,
-          explain: "Trumps stop the opponents' long suits, so what decides the hand is how many tricks your weak cards lose. Neither of the other reasons is true.",
+          answer: 2,
+          explain: 'You can afford 3 losers in 4♠, so one has to go, and now you know exactly what the plan must do. Giving up is far too early: ruffs in dummy, discards and finesses fix losers all the time. Counting winners is the notrump habit.',
         },
       ],
     },
-    // ---------------------------------------------------------------- 4
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-long-suit',
       title: 'Establishing a Long Suit',
@@ -331,12 +282,42 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Hidden tricks',
-          body: "Aces and kings are obvious tricks. The little cards in a long suit are the hidden ones: a 2 wins a trick once nobody else has any cards left in that suit.",
+          body: 'Aces and kings are obvious tricks. The little cards in a long suit are the hidden ones: a 2 wins a trick once nobody else has any cards left in that suit.',
         },
         {
           kind: 'teach',
           title: 'How it works',
           body: "Dummy has ♦A K 4 3 2 and you have ♦7 6 5. The opponents hold the other 5 diamonds. If they split 3-2, three rounds clear them out. You lose one of those rounds, and dummy's last two diamonds are winners.",
+        },
+        {
+          kind: 'teach',
+          title: 'Driving out an honor',
+          body: "Long suits aren't the only builders. ♠K Q J opposite 4 3 2 gives two tricks once you knock out the ace. ♠Q J T 9 gives two tricks after you knock out both the ace and the king. This is called **promotion**.",
+        },
+        {
+          kind: 'teach',
+          title: 'Start early',
+          body: 'Building a suit usually means giving up the lead. Do it early, while you still have stoppers in the other suits. If you wait, the opponents will have set up their own tricks first.',
+        },
+        {
+          kind: 'teach',
+          title: 'Count the cards',
+          body: "As you play the suit, count the opponents' cards as they fall. When 5 are out and you've seen 5, every card you have left is a winner.",
+        },
+        {
+          kind: 'teach',
+          title: 'Where the ninth trick lives',
+          body: "3NT. Count: ♠A K, ♥A K Q, ♦A and ♣A K make 8. The long clubs are the answer: you hold 8 clubs, so if the other 5 split 3-2, giving up one club round sets up dummy's last two.",
+          diagram: { N: 'K62.A73.87.A7654', S: 'A84.KQ5.AJ63.K32', contract: '3NT by South', lead: 'West leads ♠Q' },
+        },
+        {
+          kind: 'pickcard',
+          prompt: 'West led the ♠Q and you won with the ♠A. Time to start on the long suit. Which card do you play?',
+          hand: '84.KQ5.AJ63.K32',
+          diagram: { N: 'K6.A73.87.A7654', contract: '3NT by South' },
+          answer: 'CK',
+          accept: ['C3', 'C2'],
+          explain: "A club, straight away. You have to lose a club trick before dummy's long cards are winners, so lose it now while you still hold the ♠K as a stopper. Cashing hearts first gains nothing: those tricks will wait.",
         },
         {
           kind: 'number',
@@ -346,14 +327,9 @@ export const unit: Unit = {
         },
         {
           kind: 'number',
-          prompt: 'Dummy has ♣A K 5 4 3, you have ♣7 6 2. If the opponents\' clubs split 3-2, how many club tricks do you take?',
+          prompt: "Dummy has ♣A K 5 4 3, you have ♣7 6 2. If the opponents' clubs split 3-2, how many club tricks do you take?",
           answer: 4,
           explain: 'A and K, then lose the third round, then the 5 and 4 in dummy are winners: 4 tricks. You must give up one round to get the two long cards.',
-        },
-        {
-          kind: 'teach',
-          title: 'Driving out an honor',
-          body: "Long suits aren't the only builders. ♠K Q J opposite 4 3 2 gives two tricks once you knock out the ace. ♠Q J T 9 gives two tricks after you knock out both the ace and the king. This is called **promotion**.",
         },
         {
           kind: 'number',
@@ -362,58 +338,27 @@ export const unit: Unit = {
           explain: 'Four rounds of spades: you lose two (A and K) and win two. Counting 4 forgets that the opponents need two rounds for their honors.',
         },
         {
-          kind: 'teach',
-          title: 'Start early',
-          body: 'Building a suit usually means giving up the lead. Do it early, while you still have stoppers in the other suits. If you wait, the opponents will have set up their own tricks first.',
-        },
-        {
           kind: 'mcq',
-          prompt: 'You are in 3NT with 8 sure winners. Which suit gives you the best chance of a 9th trick?',
-          diagram: {
-            N: 'K62.A73.87.A7654',
-            S: 'A84.KQ5.AJ63.K32',
-            contract: '3NT by South',
-          },
+          prompt: 'You are in 3NT. West has led his long spades and you have one spade stopper left. To set up your clubs you must lose a club trick. When do you lose it?',
           choices: [
-            'Spades: cash them and hope',
-            'Clubs: play the A, K and a third club',
-            'Hearts: you already have three, so cash them',
+            'After cashing all your other winners',
+            'Right away, while you still have a spade stopper',
+            'Never: just cash your sure tricks',
           ],
           answer: 1,
-          explain: "Clubs: you have 8, the opponents 5. If they split 3-2 (the most likely split), the third round clears them and dummy's 5th club is a winner too: two extra tricks. Spades and hearts have no extra length to build.",
-        },
-        {
-          kind: 'number',
-          prompt: 'In that hand, if the clubs split 3-2, how many club tricks will you take?',
-          diagram: {
-            N: 'K62.A73.87.A7654',
-            S: 'A84.KQ5.AJ63.K32',
-            contract: '3NT by South',
-          },
-          answer: 4,
-          explain: 'A, K, give up one, then dummy has two long winners: 4 club tricks.',
-        },
-        {
-          kind: 'truefalse',
-          statement: 'When you give up a trick to set up a long suit, you need stoppers in the other suits to keep control.',
-          answer: true,
-          explain: "True. You lose the lead, and the opponents attack. Your stoppers stop them running their own suit before your winners are ready.",
-        },
-        {
-          kind: 'teach',
-          title: 'Count the cards',
-          body: "As you play the suit, count the opponents' cards as they fall. When 5 are out and you've seen 5, every card you have left is a winner.",
+          explain: "Right away. If the defenders win the club while you still stop spades, your clubs are ready and they can't run their suit. Cash out first and they win the club with their spades already set up.",
         },
         {
           kind: 'mcq',
           prompt: 'Which holding is most likely to give you extra tricks by length?',
-          choices: ['♥A K 7 6 5 opposite 4 3 2', '♥A K Q opposite 6 5 4', '♥A K opposite 6 5'],
-          answer: 0,
+          choices: ['♥A K Q opposite 6 5 4', '♥A K opposite 6 5', '♥A K 7 6 5 opposite 4 3 2'],
+          answer: 2,
           explain: "♥A K 7 6 5 opposite 4 3 2 has 8 cards; a 3-2 split makes dummy's 6 and 5 good. The other holdings have no long cards: A K Q opposite three small is just 3 tricks.",
         },
       ],
     },
-    // ---------------------------------------------------------------- 5
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-finesse',
       title: 'The Simple Finesse',
@@ -423,31 +368,18 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Half a trick for free',
-          body: "Dummy has ♠A Q and the opponents have the king. Cash the ace and the queen will lose to the king. But about half the time you can win **both** tricks, just by leading from the right place.",
+          body: 'Dummy has ♠A Q and the opponents have the king. Cash the ace and the queen will lose to the king. But about half the time you can win **both** tricks, just by leading from the right place.',
         },
         {
           kind: 'teach',
           title: 'What a finesse is',
-          body: "A **finesse** tries to win a trick with a card when a higher card is missing. The trick: make the opponent with the missing card play **before** your honor does.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'A finesse works by making the opponent with the missing card play before your honor does.',
-          answer: true,
-          explain: "True. Position is everything: if he has to play first, your honor can win whenever he plays low.",
+          body: 'A **finesse** tries to win a trick with a card when a higher card is missing. The trick: make the opponent with the missing card play **before** your honor does.',
         },
         {
           kind: 'teach',
           title: 'See it happen',
           body: "You lead the ♠2 from your hand. West plays low. Now you play dummy's ♠Q. If West has the king, the queen wins, because West has already played. If East has it, the queen loses.",
           diagram: { N: 'AQ.-.-.-', W: 'K4.-.-.-', E: '65.-.-.-', S: '32.-.-.-' },
-        },
-        {
-          kind: 'mcq',
-          prompt: "You lead low from your hand toward dummy's ♠A Q. Where must the king be for the finesse to work?",
-          choices: ['With East', 'With West', 'It works wherever the king is'],
-          answer: 1,
-          explain: "With West, the player who plays before dummy. If East has the king he plays after the queen and beats it. That's why it's only about 50%.",
         },
         {
           kind: 'teach',
@@ -457,7 +389,7 @@ export const unit: Unit = {
         },
         {
           kind: 'pickcard',
-          prompt: "You lead the ♠3 from your hand and West plays the ♠5. Which card do you play from dummy?",
+          prompt: 'You lead the ♠3 from your hand and West plays the ♠5. Which card do you play from dummy?',
           hand: 'AQ.-.-.-',
           answer: 'SQ',
           explain: "The queen: that's the finesse. If West has the king, the queen wins. Playing the ace gives up: the queen will then lose to the king wherever it is.",
@@ -465,25 +397,8 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The king finesse',
-          body: "Same idea with a king. Dummy has ♥K 5, you have ♥4 3. Lead toward the king. If West has the ace and plays low, the king wins. If West takes his ace, your king is now a winner.",
+          body: 'Same idea with a king. Dummy has ♥K 5, you have ♥4 3. Lead toward the king. If West has the ace and plays low, the king wins. If West takes his ace, your king is now a winner.',
           diagram: { N: '-.K5.-.-', S: '-.43.-.-' },
-        },
-        {
-          kind: 'mcq',
-          prompt: 'Dummy has ♥K 5 4, you have ♥7 6 3. What gives the king the best chance to win a trick?',
-          choices: [
-            "Lead the king from dummy",
-            "Lead low from dummy toward your hand",
-            "Lead low from your hand toward the king",
-          ],
-          answer: 2,
-          explain: "Lead toward the king. If West has the ace, the king will make. Leading the king out just gives it to the ace, and leading from dummy puts the king in front of the ace.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'A simple finesse succeeds about half the time.',
-          answer: true,
-          explain: "True. The missing card is with one opponent or the other, so with no other clues it's roughly 50%. The auction and the play can tip those odds.",
         },
         {
           kind: 'teach',
@@ -496,29 +411,49 @@ export const unit: Unit = {
           prompt: 'You lead the ♣2 from dummy and East plays the ♣6. Which card do you play?',
           hand: '-.-.-.AQ5',
           answer: 'CQ',
-          explain: "Finesse the queen. If East has the king, you win the trick and still have the ace. Playing the ace leaves the queen to lose to the king later.",
+          explain: 'Finesse the queen. If East has the king, you win the trick and still have the ace. Playing the ace leaves the queen to lose to the king later.',
         },
         {
           kind: 'teach',
           title: 'Be in the right hand',
-          body: "To lead toward an honor, you have to be on lead in the **other** hand. Plan which card will get you there before you start.",
+          body: 'To lead toward an honor, you have to be on lead in the **other** hand. Plan which card will get you there before you start.',
+        },
+        {
+          kind: 'mcq',
+          prompt: "You lead low from your hand toward dummy's ♠A Q. Where must the king be for the finesse to work?",
+          choices: ['With East', 'With West', 'It works wherever the king is'],
+          answer: 1,
+          explain: "With West, the player who plays before dummy. If East has the king he plays after the queen and beats it. That's why it's only about 50%.",
+          diagram: { N: 'AQ.-.-.-', S: '32.-.-.-' },
+        },
+        {
+          kind: 'mcq',
+          prompt: 'Dummy has ♥K 5 4, you have ♥7 6 3. What gives the king the best chance to win a trick?',
+          choices: [
+            'Lead low from your hand toward the king',
+            'Lead the king from dummy',
+            'Lead low from dummy toward your hand',
+          ],
+          answer: 0,
+          explain: 'Lead toward the king. If West has the ace, the king will make. Leading the king out just gives it to the ace, and leading from dummy puts the king in front of the ace.',
         },
         {
           kind: 'truefalse',
           statement: "If you lead the queen from dummy's ♠A Q, you win both tricks whenever West has the king.",
           answer: false,
-          explain: "False. West simply covers the queen with his king, and you win only one trick (the ace). Lead low from your hand toward the A Q instead.",
+          explain: 'False. West simply covers the queen with his king, and you win only one trick (the ace). Lead low from your hand toward the A Q instead.',
         },
         {
           kind: 'mcq',
-          prompt: "Dummy has ♦A Q, you have ♦4 3. East has the ♦K. You lead low and finesse the queen. What happens?",
-          choices: ['East wins with the king', 'The queen wins', 'West wins with the king'],
-          answer: 0,
+          prompt: 'Dummy has ♦A Q, you have ♦4 3. East has the ♦K. You lead low and finesse the queen. What happens?',
+          choices: ['The queen wins', 'West wins with the king', 'East wins with the king'],
+          answer: 2,
           explain: "East plays after dummy, so he wins the queen with the king. Finesses lose when the card is on the wrong side: that's the 50% you can't control.",
         },
       ],
     },
-    // ---------------------------------------------------------------- 6
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-more-finesses',
       title: 'More Finesses',
@@ -528,17 +463,17 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The finesse family',
-          body: "Once you know the simple finesse, a whole family opens up. Same principle every time: make the opponent with the missing card play before your honor.",
+          body: 'Once you know the simple finesse, a whole family opens up. Same principle every time: make the opponent with the missing card play before your honor.',
         },
         {
           kind: 'teach',
           title: 'Finessing for a queen',
-          body: "Dummy has ♠A K J, you have ♠4 3 2. Lead low toward dummy. If West plays low, play the jack. When West has the queen, the jack wins and you take all three tricks.",
+          body: 'Dummy has ♠A K J, you have ♠4 3 2. Lead low toward dummy. If West plays low, play the jack. When West has the queen, the jack wins and you take all three tricks.',
           diagram: { N: 'AKJ.-.-.-', S: '432.-.-.-' },
         },
         {
           kind: 'pickcard',
-          prompt: "You lead the ♠2 and West follows with the ♠5. Which card from dummy?",
+          prompt: 'You lead the ♠2 and West follows with the ♠5. Which card from dummy?',
           hand: 'AKJ.-.-.-',
           answer: 'SJ',
           explain: "The jack: you're playing West for the queen. Winning with the ace or king can only gain if the queen drops, which is unlikely with this many cards out.",
@@ -546,7 +481,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The double finesse',
-          body: "Dummy has ♥A Q 10, you have ♥4 3 2, missing the K and J. Lead toward dummy and, if West plays low, play the **10**. If East wins with the jack, later lead toward dummy again and finesse the queen.",
+          body: 'Dummy has ♥A Q 10, you have ♥4 3 2, missing the K and J. Lead toward dummy and, if West plays low, play the **10**. If East wins with the jack, later lead toward dummy again and finesse the queen.',
           diagram: { N: '-.AQT.-.-', S: '-.432.-.-' },
           tip: 'Finesse the lower card first.',
         },
@@ -560,8 +495,13 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The two-way finesse',
-          body: "Dummy has ♦A J 3, you have ♦K 10 2. The queen is missing and you can finesse **either** opponent for it. Lead toward the A J to play West for the queen, or toward the K 10 to play East for it. Look for clues: who opened? who seems to have the points?",
+          body: 'Dummy has ♦A J 3, you have ♦K 10 2. The queen is missing and you can finesse **either** opponent for it. Lead toward the A J to play West for the queen, or toward the K 10 to play East for it. Look for clues: who opened? who seems to have the points?',
           diagram: { N: '-.-.AJ3.-', S: '-.-.KT2.-' },
+        },
+        {
+          kind: 'teach',
+          title: 'Eight ever, nine never',
+          body: "Missing only the queen, with plenty of cards: should you finesse or play for the queen to drop?\n- **8 cards**: finesse (\"eight ever\")\n- **9 cards**: cash the A and K and hope it falls (\"nine never\")\nWith 9, only four cards are out, so the queen falls fairly often. With 8 it usually doesn't.",
         },
         {
           kind: 'mcq',
@@ -573,12 +513,7 @@ export const unit: Unit = {
             'Cash the A and K and hope the queen falls',
           ],
           answer: 0,
-          explain: "East has most of the points, so play him for the queen: lead toward your K 10 and finesse the 10. Finessing the jack plays West for the queen, against the odds the auction gave you.",
-        },
-        {
-          kind: 'teach',
-          title: 'Eight ever, nine never',
-          body: "Missing only the queen, with plenty of cards: should you finesse or play for the queen to drop?\n- **8 cards**: finesse (\"eight ever\")\n- **9 cards**: cash the A and K and hope it falls (\"nine never\")\nWith 9, only four cards are out, so the queen falls fairly often. With 8 it usually doesn't.",
+          explain: 'East has most of the points, so play him for the queen: lead toward your K 10 and finesse the 10. Finessing the jack plays West for the queen, against the odds the auction gave you.',
         },
         {
           kind: 'mcq',
@@ -591,29 +526,29 @@ export const unit: Unit = {
           kind: 'mcq',
           prompt: 'Dummy has ♠A K J 4, you have ♠7 6 5 3 (8 cards). Missing the queen. Best play?',
           diagram: { N: 'AKJ4.-.-.-', S: '7653.-.-.-' },
-          choices: ['Lead toward dummy and finesse the jack', 'Cash the A, K and hope', 'Duck a round first'],
-          answer: 0,
+          choices: ['Cash the A, K and hope', 'Duck a round first', 'Lead toward dummy and finesse the jack'],
+          answer: 2,
           explain: "Eight cards: 'eight ever'. With five cards out, the queen will rarely drop in two rounds. The finesse is about 50%.",
         },
         {
-          kind: 'truefalse',
-          statement: 'With nine cards missing only the queen, the normal play is to finesse.',
-          answer: false,
-          explain: "False: nine never. Cash the ace and king. The difference is small, so let clues from the auction overrule it.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'A double finesse with ♥A Q 10 opposite three small loses two tricks only when East holds both the K and J.',
-          answer: true,
-          explain: 'True. That happens about a quarter of the time. The other three times out of four you make at least two tricks.',
+          kind: 'mcq',
+          prompt: 'Dummy has ♥A Q 10, you have ♥4 3 2. You led low to the 10 and East won with the jack. Later you are back in your hand. What now?',
+          choices: [
+            'Cash the ♥A and hope the king drops',
+            'Lead low toward dummy again and finesse the queen',
+            'Lead the ♥Q from dummy',
+          ],
+          answer: 1,
+          explain: 'Finesse again. The jack lost, but West may still hold the king, and the second finesse picks it up. Cashing the ace gives up on that half of the time. Leading the queen from dummy puts it in front of the king, so it gets covered.',
         },
       ],
     },
-    // ---------------------------------------------------------------- 7
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-holdup',
       title: 'The Hold-Up Play',
-      summary: "Refuse to win until a defender runs out of their suit.",
+      summary: 'Refuse to win until a defender runs out of their suit.',
       core: false,
       steps: [
         {
@@ -624,7 +559,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'A full deal',
-          body: "You are in 3NT. West leads the ♥K. You have 7 sure winners and need two more from diamonds, but East has the ♦A.",
+          body: 'You are in 3NT. West leads the ♥K. You have 7 sure winners and need two more from diamonds, but East has the ♦A.',
           diagram: {
             N: 'Q52.T8.K873.AQ93',
             E: 'J983.742.A65.J54',
@@ -635,17 +570,13 @@ export const unit: Unit = {
           },
         },
         {
-          kind: 'mcq',
-          prompt: 'West leads the ♥K. What do you play from your hand?',
-          diagram: {
-            N: 'Q52.T8.K873.AQ93',
-            S: 'AK4.A63.QJT9.K72',
-            contract: '3NT by South',
-            lead: 'West leads ♥K',
-          },
-          choices: ['Win with the ♥A', 'Play low and keep the ace'],
-          answer: 1,
-          explain: "Duck. If you win now, East later takes the ♦A and returns a heart, and West cashes four hearts. Ducking twice leaves East with no hearts by the time he gets in.",
+          kind: 'pickcard',
+          prompt: 'West leads the ♥K, dummy plays low and East follows. You need the diamonds, and East holds the ♦A. What do you play?',
+          hand: 'AK4.A63.QJT9.K72',
+          diagram: { N: 'Q52.T8.K873.AQ93', contract: '3NT by South', lead: 'West leads ♥K' },
+          answer: 'H3',
+          accept: ['H6'],
+          explain: 'Play low and keep the ace. If you win now, East takes the ♦A later and returns a heart, and West cashes his hearts. Ducking now starts cutting that link.',
         },
         {
           kind: 'teach',
@@ -656,25 +587,27 @@ export const unit: Unit = {
           kind: 'pickcard',
           prompt: 'You ducked the ♥K. West continues with the ♥Q. Which card do you play?',
           hand: 'AK4.A6.QJT9.K72',
-          diagram: {
-            N: 'Q52.T.K873.AQ93',
-            S: 'AK4.A6.QJT9.K72',
-            contract: '3NT by South',
-          },
+          diagram: { N: 'Q52.T.K873.AQ93', contract: '3NT by South' },
           answer: 'H6',
           explain: "Duck again. East has followed twice, so he has one heart left. Win the third round and he's out. Winning now leaves East a heart to return when he takes the ♦A.",
         },
         {
           kind: 'teach',
           title: 'The Rule of 7',
-          body: "A quick guide: subtract the number of cards you and dummy hold in their suit from 7. The answer is how many times to hold up. Here: 7 - (3 + 2) = 2.",
+          body: 'A quick guide: subtract the number of cards you and dummy hold in their suit from 7. The answer is how many times to hold up. Here: 7 - (3 + 2) = 2.',
           tip: 'Rule of 7: 7 minus your combined cards = times to duck.',
         },
         {
-          kind: 'number',
-          prompt: 'West leads the ♠K against 3NT. You have ♠A 5 4, dummy has ♠8 3. How many times should you hold up?',
+          kind: 'teach',
+          title: 'When not to hold up',
+          body: "Don't hold up if:\n- you can take nine tricks without giving up the lead\n- a switch to another suit would hurt you more\n- the hand that will get in can't reach the long suit anyway\nThe hold-up is mainly a notrump tool.",
+        },
+        {
+          kind: 'mcq',
+          prompt: 'West leads the ♠K against your 3NT. You have ♠A 6 3 and dummy has ♠8 4. The ♦A you must knock out is with East. Which round of spades do you win?',
+          choices: ['The first', 'The second', 'The third'],
           answer: 2,
-          explain: '7 - (3 + 2) = 2. Win the third round.',
+          explain: "The third. Rule of 7: 7 minus your 5 spades = 2 ducks. If East started with three spades, he has none left when he wins the ♦A. Winning earlier leaves him a spade to lead back to West's winners.",
         },
         {
           kind: 'number',
@@ -683,30 +616,16 @@ export const unit: Unit = {
           explain: '7 - 6 = 1. With more cards between you, the defenders have fewer, so one duck is usually enough.',
         },
         {
-          kind: 'teach',
-          title: "When not to hold up",
-          body: "Don't hold up if:\n- you can take nine tricks without giving up the lead\n- a switch to another suit would hurt you more\n- the hand that will get in can't reach the long suit anyway\nThe hold-up is mainly a notrump tool.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'The hold-up works best when the defender who will win the lead later is the one who runs out of the suit.',
-          answer: true,
-          explain: "True. The point is to cut communication: the defender who gets in later must have no card left in the suit to lead back to his partner.",
-        },
-        {
           kind: 'mcq',
-          prompt: 'What is the main purpose of the hold-up play?',
-          choices: [
-            'To make the opponents waste their high cards',
-            "To exhaust one defender's cards in the suit so he can't return it",
-            'To keep your ace as an entry to dummy',
-          ],
-          answer: 1,
-          explain: "It cuts the link between the defenders. Wasting their honors isn't the point; it's about the defender who will get in later.",
+          prompt: 'West leads the ♥5 against 3NT. You have ♥A 4 2, dummy has ♥7 3, and you can count nine top tricks without ever giving up the lead. What do you do?',
+          choices: ['Hold up twice by the Rule of 7', 'Hold up once', 'Win the ace and take your nine tricks'],
+          answer: 2,
+          explain: 'Win and cash your nine. The hold-up protects you when you must give up the lead; here you never do. Ducking just hands the defenders a chance to switch to something worse.',
         },
       ],
     },
-    // ---------------------------------------------------------------- 8
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-entries',
       title: 'Entries and Unblocking',
@@ -716,7 +635,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Winners you can reach',
-          body: "A winner in dummy is only a trick if you can get to dummy to play it. An **entry** is a card that wins a trick in a particular hand and puts the lead there.",
+          body: 'A winner in dummy is only a trick if you can get to dummy to play it. An **entry** is a card that wins a trick in a particular hand and puts the lead there.',
         },
         {
           kind: 'teach',
@@ -730,13 +649,7 @@ export const unit: Unit = {
           hand: '-.-.KQ3.-',
           answer: 'DK',
           accept: ['DQ'],
-          explain: "An honor from the short side, the K or Q. Leading the 3 to the ace leaves you with K Q in hand and the lead stuck there after two more rounds.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'When cashing a suit, play the high cards from the hand with fewer cards first.',
-          answer: true,
-          explain: 'True. That way the last winner is in the long hand and the remaining long cards are ready to cash.',
+          explain: 'An honor from the short side, the K or Q. Leading the 3 to the ace leaves you with K Q in hand and the lead stuck there after two more rounds.',
         },
         {
           kind: 'teach',
@@ -747,36 +660,7 @@ export const unit: Unit = {
           kind: 'teach',
           title: 'An example',
           body: "3NT. West leads the ♥Q. Dummy's clubs will give four tricks once the ♣A is gone, but dummy has only one outside entry: the ♥A.",
-          diagram: {
-            N: '752.A4.863.KQJT9',
-            S: 'AK4.K652.AQ2.742',
-            contract: '3NT by South',
-            lead: 'West leads ♥Q',
-          },
-        },
-        {
-          kind: 'mcq',
-          prompt: 'Which card should win trick one?',
-          diagram: {
-            N: '752.A4.863.KQJT9',
-            S: 'AK4.K652.AQ2.742',
-            contract: '3NT by South',
-            lead: 'West leads ♥Q',
-          },
-          choices: ["Your ♥K", "Dummy's ♥A", "It doesn't matter"],
-          answer: 0,
-          explain: "Win with the ♥K in hand and keep dummy's ♥A as the entry to the clubs. Win with the ace and, after the ♣A is knocked out, dummy's good clubs are stranded.",
-        },
-        {
-          kind: 'number',
-          prompt: 'After you win the ♥K and knock out the ♣A, how many club tricks can you take (with the ♥A to get back)?',
-          diagram: {
-            N: '752.A4.863.KQJT9',
-            S: 'AK4.K652.AQ2.742',
-            contract: '3NT by South',
-          },
-          answer: 4,
-          explain: "Five clubs in dummy, one lost to the ace: 4 tricks, as long as you can reach them with the ♥A.",
+          diagram: { N: '752.A4.863.KQJT9', S: 'AK4.K652.AQ2.742', contract: '3NT by South', lead: 'West leads ♥Q' },
         },
         {
           kind: 'teach',
@@ -784,25 +668,35 @@ export const unit: Unit = {
           body: "Sometimes you even throw a high card away to get it out of the path. With a singleton ♣K in your hand opposite dummy's ♣A Q J 10 9, play the king first (or overtake it). Otherwise it blocks the suit.",
         },
         {
-          kind: 'truefalse',
-          statement: "Dummy's long suit can be worthless if dummy has no entry once the suit is ready.",
-          answer: true,
-          explain: "True. Winners you can't reach don't count. Count entries as part of your plan.",
+          kind: 'mcq',
+          prompt: "You are in 3NT and West leads the ♥Q. Dummy's clubs will run once the ♣A is gone. Which card should win trick one?",
+          diagram: { N: '752.A4.863.KQJT9', S: 'AK4.K652.AQ2.742', contract: '3NT by South', lead: 'West leads ♥Q' },
+          choices: ["Dummy's ♥A", 'Your ♥K', "It doesn't matter"],
+          answer: 1,
+          explain: "Win with the ♥K in hand and keep dummy's ♥A as the entry to the clubs. Win with the ace and, after the ♣A is knocked out, dummy's good clubs are stranded.",
+        },
+        {
+          kind: 'number',
+          prompt: "You are in 3NT. You win West's ♥Q lead with your ♥K and knock out the ♣A, keeping dummy's ♥A to get back. How many club tricks can you take?",
+          diagram: { N: '752.A4.863.KQJT9', S: 'AK4.K652.AQ2.742', contract: '3NT by South' },
+          answer: 4,
+          explain: 'Five clubs in dummy, one lost to the ace: 4 tricks, as long as you can reach them with the ♥A.',
         },
         {
           kind: 'mcq',
-          prompt: 'Which is the best general habit?',
+          prompt: 'Dummy has ♣A Q J 10 9 and no other entry. You have a singleton ♣K and are on lead in your hand. How do you play clubs?',
           choices: [
-            "Use dummy's entries early while you can",
-            'Keep the entries to the hand with the long suit until it is ready',
-            'Always win tricks in the hand with the highest card',
+            'Lead the ♣K and let it win',
+            "Lead the ♣K and overtake it with dummy's ♣A",
+            'Play another suit first and hope to reach dummy later',
           ],
           answer: 1,
-          explain: "Save entries for the long suit. Using them early is the classic way to strand winners.",
+          explain: "Overtake. The king and ace fall together, but now you're in dummy with the Q J 10 9 to cash: four club tricks. Letting the king win leaves you in your hand with no club to get back, so dummy's winners are stranded. Waiting doesn't help when dummy has no other entry.",
         },
       ],
     },
-    // ---------------------------------------------------------------- 9
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-drawing-trumps',
       title: 'Drawing Trumps',
@@ -815,50 +709,24 @@ export const unit: Unit = {
           body: "In a suit contract the opponents' little trumps are a threat: they can ruff your aces and kings. **Drawing trumps** means leading trumps until the opponents have none left. Then your side winners are safe.",
         },
         {
-          kind: 'number',
-          prompt: 'You and dummy have 8 trumps between you. How many do the opponents have?',
-          answer: 5,
-          explain: '13 - 8 = 5. Know this number before you start.',
-        },
-        {
           kind: 'teach',
           title: 'Count them as they fall',
           body: "Watch the opponents' trumps on each round. With 5 out, if both follow twice that's 4 gone, so one is left. If someone shows out (doesn't follow), the other opponent has all the rest.",
         },
         {
-          kind: 'number',
-          prompt: "The opponents have 5 trumps. You lead two rounds and both opponents follow each time. How many trumps do they still have?",
-          answer: 1,
-          explain: '5 - 4 = 1. One more round will draw it.',
-        },
-        {
-          kind: 'truefalse',
-          statement: "Once the opponents' trumps are all gone, stop leading trumps unless you have a reason.",
-          answer: true,
-          explain: "True. Extra rounds waste your own trumps, which may be useful for ruffing or as entries.",
-        },
-        {
           kind: 'teach',
           title: 'A hand',
-          body: "4♠. The opponents cashed two clubs and switched to a diamond, which you won in hand. Every remaining trick is yours, as long as nothing gets ruffed.",
-          diagram: {
-            N: '764.AQ3.KQ6.9752',
-            S: 'AKQJ5.K74.A82.63',
-            contract: '4♠ by South',
-          },
+          body: '4♠. The opponents cashed two clubs and switched to a diamond, which you won in hand. Every remaining trick is yours, as long as nothing gets ruffed.',
+          diagram: { N: '764.AQ3.KQ6.9752', S: 'AKQJ5.K74.A82.63', contract: '4♠ by South' },
         },
         {
           kind: 'pickcard',
           prompt: 'Which card do you lead now?',
           hand: 'AKQJ5.K74.82.-',
-          diagram: {
-            N: '764.AQ3.KQ.97',
-            S: 'AKQJ5.K74.82.-',
-            contract: '4♠ by South',
-          },
+          diagram: { N: '764.AQ3.KQ.97', contract: '4♠ by South' },
           answer: 'SA',
           accept: ['SK', 'SQ', 'SJ'],
-          explain: "Draw trumps. Cash hearts or diamonds first and an opponent who is short may ruff one. Once trumps are gone, all your winners are safe.",
+          explain: 'Draw trumps. Cash hearts or diamonds first and an opponent who is short may ruff one. Once trumps are gone, all your winners are safe.',
         },
         {
           kind: 'teach',
@@ -866,21 +734,32 @@ export const unit: Unit = {
           body: "Don't draw trumps first when:\n- you need dummy's trumps to ruff your losers (next lesson)\n- you must take a quick discard before giving up the lead\n- you're planning a crossruff\nIf drawing trumps would ruin your plan, do the other job first.",
         },
         {
-          kind: 'truefalse',
-          statement: 'You should always draw every trump before doing anything else.',
-          answer: false,
-          explain: "False. Usually yes, but not when dummy's trumps are needed for ruffing or a loser must be discarded quickly.",
+          kind: 'number',
+          prompt: 'The opponents have 5 trumps. You lead two rounds and both opponents follow each time. How many trumps do they still have?',
+          answer: 1,
+          explain: '5 - 4 = 1. One more round will draw it.',
+        },
+        {
+          kind: 'mcq',
+          prompt: 'The opponents started with 5 trumps. You lead three rounds: both follow to the first two, then East follows to the third while West throws a club. Do you lead another trump?',
+          choices: [
+            'Yes: East may still have one',
+            'No: all five are gone, so keep your trumps',
+            'Yes: always draw one extra round to be safe',
+          ],
+          answer: 1,
+          explain: "No. Two rounds with both following is 4 trumps, and East's card on the third round is the 5th. They have none left. Another round just wastes your own trumps, which you may need for ruffing or as entries.",
         },
         {
           kind: 'mcq',
           prompt: "You're in 4♥ with ten top tricks: five trumps and five side winners. What's the plan?",
           choices: [
-            'Cash the side winners first, then draw trumps',
             'Draw trumps, then cash the side winners',
+            'Cash the side winners first, then draw trumps',
             'Ruff something in dummy first',
           ],
-          answer: 1,
-          explain: "Draw trumps first. With ten top tricks you need nothing else, so remove the risk of a ruff. Cashing side winners first invites a defender to ruff one.",
+          answer: 0,
+          explain: 'Draw trumps first. With ten top tricks you need nothing else, so remove the risk of a ruff. Cashing side winners first invites a defender to ruff one.',
         },
         {
           kind: 'number',
@@ -890,7 +769,8 @@ export const unit: Unit = {
         },
       ],
     },
-    // ---------------------------------------------------------------- 10
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-ruffing',
       title: 'Ruffing Losers in Dummy',
@@ -905,91 +785,59 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Short hand, not long hand',
-          body: "Ruffing in your own hand (the long trump hand) usually gains nothing: that trump was going to win a trick anyway. Ruffing in the short hand turns a loser into a winner.",
+          body: 'Ruffing in your own hand (the long trump hand) usually gains nothing: that trump was going to win a trick anyway. Ruffing in the short hand turns a loser into a winner.',
           tip: 'Ruff in the short trump hand.',
-        },
-        {
-          kind: 'truefalse',
-          statement: 'Ruffing in the hand with the long trumps (usually yours) normally gains a trick.',
-          answer: false,
-          explain: "False. Those trumps were already winners. A ruff in the short hand is the one that adds a trick.",
         },
         {
           kind: 'teach',
           title: 'A hand',
-          body: "You are in 4♠. Dummy has a singleton heart and four trumps. You have two small hearts after the ace.",
-          diagram: {
-            N: 'J862.5.A853.KQ43',
-            S: 'AKQ95.A73.K64.82',
-            contract: '4♠ by South',
-          },
-        },
-        {
-          kind: 'number',
-          prompt: 'How many losers do you have before making a plan?',
-          diagram: {
-            N: 'J862.5.A853.KQ43',
-            S: 'AKQ95.A73.K64.82',
-            contract: '4♠ by South',
-          },
-          answer: 4,
-          explain: "Spades 0. Hearts 2 (the 7 and 3). Diamonds 1 (the Q is missing; dummy's A covers the ace). Clubs 1 (the ace; dummy's K Q cover the rest). Total 4, one too many.",
-        },
-        {
-          kind: 'mcq',
-          prompt: 'How do you get rid of the two heart losers?',
-          diagram: {
-            N: 'J862.5.A853.KQ43',
-            S: 'AKQ95.A73.K64.82',
-            contract: '4♠ by South',
-          },
-          choices: ['Finesse in hearts', 'Ruff them in dummy', 'Draw trumps and hope'],
-          answer: 1,
-          explain: "Cash the ♥A, then ruff your two small hearts with dummy's trumps. There's no heart honor to finesse, and drawing trumps first uses up dummy's trumps.",
+          body: 'You are in 4♠. Dummy has a singleton heart and four trumps. You have two small hearts after the ace.',
+          diagram: { N: 'J862.5.A853.KQ43', S: 'AKQ95.A73.K64.82', contract: '4♠ by South' },
         },
         {
           kind: 'teach',
           title: 'Timing',
-          body: "If you draw three rounds of trumps first, dummy follows suit each time and has only one trump left: one ruff, not two. So take the ruffs **before** you draw all the trumps.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'Here, if you draw three rounds of trumps first, dummy can still ruff both hearts.',
-          answer: false,
-          explain: "False. Dummy has four trumps; three rounds of drawing leave one. Ruff first, then draw trumps.",
+          body: 'If you draw three rounds of trumps first, dummy follows suit each time and has only one trump left: one ruff, not two. So take the ruffs **before** you draw all the trumps.',
         },
         {
           kind: 'pickcard',
           prompt: 'West cashed the ♣A and switched to the ♦Q, which you won with the ♦K. Which card now?',
           hand: 'AKQ95.A73.64.8',
-          diagram: {
-            N: 'J862.5.A85.KQ4',
-            S: 'AKQ95.A73.64.8',
-            contract: '4♠ by South',
-          },
+          diagram: { N: 'J862.5.A85.KQ4', contract: '4♠ by South' },
           answer: 'HA',
           explain: "Cash the ♥A and start ruffing. Leading a low heart instead gives the defenders the lead, and they would lead a trump to cut down dummy's ruffs.",
         },
         {
           kind: 'number',
-          prompt: 'Dummy has three trumps and a singleton club. You have three small clubs. At most how many club losers can you ruff in dummy?',
-          answer: 2,
-          explain: "The first round of clubs is lost (dummy plays its singleton). Then dummy is void and can ruff the second and third rounds: 2 ruffs.",
+          prompt: 'You are in 4♠. How many losers do you have before making a plan?',
+          diagram: { N: 'J862.5.A853.KQ43', S: 'AKQ95.A73.K64.82', contract: '4♠ by South' },
+          answer: 4,
+          explain: "Spades 0. Hearts 2 (the 7 and 3). Diamonds 1 (the Q is missing; dummy's A covers the ace). Clubs 1 (the ace; dummy's K Q cover the rest). Total 4, one too many.",
         },
         {
           kind: 'mcq',
-          prompt: 'Which statement is right?',
-          choices: [
-            'Draw all trumps first, then look for ruffs',
-            'Take the ruffs in dummy before dummy runs out of trumps',
-            'Ruff in your hand whenever you can',
-          ],
+          prompt: 'You are in 4♠ with two small hearts after your ♥A, and dummy has a singleton heart. How do you get rid of the heart losers?',
+          diagram: { N: 'J862.5.A853.KQ43', S: 'AKQ95.A73.K64.82', contract: '4♠ by South' },
+          choices: ['Finesse in hearts', 'Draw trumps and hope', 'Ruff them in dummy'],
+          answer: 2,
+          explain: "Cash the ♥A, then ruff your two small hearts with dummy's trumps. There's no heart honor to finesse, and drawing trumps first uses up dummy's trumps.",
+        },
+        {
+          kind: 'number',
+          prompt: "You are in 4♠ with ♥A 7 3 opposite dummy's singleton heart. Dummy has four trumps. If you draw three rounds of trumps first, how many heart ruffs can dummy still take?",
           answer: 1,
-          explain: "Ruffs in dummy come before drawing all trumps. Ruffing in your own long hand rarely gains.",
+          explain: "Just 1. Dummy follows to all three trump leads and has one trump left. Take the ruffs first and dummy can ruff both small hearts. That's why the timing matters.",
+        },
+        {
+          kind: 'number',
+          prompt: 'Dummy has three trumps and a singleton club. You have three small clubs. At most how many club losers can you ruff in dummy?',
+          answer: 2,
+          explain: 'The first round of clubs is lost (dummy plays its singleton). Then dummy is void and can ruff the second and third rounds: 2 ruffs.',
         },
       ],
     },
-    // ---------------------------------------------------------------- 11
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-discards',
       title: 'Discarding Losers',
@@ -1002,54 +850,10 @@ export const unit: Unit = {
           body: "If dummy has more winners in a suit than you have cards, the extra winners let you **discard** losers from other suits. Dummy ♦A K Q opposite your ♦5 2: on the third diamond you're out, so you throw a loser.",
         },
         {
-          kind: 'number',
-          prompt: 'Dummy has ♣A K Q J, you have ♣6 3. How many losers can you discard on the clubs (if nobody ruffs)?',
-          answer: 2,
-          explain: 'You follow to two rounds, then discard on the Q and J: 2 discards.',
-        },
-        {
           kind: 'teach',
           title: 'Sometimes you must hurry',
           body: "You're in 4♠, missing the ♠A. West leads the ♥K and dummy's ♥A wins. If you lead trumps now, the defenders win the ♠A and cash two hearts. Plus a club, that's four losers.",
-          diagram: {
-            N: '9765.A3.AKQ4.873',
-            S: 'KQJT8.764.J2.AK5',
-            contract: '4♠ by South',
-            lead: 'West leads ♥K',
-          },
-        },
-        {
-          kind: 'number',
-          prompt: 'Count your losers before any discards.',
-          diagram: {
-            N: '9765.A3.AKQ4.873',
-            S: 'KQJT8.764.J2.AK5',
-            contract: '4♠ by South',
-          },
-          answer: 4,
-          explain: "Spades 1 (the ace). Hearts 2 (missing K and Q; dummy's A covers one). Diamonds 0. Clubs 1 (the queen). Total 4.",
-        },
-        {
-          kind: 'mcq',
-          prompt: "You won the ♥A in dummy. What now?",
-          diagram: {
-            N: '9765.3.AKQ4.873',
-            S: 'KQJT8.76.J2.AK5',
-            contract: '4♠ by South',
-          },
-          choices: [
-            'Lead a trump to knock out the ♠A',
-            'Cash ♦A, ♦K, ♦Q and throw a heart on the third one',
-            'Cash ♣A and ♣K',
-          ],
-          answer: 1,
-          explain: "Take the discard now, before you lose the lead. Lead trumps first and the defense takes the ♠A plus two hearts and a club. There's a small risk someone ruffs a diamond, but waiting means almost certain defeat.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'Drawing trumps first is always safer than taking a discard.',
-          answer: false,
-          explain: "False. If drawing trumps hands the defenders the lead while they have tricks to cash, the discard has to come first.",
+          diagram: { N: '9765.A3.AKQ4.873', S: 'KQJT8.764.J2.AK5', contract: '4♠ by South', lead: 'West leads ♥K' },
         },
         {
           kind: 'teach',
@@ -1062,25 +866,43 @@ export const unit: Unit = {
           body: "Throw the loser you can't handle any other way. A loser you could ruff in dummy can wait; a loser that would be cashed against you the moment the defenders get in is the one to throw.",
         },
         {
-          kind: 'mcq',
-          prompt: 'When is it most urgent to take a discard before drawing trumps?',
-          choices: [
-            'When the defenders will get the lead in trumps and can then cash winners',
-            'When you have the A K Q of trumps',
-            'When dummy has no side winners',
-          ],
-          answer: 0,
-          explain: "If drawing trumps gives up the lead and the defense can cash winners, discard first. With all the top trumps you lose no lead, so there's no hurry.",
+          kind: 'pickcard',
+          prompt: "A new hand. You're in 4♥ and West leads the ♣K, which you win with the ♣A. The defenders have the ♥A and two more club winners waiting. What do you lead now?",
+          hand: '54.KQJT98.73.65',
+          diagram: { N: 'A73.7642.AKQ.84', contract: '4♥ by South', lead: 'West led ♣K' },
+          answer: 'D3',
+          accept: ['D7'],
+          explain: "A diamond. Cash dummy's ♦A K Q and throw a club on the third one before you touch trumps. Lead a trump now and West wins the ♥A and cashes two clubs; with your spade loser, that's down one.",
         },
         {
           kind: 'number',
-          prompt: 'Dummy has ♥A K Q J opposite your ♥3 2. How many discards?',
+          prompt: 'Dummy has ♣A K Q J, you have ♣6 3. How many losers can you discard on the clubs (if nobody ruffs)?',
           answer: 2,
-          explain: 'Two rounds you follow, then two discards on the Q and J.',
+          explain: 'You follow to two rounds, then discard on the Q and J: 2 discards.',
+        },
+        {
+          kind: 'number',
+          prompt: 'You are in 4♠, missing the ♠A. How many losers do you have before any discards?',
+          diagram: { N: '9765.A3.AKQ4.873', S: 'KQJT8.764.J2.AK5', contract: '4♠ by South' },
+          answer: 4,
+          explain: "Spades 1 (the ace). Hearts 2 (missing K and Q; dummy's A covers one). Diamonds 0. Clubs 1 (the queen). Total 4.",
+        },
+        {
+          kind: 'mcq',
+          prompt: "4♠, missing the ♠A. West led the ♥K and you won dummy's ♥A. What now?",
+          diagram: { N: '9765.3.AKQ4.873', S: 'KQJT8.76.J2.AK5', contract: '4♠ by South' },
+          choices: [
+            'Cash ♦A, ♦K, ♦Q and throw a heart on the third one',
+            'Lead a trump to knock out the ♠A',
+            'Cash ♣A and ♣K',
+          ],
+          answer: 0,
+          explain: "Take the discard now, before you lose the lead. Lead trumps first and the defense takes the ♠A plus two hearts and a club. There's a small risk someone ruffs a diamond, but waiting means almost certain defeat.",
         },
       ],
     },
-    // ---------------------------------------------------------------- 12
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-ducking',
       title: 'Ducking to Keep in Touch',
@@ -1090,28 +912,13 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Losing on purpose',
-          body: "To **duck** is to play low from both hands and give the opponents a trick you could have won. It sounds odd, but it can keep the link between your hand and dummy.",
+          body: 'To **duck** is to play low from both hands and give the opponents a trick you could have won. It sounds odd, but it can keep the link between your hand and dummy.',
         },
         {
           kind: 'teach',
           title: 'The problem',
           body: "3NT. Dummy has ♦A K 6 5 4 3 and no other entry. You have ♦7 2. Play the A, K and a third diamond and the defenders win the third round, leaving dummy's three good diamonds stranded.",
-          diagram: {
-            N: '852.976.AK6543.2',
-            S: 'AK3.AK4.72.AQ543',
-            contract: '3NT by South',
-          },
-        },
-        {
-          kind: 'mcq',
-          prompt: 'Dummy has ♦A K 6 5 4 3 and no other entry; you have ♦7 2. What goes wrong with A, K and a third diamond?',
-          choices: [
-            'Nothing: you make all six',
-            "The defenders win the third round and dummy's last three diamonds are stranded",
-            'The defenders ruff the ace',
-          ],
-          answer: 1,
-          explain: "After the A and K you have no diamond left to reach dummy, so the long cards are cut off once the defenders win a round.",
+          diagram: { N: '852.976.AK6543.2', S: 'AK3.AK4.72.AQ543', contract: '3NT by South' },
         },
         {
           kind: 'teach',
@@ -1127,48 +934,48 @@ export const unit: Unit = {
           explain: "Duck with a small diamond. You still have the ♦7 to get to dummy later. Winning with the ace means you'll have to lose a diamond later when dummy has no way back in.",
         },
         {
-          kind: 'number',
-          prompt: 'With the duck, how many diamond tricks do you take if they split 3-2?',
-          answer: 5,
-          explain: "Six diamonds in dummy, one ducked: 5 tricks. The ♦7 carries you to the ace and the rest run.",
-        },
-        {
-          kind: 'number',
-          prompt: 'Without the duck (A, K, then a third round, and no other entry), how many diamond tricks?',
-          answer: 2,
-          explain: "A and K only. Once the defense wins the third round, dummy's other three diamonds can never be reached.",
-        },
-        {
           kind: 'teach',
           title: 'Duck early',
           body: "Duck while you still have a small card in the short hand to reach dummy later. Wait too long and you've no link left.",
         },
         {
-          kind: 'truefalse',
-          statement: 'Ducking means giving the opponents a trick you could have won.',
-          answer: true,
-          explain: "True. You lose a trick you were going to lose anyway, but at a time that keeps your entries.",
+          kind: 'mcq',
+          prompt: 'Dummy has ♦A K 6 5 4 3 and no other entry; you have ♦7 2. What goes wrong with A, K and a third diamond?',
+          choices: [
+            'Nothing: you make all six',
+            'The defenders ruff the ace',
+            "The defenders win the third round and dummy's last three diamonds are stranded",
+          ],
+          answer: 2,
+          explain: 'After the A and K you have no diamond left to reach dummy, so the long cards are cut off once the defenders win a round.',
+        },
+        {
+          kind: 'number',
+          prompt: 'Dummy has ♦A K 6 5 4 3 and no other entry; you have ♦7 2. You duck the first round, then later lead the ♦7 to the ace. If diamonds split 3-2, how many diamond tricks do you take?',
+          answer: 5,
+          explain: "5. Six diamonds in dummy, one ducked. The ♦7 carries you to the ace and the rest run. Without the duck you'd make only the A and K.",
+        },
+        {
+          kind: 'number',
+          prompt: 'Dummy has ♦A K 6 5 4 3 and no other entry; you have ♦7 2. This time you cash the A and K and then play a third diamond. They split 3-2. How many diamond tricks do you take?',
+          answer: 2,
+          explain: "Only 2. The defenders win the third round, and with no diamond left in your hand and no other entry, dummy's three good diamonds can never be reached.",
         },
         {
           kind: 'mcq',
-          prompt: 'When is ducking most useful?',
+          prompt: "In 3NT you need tricks from dummy's ♣A K 7 5 3 opposite your ♣6 4 2. Dummy has no other entry. How do you play clubs?",
           choices: [
-            "When the long suit's hand has no outside entry",
-            'When you have all the top cards in the suit',
-            'When you are in a trump contract with plenty of entries',
+            'Cash the A and K, then play a third club',
+            'Duck the first round, then play to the A and K',
+            'Lead to the A, then duck the second round',
           ],
-          answer: 0,
-          explain: "Ducking is a way to keep in touch with a long suit that has no outside entries. With all the top cards or plenty of entries you usually don't need it.",
-        },
-        {
-          kind: 'truefalse',
-          statement: "If dummy has a side ace as an entry, ducking is never useful.",
-          answer: false,
-          explain: "False. Ducking can still save an entry, or guard against a bad split. You'll see that in the safety-play lesson.",
+          answer: 1,
+          explain: "Duck first. On a 3-2 split you then lead to the A and K, the suit is clear, and dummy's 7 and 5 are winners: four tricks. Cashing the A and K first strands the last two clubs. Ducking the second round is too late: you've already used the ace and you'll be out of clubs when they're ready.",
         },
       ],
     },
-    // ---------------------------------------------------------------- 13
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-safety',
       title: 'Safety Plays and the Odds',
@@ -1187,40 +994,14 @@ export const unit: Unit = {
           tip: 'An odd number out tends to split evenly; an even number tends to split unevenly.',
         },
         {
-          kind: 'number',
-          prompt: 'You have 8 cards in a suit. What is the chance (in %) that the opponents\' 5 cards split 3-2?',
-          answer: 68,
-          explain: 'About 68%, roughly two times in three. That beats a 50% finesse.',
-        },
-        {
-          kind: 'mcq',
-          prompt: 'You and dummy hold 7 cards in a suit. What is the most likely split of the other 6?',
-          choices: ['4-2', '3-3', '5-1'],
-          answer: 0,
-          explain: '4-2 is most likely (48%). 3-3 is only 36%: the "even split" instinct is wrong with an even number of cards out.',
-        },
-        {
-          kind: 'truefalse',
-          statement: 'With four cards out, a 2-2 split is the most likely.',
-          answer: false,
-          explain: 'False. 3-1 is 50%, 2-2 only 40%.',
-        },
-        {
           kind: 'teach',
           title: 'Choosing a line',
           body: "When you have two ways to make a trick, pick the more likely one. A finesse is about 50%, a 3-2 split 68%, a 3-3 split 36%. Better still, combine chances: try the one that doesn't lose the lead first, and fall back on the other.",
         },
         {
-          kind: 'mcq',
-          prompt: 'You need one more trick. You can either finesse in clubs or hope diamonds split 3-3. Which is better?',
-          choices: ['The finesse (about 50%)', 'The 3-3 split (about 36%)', 'They are equal'],
-          answer: 0,
-          explain: "The finesse, 50% against 36%. If you can test the diamonds without losing the lead, do that first and finesse only if they don't split.",
-        },
-        {
           kind: 'teach',
           title: 'What a safety play is',
-          body: "A **safety play** gives up a little (often an overtrick) to protect the contract against a bad split or an unlucky lie. Ask: what could go wrong, and can I guard against it cheaply?",
+          body: 'A **safety play** gives up a little (often an overtrick) to protect the contract against a bad split or an unlucky lie. Ask: what could go wrong, and can I guard against it cheaply?',
         },
         {
           kind: 'teach',
@@ -1228,32 +1009,50 @@ export const unit: Unit = {
           body: "3NT. You have nine top tricks. A diamond finesse might give a tenth, but if it loses, the defender who wins can cash his long suit. Just take your nine. The overtrick isn't worth the contract.",
         },
         {
-          kind: 'mcq',
-          prompt: 'You have nine sure tricks in 3NT. A losing finesse would let the opponents run their suit. What do you do?',
-          choices: ['Take the finesse for an overtrick', 'Cash your nine tricks', 'Duck a round to rectify the count'],
-          answer: 1,
-          explain: "Cash your nine. The finesse risks the whole contract for one overtrick. (Ducking would just hand them a trick.)",
-        },
-        {
           kind: 'teach',
           title: 'A safety duck',
           body: "Dummy has ♦A K 6 5 4 3 and one outside entry; you have ♦7 2. You need only **four** diamond tricks. Duck the first round. If diamonds are 3-2 you still make five. If they're 4-1, you make A, K, lose one more, and use the entry to cash the last two: four tricks.",
         },
         {
-          kind: 'number',
-          prompt: 'Same suit, no duck: you play the A and K, and diamonds are 4-1. Dummy has one outside entry. How many diamond tricks do you get?',
-          answer: 2,
-          explain: "After the A and K you're out of diamonds. Dummy must lose the third round, then you use the entry and lose the fourth round too. Now there's no way back: just 2 tricks. The early duck saves an entry.",
+          kind: 'pickcard',
+          prompt: "Now you try it, with the long suit in your hand. 3NT: you need four diamond tricks, and your ♥A is your only outside entry. You lead dummy's ♦2 and East plays the ♦8. Which card do you play?",
+          hand: '-.A.AK6543.-',
+          diagram: { N: '76.32.72.J', contract: '3NT by South' },
+          answer: 'D3',
+          accept: ['D4', 'D5', 'D6'],
+          explain: "Duck with a small diamond. If diamonds are 3-2 you still make five; if they're 4-1 you make A, K, give up one more and use the ♥A to cash the last two: four. Winning the ace now leaves you a trick short whenever they split 4-1.",
         },
         {
-          kind: 'truefalse',
-          statement: 'A safety play often costs an overtrick in order to protect the contract.',
-          answer: true,
-          explain: 'True. Making your contract is worth far more than one overtrick in most forms of scoring.',
+          kind: 'mcq',
+          prompt: 'You need one more trick. You can play for an 8-card suit to split 3-2, or take a simple finesse, but not both. Which gives the better chance?',
+          choices: ['The finesse', 'The 3-2 split', 'They are about equal'],
+          answer: 1,
+          explain: 'The split: 3-2 happens about 68% of the time, a finesse about 50%. If you can test the split without losing the lead, you may get to try both.',
+        },
+        {
+          kind: 'mcq',
+          prompt: 'You need one more trick. You can either finesse in clubs or hope diamonds split 3-3. Which is better?',
+          choices: ['The 3-3 split (about 36%)', 'They are equal', 'The finesse (about 50%)'],
+          answer: 2,
+          explain: "The finesse, 50% against 36%. If you can test the diamonds without losing the lead, do that first and finesse only if they don't split.",
+        },
+        {
+          kind: 'mcq',
+          prompt: 'You have nine sure tricks in 3NT. A losing finesse would let the opponents run their suit. What do you do?',
+          choices: ['Cash your nine tricks', 'Take the finesse for an overtrick', 'Duck a round to rectify the count'],
+          answer: 0,
+          explain: 'Cash your nine. The finesse risks the whole contract for one overtrick. (Ducking would just hand them a trick.)',
+        },
+        {
+          kind: 'number',
+          prompt: 'Dummy has ♦A K 6 5 4 3 and one outside entry; you have ♦7 2. You cash the A and K, and diamonds turn out to be 4-1. How many diamond tricks do you end up with?',
+          answer: 2,
+          explain: "Just 2. You lose the third round, use your one entry, and lose the fourth round too. Dummy's last two diamonds are now good but you can't reach them. Ducking the first round would have kept the entry for the end: four tricks.",
         },
       ],
     },
-    // ---------------------------------------------------------------- 14
+
+    // ------------------------------------------------------------------
     {
       id: 'u09-crossruff',
       title: 'The Crossruff',
@@ -1268,59 +1067,33 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Don't draw trumps",
-          body: "In a crossruff you need every trump for ruffing. Drawing trumps would use two of yours for each round. So the usual rule turns upside down: leave the trumps alone.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'In a crossruff, each of your trumps can win a trick on its own.',
-          answer: true,
-          explain: "True. That's the attraction: no trump is wasted following suit to trump leads.",
+          body: 'In a crossruff you need every trump for ruffing. Drawing trumps would use two of yours for each round. So the usual rule turns upside down: leave the trumps alone.',
         },
         {
           kind: 'teach',
           title: 'Cash side winners first',
-          body: "Before you start ruffing, cash your side-suit winners. If you wait, the defenders discard cards in those suits while you ruff, and later they ruff your winners.",
+          body: 'Before you start ruffing, cash your side-suit winners. If you wait, the defenders discard cards in those suits while you ruff, and later they ruff your winners.',
           tip: 'Cash side winners, then crossruff.',
         },
         {
           kind: 'teach',
           title: 'A hand',
           body: "6♠. Dummy is short in diamonds, you're short in hearts. There's no long suit to set up, but you can ruff hearts in your hand and diamonds in dummy.",
-          diagram: {
-            N: 'AT96.A8752.4.K73',
-            S: 'KQJ7.4.AK853.A62',
-            contract: '6♠ by South',
-          },
+          diagram: { N: 'AT96.A8752.4.K73', S: 'KQJ7.4.AK853.A62', contract: '6♠ by South' },
         },
         {
-          kind: 'mcq',
-          prompt: 'What do you do before you start ruffing?',
-          diagram: {
-            N: 'AT96.A8752.4.K73',
-            S: 'KQJ7.4.AK853.A62',
-            contract: '6♠ by South',
-          },
-          choices: ['Cash the ♣A and ♣K, ♦A and ♦K, and ♥A', 'Draw two rounds of trumps', 'Ruff a heart right away'],
-          answer: 0,
-          explain: "Cash the side winners first, so a defender can't discard those suits and ruff them later. Drawing trumps ruins the crossruff; ruffing straight away leaves your winners exposed.",
-        },
-        {
-          kind: 'truefalse',
-          statement: 'In a crossruff you should draw trumps first.',
-          answer: false,
-          explain: "False. You need each trump separately for ruffing. Drawing trumps uses two of yours per round.",
+          kind: 'pickcard',
+          prompt: "6♠. You've cashed the ♥A, ♣A K and ♦A K, and you're in your hand. Start the crossruff.",
+          hand: 'KQJ7.-.853.6',
+          diagram: { N: 'AT96.8752.-.-', contract: '6♠ by South' },
+          answer: 'D3',
+          accept: ['D5', 'D8'],
+          explain: 'Lead a diamond for dummy to ruff, then come back by ruffing a heart in your hand, and keep going. Leading a trump would pull two of your trumps for one trick, and every trump is a trick in a crossruff.',
         },
         {
           kind: 'teach',
           title: 'Ruff high',
           body: "As the crossruff goes on, the defenders run out of the suits you're ruffing too. Then a low ruff can be **overruffed**. Ruff with your higher trumps when you can afford to.",
-        },
-        {
-          kind: 'mcq',
-          prompt: 'Late in a crossruff, a defender may be out of the suit you are ruffing. How do you ruff?',
-          choices: ['With your lowest trump', 'With a high trump, to avoid an overruff', 'Discard instead'],
-          answer: 1,
-          explain: "Ruff high. A low ruff invites an overruff, which costs you a trick and a trump.",
         },
         {
           kind: 'teach',
@@ -1329,16 +1102,36 @@ export const unit: Unit = {
         },
         {
           kind: 'mcq',
-          prompt: 'What is the defenders\' best weapon against a crossruff?',
-          choices: ['Leading trumps', 'Leading the suit dummy is short in', 'Saving their aces'],
-          answer: 0,
-          explain: "Leading trumps: each round removes a trump from both your hands, two ruffs gone. Leading dummy's short suit just gives you a ruff. You'll meet this again in the Defending unit.",
+          prompt: '6♠. Dummy is short in diamonds and you are short in hearts, so you plan a crossruff. What do you do before you start ruffing?',
+          diagram: { N: 'AT96.A8752.4.K73', S: 'KQJ7.4.AK853.A62', contract: '6♠ by South' },
+          choices: ['Draw two rounds of trumps', 'Cash the ♣A and ♣K, ♦A and ♦K, and ♥A', 'Ruff a heart right away'],
+          answer: 1,
+          explain: "Cash the side winners first, so a defender can't discard those suits and ruff them later. Drawing trumps ruins the crossruff; ruffing straight away leaves your winners exposed.",
         },
         {
-          kind: 'truefalse',
-          statement: 'A crossruff works best when there is no long side suit to establish.',
-          answer: true,
-          explain: "True. With a long suit to set up, draw trumps and run it. The crossruff is for hands where trumps are your main source of tricks.",
+          kind: 'mcq',
+          prompt: 'Late in a crossruff, a defender may be out of the suit you are ruffing. How do you ruff?',
+          choices: ['With a high trump, to avoid an overruff', 'With your lowest trump', 'Discard instead'],
+          answer: 0,
+          explain: 'Ruff high. A low ruff invites an overruff, which costs you a trick and a trump.',
+        },
+        {
+          kind: 'mcq',
+          prompt: 'You are in 4♥. Dummy has a singleton club, you have a singleton diamond, your trumps are strong, and neither hand has a long side suit to set up. What is your plan?',
+          choices: [
+            'Draw trumps first, then cash winners',
+            'Set up a side suit by giving up the lead',
+            'Cash your side winners, then crossruff',
+          ],
+          answer: 2,
+          explain: 'With two short suits and no long suit to set up, your trumps are the source of tricks: cash the side winners, then ruff back and forth. Drawing trumps first uses two of your trumps for every round and throws away ruffs.',
+        },
+        {
+          kind: 'mcq',
+          prompt: "What is the defenders' best weapon against a crossruff?",
+          choices: ['Leading the suit dummy is short in', 'Saving their aces', 'Leading trumps'],
+          answer: 2,
+          explain: "Leading trumps: each round removes a trump from both your hands, two ruffs gone. Leading dummy's short suit just gives you a ruff. You'll meet this again in the Defending unit.",
         },
       ],
     },

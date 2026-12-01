@@ -51,10 +51,10 @@ export const unit: Unit = {
         },
         {
           kind: 'mcq',
-          prompt: "You are South. Who is your partner?",
-          choices: ["East", "North", "West"],
-          answer: 1,
-          explain: "North sits directly across from you, so North is your partner. East and West sit beside you, and the players beside you are always your opponents.",
+          prompt: "You're South. Four cards land on the table and North's card turns out to be the highest. Whose side won that trick?",
+          choices: ["Your side: North is your partner", "The opponents' side", "Nobody's until the hand is over"],
+          answer: 0,
+          explain: "North sits across from you, so North is your partner, and a trick North wins counts for your side. 'The opponents' is the tempting slip if you picture North as just another player: only East and West, the players beside you, are against you.",
         },
         {
           kind: 'teach',

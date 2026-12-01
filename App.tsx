@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, Text, useColorScheme, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, Text, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +17,9 @@ import { Onboarding } from './src/screens/Onboarding';
 import { InSubPage } from './src/ui/Screen';
 import { Player, type SessionResult } from './src/screens/Player';
 import { Results } from './src/screens/Results';
-import { PlayHand } from './src/screens/PlayHand';
+import { PlayHand, type PlaySetup } from './src/screens/PlayHand';
+import { parseChallenge, type Challenge } from './src/engine/challenge';
+import type { Seat } from './src/engine/cards';
 import { IconCards, IconHome, IconLearn, IconModes, IconPerson } from './src/ui/icons';
 import { lessonSession, unitTestSession, testOutSession, placementSession, roundSession, dailySession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
@@ -28,7 +30,7 @@ type Tab = 'home' | 'learn' | 'practice' | 'play' | 'me';
 type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
-  | { type: 'play' }
+  | { type: 'play'; setup?: PlaySetup; people?: Seat[] }
   | { type: 'glossary' }
   | { type: 'settings' }
   | null;
@@ -121,6 +123,20 @@ function Main() {
     else if (a.type === 'drill') start(() => drillSession(a.drill));
   };
 
+  const openChallenge = useCallback((ch: Challenge) => setOverlay({ type: 'play', setup: { deal: ch.deal, level: ch.level, strain: ch.strain, challenge: ch } }), []);
+
+  // Challenge links: bridgethat.app/c/... opens the app (or the web app) straight into that deal.
+  useEffect(() => {
+    const handle = (url?: string | null) => {
+      const ch = url ? parseChallenge(url) : null;
+      if (ch) openChallenge(ch);
+    };
+    if (Platform.OS === 'web') handle(typeof window !== 'undefined' ? window.location.href : null);
+    else Linking.getInitialURL().then(handle).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => handle(e.url));
+    return () => sub.remove();
+  }, [openChallenge]);
+
   useEffect(() => {
     if (p.onboarded && p.placement === 'pending' && !overlay) start(() => placementSession());
   }, [p.onboarded, p.placement]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,7 +153,7 @@ function Main() {
     return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
   if (overlay?.type === 'results')
     return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
-  if (overlay?.type === 'play') return <PlayHand onExit={() => setOverlay(null)} />;
+  if (overlay?.type === 'play') return <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} onExit={() => setOverlay(null)} />;
   if (overlay?.type === 'glossary') return <Sub title="Glossary" onBack={() => setOverlay(null)}><Browse openLesson={(id) => start(() => lessonSession(p, id))} /></Sub>;
   if (overlay?.type === 'settings') return <Sub title="Settings" onBack={() => setOverlay(null)}><Settings /></Sub>;
 
@@ -146,7 +162,7 @@ function Main() {
       {tab === 'home' && <Home go={onHome} />}
       {tab === 'learn' && <Learn go={onHome} />}
       {tab === 'practice' && <Practice go={onHome} />}
-      {tab === 'play' && <Play onComputer={() => setOverlay({ type: 'play' })} />}
+      {tab === 'play' && <Play onComputer={() => setOverlay({ type: 'play' })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} onChallenge={openChallenge} />}
       {tab === 'me' && <Stats openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
       <TabBar tab={tab} setTab={setTab} />
     </View>

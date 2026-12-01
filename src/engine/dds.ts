@@ -1,13 +1,18 @@
 /**
- * A compact double-dummy solver: with all four hands known, how many tricks can declarer's side take
- * from this position with best play by everyone? Alpha-beta search with a transposition table at trick
- * boundaries and "equivalent card" pruning (touching cards in one hand are interchangeable).
- * Used by the game debrief to tell you which card would have done better.
+ * Double-dummy solver: with all four hands visible, how many tricks can declarer's side take
+ * from this position with best play by everyone?
+ *
+ * Technique (standard for DD solvers, kept small):
+ * - alpha-beta with null-window probes and a binary search on the trick count
+ * - transposition table at trick boundaries keyed by RELATIVE ranks (once the ace is gone, the king plays like the ace)
+ * - equivalent-card pruning (touching cards in one hand are interchangeable)
+ * - move ordering: win cheaply, duck low, ruff low
+ * Verified against brute-force minimax in src/engine/__tests__/dds.test.ts.
  */
-import { type Card, type Seat, type Suit, SUITS, nextSeat, sideOf } from './cards';
+import { type Card, type Seat, type Suit, sideOf } from './cards';
 
 const SEATS: Seat[] = ['N', 'E', 'S', 'W'];
-const S_IDX: Record<Suit, number> = { S: 0, H: 1, D: 2, C: 3 };
+const SUIT_INDEX: Record<Suit, number> = { S: 0, H: 1, D: 2, C: 3 };
 
 export interface DDPosition {
   hands: Record<Seat, Card[]>;
@@ -19,168 +24,259 @@ export interface DDPosition {
   trick: { seat: Seat; card: Card }[];
 }
 
-interface Ctx {
-  masks: number[][]; // [seat][suit] 13-bit mask, bit (rank-2)
-  trump: number; // suit index or -1
-  declSide: 0 | 1; // 0 = NS
-  tt: Map<string, [number, number]>; // key -> [lower, upper] bounds on tricks from here
-  nodes: number;
-  limit: number;
-}
+class OutOfBudget extends Error {}
 
-const seatIdx = (s: Seat) => SEATS.indexOf(s);
-const sideIdx = (i: number) => (i % 2 === 0 ? 0 : 1);
+class Solver {
+  /** masks[seat * 4 + suit]: 13-bit set of ranks (bit 0 = the 2) */
+  m = new Int32Array(16);
+  tSeat = new Int32Array(4);
+  tSuit = new Int32Array(4);
+  tRank = new Int32Array(4);
+  tLen = 0;
+  tt = new Map<string, number>(); // key -> (lower << 4) | upper
+  nodes = 0;
 
-/** Candidate cards for a hand in a suit, one per run of equivalent cards. */
-function candidates(ctx: Ctx, seat: number, suit: number): number[] {
-  const mine = ctx.masks[seat][suit];
-  if (!mine) return [];
-  const all = ctx.masks[0][suit] | ctx.masks[1][suit] | ctx.masks[2][suit] | ctx.masks[3][suit];
-  const out: number[] = [];
-  let prevMine = false;
-  for (let r = 12; r >= 0; r--) {
-    const bit = 1 << r;
-    if (!(all & bit)) continue; // played already: doesn't break a sequence
-    if (mine & bit) {
-      if (!prevMine) out.push(r);
-      prevMine = true;
-    } else prevMine = false;
+  constructor(
+    readonly trump: number,
+    readonly declSide: number,
+    readonly limit: number,
+  ) {}
+
+  cardsLeft(seat: number) {
+    let n = 0;
+    for (let s = 0; s < 4; s++) n += popcount(this.m[seat * 4 + s]);
+    return n;
   }
-  return out;
-}
 
-class Abort extends Error {}
-
-/** Returns declarer-side tricks from this position, searched within [alpha, beta]. */
-function search(ctx: Ctx, turn: number, trick: { seat: number; suit: number; rank: number }[], alpha: number, beta: number): number {
-  if (++ctx.nodes > ctx.limit) throw new Abort();
-  const left = ctx.masks[turn].reduce((t, m) => t + popcount(m), 0);
-  if (trick.length === 0) {
-    if (left === 0) return 0;
-    const remaining = left; // tricks left
-    if (alpha >= remaining) return alpha; // can't do better than remaining
-    const key = ctx.masks.map((s) => s.join(',')).join('|') + '#' + turn;
-    const b = ctx.tt.get(key);
-    if (b) {
-      if (b[0] === b[1]) return b[0];
-      if (b[0] >= beta) return b[0];
-      if (b[1] <= alpha) return b[1];
-      alpha = Math.max(alpha, b[0]);
-      beta = Math.min(beta, b[1]);
+  key(leader: number): string {
+    const parts: number[] = [leader];
+    for (let s = 0; s < 4; s++) {
+      const all = this.m[s] | this.m[4 + s] | this.m[8 + s] | this.m[12 + s];
+      let code = 0;
+      let len = 0;
+      for (let r = 12; r >= 0; r--) {
+        const bit = 1 << r;
+        if (!(all & bit)) continue;
+        const holder = this.m[s] & bit ? 0 : this.m[4 + s] & bit ? 1 : this.m[8 + s] & bit ? 2 : 3;
+        code = code * 4 + holder;
+        len++;
+      }
+      parts.push(len, code & 0x1fff, Math.floor(code / 0x2000));
     }
-    const v = searchMoves(ctx, turn, trick, alpha, beta);
-    const old = ctx.tt.get(key) ?? [0, remaining];
-    if (v <= alpha) ctx.tt.set(key, [old[0], Math.min(old[1], v)]);
-    else if (v >= beta) ctx.tt.set(key, [Math.max(old[0], v), old[1]]);
-    else ctx.tt.set(key, [v, v]);
-    return v;
+    return String.fromCharCode(...parts);
   }
-  return searchMoves(ctx, turn, trick, alpha, beta);
+
+  /** Ranks of this seat's cards in `suit`, one per run of equivalent cards, high to low. */
+  candidates(seat: number, suit: number, out: number[]) {
+    const mine = this.m[seat * 4 + suit];
+    if (!mine) return;
+    let all = this.m[suit] | this.m[4 + suit] | this.m[8 + suit] | this.m[12 + suit];
+    for (let i = 0; i < this.tLen; i++) if (this.tSuit[i] === suit) all |= 1 << this.tRank[i];
+    let prevMine = false;
+    for (let r = 12; r >= 0; r--) {
+      const bit = 1 << r;
+      if (!(all & bit)) continue;
+      if (mine & bit) {
+        if (!prevMine) out.push(suit * 16 + r);
+        prevMine = true;
+      } else prevMine = false;
+    }
+  }
+
+  /**
+   * Quick tricks: winners the leader can cash right now from the top of suits they hold themselves,
+   * without giving up the lead. A safe lower bound for the leader's side.
+   */
+  quickTricks(leader: number): number {
+    const lhs = (leader + 1) % 4;
+    const rhs = (leader + 3) % 4;
+    const oppTrumps = this.trump >= 0 ? this.m[lhs * 4 + this.trump] | this.m[rhs * 4 + this.trump] : 0;
+    let q = 0;
+    for (let s = 0; s < 4; s++) {
+      const mine = this.m[leader * 4 + s];
+      if (!mine) continue;
+      const all = this.m[s] | this.m[4 + s] | this.m[8 + s] | this.m[12 + s];
+      let k = 0;
+      for (let r = 12; r >= 0; r--) {
+        const bit = 1 << r;
+        if (!(all & bit)) continue;
+        if (mine & bit) k++;
+        else break;
+      }
+      if (k && s !== this.trump && oppTrumps) {
+        // an opponent with trumps who runs out of this suit can ruff
+        const shortest = Math.min(popcount(this.m[lhs * 4 + s]) || (this.m[lhs * 4 + this.trump] ? 0 : 99), popcount(this.m[rhs * 4 + s]) || (this.m[rhs * 4 + this.trump] ? 0 : 99));
+        k = Math.min(k, shortest);
+      }
+      q += k;
+    }
+    return q;
+  }
+
+  /** Index into the trick of the card currently winning. */
+  winning(): number {
+    let w = 0;
+    for (let i = 1; i < this.tLen; i++) {
+      const sameSuit = this.tSuit[i] === this.tSuit[w];
+      if (sameSuit ? this.tRank[i] > this.tRank[w] : this.tSuit[i] === this.trump) w = i;
+    }
+    return w;
+  }
+
+  /** Legal candidate moves, ordered so the likely-best are tried first. */
+  orderedMoves(seat: number): number[] {
+    const out: number[] = [];
+    const led = this.tLen ? this.tSuit[0] : -1;
+    if (led >= 0 && this.m[seat * 4 + led]) this.candidates(seat, led, out);
+    else for (let s = 0; s < 4; s++) this.candidates(seat, s, out);
+    if (out.length < 2) return out;
+    if (this.tLen === 0) {
+      // leading: cash masters first, then lead toward partner's strength, else low from length
+      const partner = (seat + 2) % 4;
+      const lead = (mv: number) => {
+        const suit = mv >> 4;
+        const rank = mv & 15;
+        const all = this.m[suit] | this.m[4 + suit] | this.m[8 + suit] | this.m[12 + suit];
+        const top = 31 - Math.clz32(all);
+        if (rank === top) return 100 + rank;
+        if (this.m[partner * 4 + suit] & (1 << top)) return 60 - rank;
+        return 20 + popcount(this.m[seat * 4 + suit]) - rank / 13;
+      };
+      return out.sort((a, b) => lead(b) - lead(a));
+    }
+    const w = this.winning();
+    const partnerWinning = (this.tSeat[w] & 1) === (seat & 1);
+    const score = (mv: number) => {
+      const suit = mv >> 4;
+      const rank = mv & 15;
+      const beats = suit === this.tSuit[w] ? rank > this.tRank[w] : suit === this.trump;
+      if (partnerWinning) return -rank - (suit === this.trump ? 20 : 0); // play low, don't waste trumps
+      if (beats) return 100 - rank - (suit === this.trump ? 10 : 0); // win as cheaply as possible
+      return -rank - (suit === this.trump ? 20 : 0); // can't win: lowest
+    };
+    return out.sort((a, b) => score(b) - score(a));
+  }
+
+  /** Declarer-side tricks from here, as a fail-soft alpha-beta value. */
+  search(turn: number, alpha: number, beta: number): number {
+    if (++this.nodes > this.limit) throw new OutOfBudget();
+    let ttKey = '';
+    let remaining = 0;
+    if (this.tLen === 0) {
+      remaining = this.cardsLeft(turn);
+      if (remaining === 0) return 0;
+      if (alpha >= remaining) return remaining;
+      if (beta <= 0) return 0;
+      // quick-trick bounds for the side on lead
+      const qt = Math.min(remaining, this.quickTricks(turn));
+      if ((turn & 1) === this.declSide) {
+        if (qt >= beta) return qt;
+      } else if (remaining - qt <= alpha) return remaining - qt;
+      ttKey = this.key(turn);
+      const b = this.tt.get(ttKey);
+      if (b !== undefined) {
+        const lo = b >> 4;
+        const hi = b & 15;
+        if (lo === hi || lo >= beta) return lo;
+        if (hi <= alpha) return hi;
+        if (lo > alpha) alpha = lo;
+        if (hi < beta) beta = hi;
+      }
+    }
+    const a0 = alpha;
+    const b0 = beta;
+    const maximizing = (turn & 1) === this.declSide;
+    let best = maximizing ? -1 : 99;
+    for (const mv of this.orderedMoves(turn)) {
+      const suit = mv >> 4;
+      const rank = mv & 15;
+      const idx = turn * 4 + suit;
+      this.m[idx] &= ~(1 << rank);
+      const pos = this.tLen;
+      this.tSeat[pos] = turn;
+      this.tSuit[pos] = suit;
+      this.tRank[pos] = rank;
+      this.tLen++;
+      let v: number;
+      if (this.tLen === 4) {
+        const winner = this.tSeat[this.winning()];
+        const won = (winner & 1) === this.declSide ? 1 : 0;
+        const saved = [this.tSeat[0], this.tSeat[1], this.tSeat[2], this.tSeat[3], this.tSuit[0], this.tSuit[1], this.tSuit[2], this.tSuit[3], this.tRank[0], this.tRank[1], this.tRank[2], this.tRank[3]];
+        this.tLen = 0;
+        v = won + this.search(winner, alpha - won, beta - won);
+        for (let i = 0; i < 4; i++) {
+          this.tSeat[i] = saved[i];
+          this.tSuit[i] = saved[4 + i];
+          this.tRank[i] = saved[8 + i];
+        }
+        this.tLen = 4;
+      } else v = this.search((turn + 1) % 4, alpha, beta);
+      this.tLen--;
+      this.m[idx] |= 1 << rank;
+      if (maximizing) {
+        if (v > best) best = v;
+        if (best > alpha) alpha = best;
+      } else {
+        if (v < best) best = v;
+        if (best < beta) beta = best;
+      }
+      if (alpha >= beta) break;
+    }
+    if (ttKey) {
+      const old = this.tt.get(ttKey);
+      let lo = old !== undefined ? old >> 4 : 0;
+      let hi = old !== undefined ? old & 15 : remaining;
+      if (best <= a0) hi = Math.min(hi, best);
+      else if (best >= b0) lo = Math.max(lo, best);
+      else lo = hi = best;
+      this.tt.set(ttKey, (lo << 4) | hi);
+    }
+    return best;
+  }
 }
 
-function popcount(m: number) {
+function popcount(x: number) {
   let c = 0;
-  while (m) {
-    m &= m - 1;
+  while (x) {
+    x &= x - 1;
     c++;
   }
   return c;
 }
 
-function moves(ctx: Ctx, turn: number, trick: { suit: number }[]): [number, number][] {
-  const led = trick.length ? trick[0].suit : -1;
-  const out: [number, number][] = [];
-  if (led >= 0 && ctx.masks[turn][led]) {
-    for (const r of candidates(ctx, turn, led)) out.push([led, r]);
-    return out;
-  }
-  for (let s = 0; s < 4; s++) for (const r of candidates(ctx, turn, s)) out.push([s, r]);
-  return out;
+function build(pos: DDPosition, limit: number): Solver {
+  const s = new Solver(pos.trump ? SUIT_INDEX[pos.trump] : -1, sideOf(pos.declarer) === 'NS' ? 0 : 1, limit);
+  SEATS.forEach((seat, i) => {
+    for (const c of pos.hands[seat]) s.m[i * 4 + SUIT_INDEX[c.suit]] |= 1 << (c.rank - 2);
+  });
+  pos.trick.forEach((t, i) => {
+    s.tSeat[i] = SEATS.indexOf(t.seat);
+    s.tSuit[i] = SUIT_INDEX[t.card.suit];
+    s.tRank[i] = t.card.rank - 2;
+  });
+  s.tLen = pos.trick.length;
+  return s;
 }
 
-function winnerOf(ctx: Ctx, trick: { seat: number; suit: number; rank: number }[]) {
-  let w = trick[0];
-  for (const t of trick.slice(1)) {
-    if (t.suit === w.suit ? t.rank > w.rank : t.suit === ctx.trump) w = t;
-  }
-  return w.seat;
-}
-
-function searchMoves(ctx: Ctx, turn: number, trick: { seat: number; suit: number; rank: number }[], alpha: number, beta: number): number {
-  const maximizing = sideIdx(turn) === ctx.declSide;
-  const ms = moves(ctx, turn, trick);
-  // order: high cards first when leading or able to win, else low
-  ms.sort((a, b) => b[1] - a[1]);
-  let best = maximizing ? -1 : 99;
-  for (const [suit, rank] of ms) {
-    ctx.masks[turn][suit] &= ~(1 << rank);
-    const t2 = [...trick, { seat: turn, suit, rank }];
-    let v: number;
-    if (t2.length === 4) {
-      const w = winnerOf(ctx, t2);
-      const won = sideIdx(w) === ctx.declSide ? 1 : 0;
-      v = won + search(ctx, w, [], alpha - won, beta - won);
-    } else v = search(ctx, (turn + 1) % 4, t2, alpha, beta);
-    ctx.masks[turn][suit] |= 1 << rank;
-    if (maximizing) {
-      if (v > best) best = v;
-      if (best > alpha) alpha = best;
-    } else {
-      if (v < best) best = v;
-      if (best < beta) beta = best;
-    }
-    if (alpha >= beta) break;
-  }
-  return best;
-}
-
-function makeCtx(pos: DDPosition, limit: number): Ctx {
-  const masks = SEATS.map(() => [0, 0, 0, 0]);
-  for (const s of SEATS) for (const c of pos.hands[s]) masks[seatIdx(s)][S_IDX[c.suit]] |= 1 << (c.rank - 2);
-  return { masks, trump: pos.trump ? S_IDX[pos.trump] : -1, declSide: sideOf(pos.declarer) === 'NS' ? 0 : 1, tt: new Map(), nodes: 0, limit };
-}
-
-/** Declarer-side tricks still to come from this position (not counting tricks already won). null if it ran out of budget. */
-export function ddTricks(pos: DDPosition, limit = 2_000_000): number | null {
-  const ctx = makeCtx(pos, limit);
-  const trick = pos.trick.map((t) => ({ seat: seatIdx(t.seat), suit: S_IDX[t.card.suit], rank: t.card.rank - 2 }));
-  const total = Math.max(...ctx.masks.map((m) => m.reduce((a, b) => a + popcount(b), 0)));
+/**
+ * Tricks declarer's side will still take from this position with best play (tricks already won are not counted).
+ * Returns null if the search exceeds `limit` nodes.
+ */
+export function ddTricks(pos: DDPosition, limit = 3_000_000): number | null {
+  const s = build(pos, limit);
+  const turn = SEATS.indexOf(pos.turn);
+  const total = Math.max(...SEATS.map((_, i) => s.cardsLeft(i)));
   try {
-    // exact value by narrowing the window
     let lo = 0;
     let hi = total;
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
-      const v = search(ctx, seatIdx(pos.turn), trick, mid - 1, mid);
-      if (v >= mid) lo = mid;
+      if (s.search(turn, mid - 1, mid) >= mid) lo = mid;
       else hi = mid - 1;
     }
     return lo;
   } catch (e) {
-    if (e instanceof Abort) return null;
+    if (e instanceof OutOfBudget) return null;
     throw e;
   }
 }
-
-/** For each legal card of the player on turn: the declarer-side tricks that result with best play afterwards. */
-export function ddCardValues(pos: DDPosition, legal: Card[], limit = 2_000_000): { card: Card; tricks: number }[] | null {
-  const out: { card: Card; tricks: number }[] = [];
-  for (const card of legal) {
-    const hands = { ...pos.hands, [pos.turn]: pos.hands[pos.turn].filter((c) => !(c.suit === card.suit && c.rank === card.rank)) };
-    const trick = [...pos.trick, { seat: pos.turn, card }];
-    let bonus = 0;
-    let next: DDPosition;
-    if (trick.length === 4) {
-      const ctxW = makeCtx({ ...pos, hands }, 1);
-      const w = SEATS[winnerOf(ctxW, trick.map((t) => ({ seat: seatIdx(t.seat), suit: S_IDX[t.card.suit], rank: t.card.rank - 2 })))];
-      bonus = sideOf(w) === sideOf(pos.declarer) ? 1 : 0;
-      next = { ...pos, hands, trick: [], turn: w };
-    } else next = { ...pos, hands, trick, turn: nextSeat(pos.turn) };
-    const t = ddTricks(next, limit);
-    if (t === null) return null;
-    out.push({ card, tricks: t + bonus });
-  }
-  return out;
-}
-
-export { SUITS };
