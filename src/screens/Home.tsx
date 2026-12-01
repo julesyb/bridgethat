@@ -6,26 +6,16 @@ import { StreakPill } from '../ui/StreakPill';
 import { Door, Tile } from '../ui/Tile';
 import { IconCards, IconFriends, IconLearn, IconModes, IconRepeat } from '../ui/icons';
 import { useProgress, today } from '../progress';
-import { nextUp, pathUnits, lessonDone } from '../content/curriculum';
-import { dueCount, type Difficulty } from '../session';
-
-export type HomeAction =
-  | { type: 'lesson'; id: string }
-  | { type: 'test'; unitId: string }
-  | { type: 'testOut'; unitId: string }
-  | { type: 'review' }
-  | { type: 'round'; count: number; diff: Difficulty }
-  | { type: 'daily' }
-  | { type: 'tab'; tab: string }
-  | { type: 'play' }
-  | { type: 'drill'; drill: import('../content/types').DrillId };
+import { nextUp, pathUnits, lessonDone, PASS_MARK, pct } from '../content/curriculum';
+import { dueCount } from '../session';
+import type { NavIntent } from '../nav';
 
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-export function Home({ go }: { go: (a: HomeAction) => void }) {
+export function Home({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
   const { p } = useProgress();
   const up = nextUp(p);
@@ -61,7 +51,7 @@ export function Home({ go }: { go: (a: HomeAction) => void }) {
               {fresh ? 'Start here' : `Module ${up.unit.number} · ${up.unit.title}`}
             </Text>
             <Rich text={up.type === 'lesson' ? up.lesson.title : 'Module Final Test'} style={{ fontFamily: font.display, fontSize: size.title, marginTop: 4, lineHeight: size.title * 1.25 }} />
-            <Rich text={up.type === 'lesson' ? up.lesson.summary : 'Pass with 80% to open the next module. Earlier skills are mixed in.'} style={{ color: c.inkSoft, fontSize: size.small, marginTop: 4 }} />
+            <Rich text={up.type === 'lesson' ? up.lesson.summary : `Pass with ${pct(PASS_MARK)} to open the next module. Earlier skills are mixed in.`} style={{ color: c.inkSoft, fontSize: size.small, marginTop: 4 }} />
             {!fresh ? (
               <View style={{ marginTop: 14 }}>
                 <Bar value={unitProgress} />

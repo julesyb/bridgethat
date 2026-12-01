@@ -3,21 +3,23 @@ import { Screen } from '../ui/Screen';
 import { Card, Progress as Bar, Rich, Seg, Title } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { IconCheck, IconLock, IconStar } from '../ui/icons';
-import { useProgress, type PathMode } from '../progress';
-import { lessonDone, lessonUnlocked, lessonKeys, pathUnits, unitTestPassed, unitTestUnlocked, unitUnlocked } from '../content/curriculum';
+import { useProgress, PATH_OPTIONS } from '../progress';
+import { PASS_MARK, pct, nextUp, lessonDone, lessonUnlocked, lessonKeys, pathUnits, unitTestPassed, unitTestUnlocked, unitUnlocked } from '../content/curriculum';
 import { mastery } from '../srs';
-import type { HomeAction } from './Home';
+import type { NavIntent } from '../nav';
 
 function notify(msg: string) {
   if (Platform.OS === 'web') window.alert(msg);
   else Alert.alert('Not yet', msg);
 }
 
-export function Learn({ go }: { go: (a: HomeAction) => void }) {
+export function Learn({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
   const units = pathUnits(p.path);
-  let currentMarked = false;
+  // the one row to highlight: the next lesson, or a module test that's ready
+  const up = nextUp(p);
+  const currentId = up.type === 'lesson' ? up.lesson.id : up.type === 'test' ? `test:${up.unit.id}` : null;
 
   return (
     <Screen>
@@ -25,7 +27,7 @@ export function Learn({ go }: { go: (a: HomeAction) => void }) {
       <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.body, marginTop: 6, marginBottom: 14, lineHeight: size.body * 1.4 }}>
         Each module is taught at the table, then checked with a short test that brings back what you learned before.
       </Text>
-      <Seg options={[{ label: 'Quick Start', value: 'quick' as PathMode }, { label: 'Deep Dive', value: 'deep' as PathMode }]} value={p.path} onChange={(v) => update((x) => ({ ...x, path: v }))} />
+      <Seg options={PATH_OPTIONS} value={p.path} onChange={(v) => update((x) => ({ ...x, path: v }))} />
 
       {units.map(({ unit, lessons }) => {
         const done = lessons.filter((l) => lessonDone(p, l.id)).length;
@@ -38,7 +40,7 @@ export function Learn({ go }: { go: (a: HomeAction) => void }) {
               <Text style={{ fontFamily: font.medium, fontSize: size.small, color: open ? c.primary : c.inkSoft }}>Module {unit.number}</Text>
               <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
                 {done} of {lessons.length}
-                {m > 0 ? ` \u00b7 ${Math.round(m * 100)}% remembered` : ''}
+                {m > 0 ? ` \u00b7 ${pct(m)} remembered` : ''}
               </Text>
             </View>
             <Text style={{ fontFamily: font.display, fontSize: size.title, color: open ? c.ink : c.inkSoft }}>{unit.title}</Text>
@@ -55,8 +57,7 @@ export function Learn({ go }: { go: (a: HomeAction) => void }) {
               {lessons.map((l, idx) => {
                 const isDone = lessonDone(p, l.id);
                 const unlocked = lessonUnlocked(p, l.id);
-                const current = !isDone && unlocked && !currentMarked;
-                if (current) currentMarked = true;
+                const current = l.id === currentId;
                 return (
                   <Pressable
                     key={l.id}
@@ -77,8 +78,7 @@ export function Learn({ go }: { go: (a: HomeAction) => void }) {
               {(() => {
                 const tOpen = unitTestUnlocked(p, unit.id);
                 const best = p.unitTests[unit.id]?.best;
-                const current = tOpen && !passed && !currentMarked;
-                if (current) currentMarked = true;
+                const current = currentId === `test:${unit.id}`;
                 return (
                   <Pressable
                     onPress={() => (tOpen ? go({ type: 'test', unitId: unit.id }) : notify('Finish every lesson in this module to open its test.'))}
@@ -91,7 +91,7 @@ export function Learn({ go }: { go: (a: HomeAction) => void }) {
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Module test</Text>
                       <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
-                        {passed ? `Passed \u00b7 best ${Math.round((best ?? 0) * 100)}%` : best !== undefined ? `Best ${Math.round(best * 100)}%, need 80%` : 'Off the table. 80% to pass.'}
+                        {passed ? `Passed \u00b7 best ${pct(best ?? 0)}` : best !== undefined ? `Best ${pct(best)}, need ${pct(PASS_MARK)}` : `Off the table. ${pct(PASS_MARK)} to pass.`}
                       </Text>
                     </View>
                   </Pressable>

@@ -2,20 +2,19 @@
  * The card table. You always sit South. Partner sits North, opponents East and West.
  * Used for in-seat lessons, deal diagrams and Play a Hand.
  */
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { font, radius, size, useTheme } from './theme';
 import { CallText, CardFace, FanHand, HandView } from './bridge';
-import { parseHand, parseCard, partnerOf, type Card, type Seat, sameCard } from '../engine/cards';
+import { parseHand, parseCard, partnerOf, SEAT_NAME, type Card, type Seat, sameCard } from '../engine/cards';
+import type { DealDiagram } from '../content/types';
 
-export const ROLE: Record<Seat, string> = { N: 'Partner', E: 'Opponent', S: 'You', W: 'Opponent' };
 
 /** Role names from one player's point of view (pass and play hands the device around). */
 function roleFor(seat: Seat, viewer: Seat): string {
   if (seat === viewer) return 'You';
   return seat === partnerOf(viewer) ? 'Partner' : 'Opponent';
 }
-export const SEAT_NAME: Record<Seat, string> = { N: 'North', E: 'East', S: 'South', W: 'West' };
 
 type HandInput = string | Card[] | undefined;
 
@@ -96,13 +95,14 @@ function Backs({ n, vertical }: { n: number; vertical?: boolean }) {
 export function Table(props: TableProps) {
   const c = useTheme();
   const { hands = {}, hidden = {}, trick = [], bids = {}, highlight = [] } = props;
-  const cards = (s: Seat) => toCards(hands[s]);
+  const parsed = useMemo(() => ({ N: toCards(hands.N), E: toCards(hands.E), S: toCards(hands.S), W: toCards(hands.W) }), [hands.N, hands.E, hands.S, hands.W]);
+  const cards = (s: Seat) => parsed[s];
   const tag = (s: Seat) => (
     <SeatTag seat={s} viewer={props.viewer ?? 'S'} highlight={highlight.includes(s)} turn={props.turn === s} bid={bids[s]} winner={props.winner === s} onPress={props.onSeat ? () => props.onSeat!(s) : undefined} />
   );
   const sideHand = (s: Seat) => {
     const cs = cards(s);
-    if (cs) return <HandView hand={handString(cs)} compact />;
+    if (cs) return <HandView hand={cs} compact />;
     if (hidden[s]) return <Backs n={hidden[s]!} vertical />;
     return null;
   };
@@ -166,11 +166,18 @@ export function Table(props: TableProps) {
   );
 }
 
-function handString(cs: Card[]): string {
-  const r = (n: number) => '23456789TJQKA'[n - 2];
-  return (['S', 'H', 'D', 'C'] as const).map((s) => cs.filter((x) => x.suit === s).sort((a, b) => b.rank - a.rank).map((x) => r(x.rank)).join('') || '-').join('.');
-}
 
 export function cardIn(list: string[], c: Card): boolean {
   return list.some((x) => sameCard(parseCard(x), c));
+}
+
+/** A deal diagram from lesson content, drawn on the table. */
+export function Diagram({ d }: { d: DealDiagram }) {
+  const c = useTheme();
+  return (
+    <View style={{ marginVertical: 10 }}>
+      <Table hands={{ N: d.N, E: d.E, S: d.S, W: d.W }} contract={d.contract} centerNote={d.lead} compactSides />
+      {d.caption ? <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.small, textAlign: 'center', marginTop: 6 }}>{d.caption}</Text> : null}
+    </View>
+  );
 }

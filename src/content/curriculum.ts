@@ -5,6 +5,9 @@ import type { PathMode, Progress } from '../progress';
 
 export const PASS_MARK = 0.8;
 
+/** 0.8 -> "80%" */
+export const pct = (x: number) => `${Math.round(x * 100)}%`;
+
 export interface PathUnit {
   unit: Unit;
   lessons: Lesson[];
@@ -33,6 +36,10 @@ export function findUnit(id: string): Unit | null {
   return units.find((u) => u.id === id) ?? null;
 }
 
+/** Step kinds taught in-seat at the card table (everything else is an off-table quiz question). */
+export const TABLE_KINDS: ReadonlySet<Step['kind']> = new Set(['teach', 'table', 'bid', 'pickcard']);
+
+/** Graded, remembered by spaced repetition. */
 export const isQuestion = (s: Step) => s.kind !== 'teach' && s.kind !== 'drill' && s.kind !== 'table';
 
 export function lessonDone(p: Progress, id: string) {

@@ -4,9 +4,10 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts, Lexend_400Regular, Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold } from '@expo-google-fonts/lexend';
-import { ThemeContext, dark, light, font, size, applyTextScale, useTheme } from './src/ui/theme';
+import { ThemeContext, dark, light, font, size, space, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
-import { Home, type HomeAction } from './src/screens/Home';
+import { Home } from './src/screens/Home';
+import type { NavIntent, Tab } from './src/nav';
 import { Learn } from './src/screens/Learn';
 import { Practice } from './src/screens/Practice';
 import { Play } from './src/screens/Play';
@@ -14,7 +15,6 @@ import { Stats } from './src/screens/Stats';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
 import { Onboarding } from './src/screens/Onboarding';
-import { InSubPage } from './src/ui/Screen';
 import { Player, type SessionResult } from './src/screens/Player';
 import { Results } from './src/screens/Results';
 import { PlayHand, type PlaySetup } from './src/screens/PlayHand';
@@ -26,7 +26,6 @@ import { applyResult, type Outcome } from './src/outcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-type Tab = 'home' | 'learn' | 'practice' | 'play' | 'me';
 type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
@@ -48,7 +47,7 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line, paddingBottom: insets.bottom }}>
-      <View style={{ flexDirection: 'row', maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+      <View style={{ flexDirection: 'row', maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
         {TABS.map(({ id, label, Icon }) => {
           const on = id === tab;
           return (
@@ -60,25 +59,6 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
             </Pressable>
           );
         })}
-      </View>
-    </View>
-  );
-}
-
-/** A pushed sub-page with a back button (used for Settings and Glossary). */
-function Sub({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
-  const c = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.bg }}>
-        <Pressable onPress={onBack} accessibilityLabel="Back" style={{ padding: 10, minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.primary }}>{'\u2039'} Back</Text>
-        </Pressable>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, marginLeft: 6 }}>{title}</Text>
-      </View>
-      <View style={{ flex: 1 }}>
-        <InSubPage.Provider value>{children}</InSubPage.Provider>
       </View>
     </View>
   );
@@ -111,16 +91,27 @@ function Main() {
     setOverlay({ type: 'session', session: s, make });
   }, []);
 
-  const onHome = (a: HomeAction) => {
-    if (a.type === 'lesson') start(() => lessonSession(p, a.id));
-    else if (a.type === 'test') start(() => unitTestSession(p, a.unitId));
-    else if (a.type === 'testOut') start(() => testOutSession(p, a.unitId));
-    else if (a.type === 'review') start(() => reviewSession(p));
-    else if (a.type === 'round') start(() => roundSession(p, a.count, a.diff));
-    else if (a.type === 'daily') start(() => dailySession(p));
-    else if (a.type === 'tab') setTab(a.tab as Tab);
-    else if (a.type === 'play') setOverlay({ type: 'play' });
-    else if (a.type === 'drill') start(() => drillSession(a.drill));
+  const go = (a: NavIntent) => {
+    switch (a.type) {
+      case 'lesson':
+        return start(() => lessonSession(p, a.id));
+      case 'test':
+        return start(() => unitTestSession(p, a.unitId));
+      case 'testOut':
+        return start(() => testOutSession(p, a.unitId));
+      case 'review':
+        return start(() => reviewSession(p));
+      case 'round':
+        return start(() => roundSession(p, a.count, a.diff));
+      case 'daily':
+        return start(() => dailySession(p));
+      case 'drill':
+        return start(() => drillSession(a.drill));
+      case 'play':
+        return setOverlay({ type: 'play' });
+      case 'tab':
+        return setTab(a.tab);
+    }
   };
 
   const openChallenge = useCallback((ch: Challenge) => setOverlay({ type: 'play', setup: { deal: ch.deal, level: ch.level, strain: ch.strain, challenge: ch } }), []);
@@ -154,14 +145,14 @@ function Main() {
   if (overlay?.type === 'results')
     return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
   if (overlay?.type === 'play') return <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} onExit={() => setOverlay(null)} />;
-  if (overlay?.type === 'glossary') return <Sub title="Glossary" onBack={() => setOverlay(null)}><Browse openLesson={(id) => start(() => lessonSession(p, id))} /></Sub>;
-  if (overlay?.type === 'settings') return <Sub title="Settings" onBack={() => setOverlay(null)}><Settings /></Sub>;
+  if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
+  if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {tab === 'home' && <Home go={onHome} />}
-      {tab === 'learn' && <Learn go={onHome} />}
-      {tab === 'practice' && <Practice go={onHome} />}
+      {tab === 'home' && <Home go={go} />}
+      {tab === 'learn' && <Learn go={go} />}
+      {tab === 'practice' && <Practice go={go} />}
       {tab === 'play' && <Play onComputer={() => setOverlay({ type: 'play' })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} onChallenge={openChallenge} />}
       {tab === 'me' && <Stats openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
       <TabBar tab={tab} setTab={setTab} />
@@ -173,9 +164,13 @@ function Themed() {
   const { p, ready } = useProgress();
   const scheme = useColorScheme();
   const isDark = p.theme === 'dark' || (p.theme === 'system' && scheme === 'dark');
-  const palette = useMemo(() => (isDark ? dark : light), [isDark]);
+  const scale = p.textScale ?? 1;
+  // A new palette object whenever colors or text size change re-renders every themed component, which re-reads `size`.
+  const palette = useMemo(() => {
+    applyTextScale(scale);
+    return { ...(isDark ? dark : light) };
+  }, [isDark, scale]);
   const [fontsLoaded] = useFonts({ Lexend_400Regular, Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold });
-  applyTextScale(p.textScale ?? 1);
   const show = fontsLoaded && ready;
   useEffect(() => {
     if (show) SplashScreen.hideAsync().catch(() => {});
@@ -184,7 +179,7 @@ function Themed() {
   return (
     <ThemeContext.Provider value={palette}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Main key={`scale-${p.textScale}`} />
+      <Main />
     </ThemeContext.Provider>
   );
 }

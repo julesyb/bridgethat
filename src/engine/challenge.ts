@@ -5,10 +5,9 @@
  *
  * Format: https://bridgethat.app/c/<deal>.<contract>.<tricks>[.<name>][~<replyTricks>[.<replyName>]]
  */
-import { type Deal, type Seat, type Strain, SEATS, fullDeck, sortHand } from './cards';
+import { type Deal, type Seat, type Strain, SEATS, STRAINS, fullDeck, sortHand, sameCard } from './cards';
 
 export const CHALLENGE_BASE = 'https://bridgethat.app/c/';
-const STRAINS: Strain[] = ['C', 'D', 'H', 'S', 'NT'];
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 export interface Challenge {
@@ -23,7 +22,7 @@ export interface Challenge {
 
 /** 52 cards x 2 bits (which seat holds it) = 104 bits, written as 18 base64url characters. */
 function encodeDeal(deal: Deal): string {
-  const owner = fullDeck().map((c) => SEATS.find((s) => deal[s].some((x) => x.suit === c.suit && x.rank === c.rank))!);
+  const owner = fullDeck().map((c) => SEATS.find((s) => deal[s].some((x) => sameCard(x, c)))!);
   let bits = '';
   for (const s of owner) bits += SEATS.indexOf(s).toString(2).padStart(2, '0');
   bits = bits.padEnd(108, '0');

@@ -17,7 +17,7 @@ export function Results({ o, onContinue, onRetry }: { o: Outcome; onContinue: ()
     <Screen tabs={false}>
       <View style={{ alignItems: 'center', paddingTop: 50 }}>
         <Text style={{ fontFamily: font.display, fontSize: size.display * 2, color: failed ? c.inkSoft : c.primary }}>{failed ? '♣' : o.pct === 1 ? '★' : '♠'}</Text>
-        <Title plain={first} gold={rest.join(' ')} size={34} style={{ textAlign: 'center', marginTop: 8 }} />
+        <Title plain={first} em={rest.join(' ')} size={34} style={{ textAlign: 'center', marginTop: 8 }} />
         <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginTop: 10, lineHeight: 24 }}>{o.sub}</Text>
       </View>
       <View style={{ flexDirection: 'row', gap: 10, marginVertical: 28 }}>
@@ -31,7 +31,7 @@ export function Results({ o, onContinue, onRetry }: { o: Outcome; onContinue: ()
         </Card>
       </View>
       {failed && onRetry ? <Btn title="Try again" onPress={onRetry} style={{ marginBottom: 14 }} /> : null}
-      <Btn title="Continue" kind={failed ? 'ghost' : 'gold'} onPress={onContinue} />
+      <Btn title="Continue" kind={failed ? 'ghost' : 'primary'} onPress={onContinue} />
     </Screen>
   );
 }

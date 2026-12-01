@@ -1,25 +1,12 @@
 /**
  * The coach for Play the computer: live counts, in-play tips, and the after-hand debrief.
  */
-import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, cardLabel } from './cards';
-import { type PlayState, currentWinner, legalCards, playCard } from './play';
+import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, cardLabel, tricksNeeded } from './cards';
+import { type PlayState, currentWinner, legalCards, playCard, playedCards, isMaster } from './play';
 import { ddTricks } from './dds';
 
 const sym = (s: Suit) => SUIT_SYMBOL[s];
 
-function played(s: PlayState): Card[] {
-  return [...s.tricks.flatMap((t) => t.cards.map((p) => p.card)), ...s.trick.map((p) => p.card)];
-}
-
-/** Is this the highest card of its suit still in play (ignoring the holder's own cards)? */
-function isMaster(s: PlayState, card: Card, ownSide: Card[]): boolean {
-  const gone = played(s);
-  for (let r = card.rank + 1; r <= 14; r++) {
-    const c = { suit: card.suit, rank: r };
-    if (!gone.some((g) => sameCard(g, c)) && !ownSide.some((o) => sameCard(o, c))) return false;
-  }
-  return true;
-}
 
 export interface LiveCount {
   won: number;
@@ -34,9 +21,9 @@ export interface LiveCount {
 /** What a good declarer keeps track of, updated every card. Defenders' cards are counted, not peeked at: unseen = 13 - played - ours. */
 export function liveCount(s: PlayState, level: number): LiveCount {
   const ours = [...s.hands.N, ...s.hands.S];
-  const gone = played(s);
+  const gone = playedCards(s);
   const outBySuit = Object.fromEntries(SUITS.map((x) => [x, 13 - gone.filter((c) => c.suit === x).length - ours.filter((c) => c.suit === x).length])) as Record<Suit, number>;
-  return { won: s.declarerTricks, lost: s.defenderTricks, need: level + 6, trumpsOut: s.trump ? outBySuit[s.trump] : null, outBySuit };
+  return { won: s.declarerTricks, lost: s.defenderTricks, need: tricksNeeded(level), trumpsOut: s.trump ? outBySuit[s.trump] : null, outBySuit };
 }
 
 /** One short, relevant tip for the human's decision, or null. */
@@ -90,18 +77,21 @@ export interface DecisionReview {
 
 const TOTAL = (s: PlayState, fromHere: number) => s.declarerTricks + fromHere;
 
+/** Positions bigger than this (cards left in the hand on turn) are too slow to solve on a phone. */
+export const MAX_STUDY_CARDS = 9;
+
 /**
- * Analyse one decision double-dummy. Returns null if the position is too big to solve within the budget.
- * Cheap for endings (under ~9 cards each); early-hand positions usually return null.
+ * Analyse one decision double-dummy. Returns null if the position is too big to study:
+ * endings are fast, so the debrief covers roughly trick 5 onward.
  */
 export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | null {
   const s = d.before;
-  const pos = { hands: s.hands, trump: s.trump, declarer: s.declarer, turn: s.turn, trick: s.trick };
-  const best = ddTricks(pos, budget);
+  if (s.hands[s.turn].length > MAX_STUDY_CARDS) return null;
+  const best = ddTricks(s, budget);
   if (best === null) return null;
   const valueAfter = (card: Card): number | null => {
     const next = playCard(s, card);
-    const v = ddTricks({ hands: next.hands, trump: next.trump, declarer: next.declarer, turn: next.turn, trick: next.trick }, budget);
+    const v = ddTricks(next, budget);
     return v === null ? null : TOTAL(next, v);
   };
   const after = valueAfter(d.card);

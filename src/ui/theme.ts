@@ -83,7 +83,10 @@ const baseSize = {
   card: 20,
 };
 
-/** Live type scale. Settings > Text size calls applyTextScale and the app re-renders. */
+/**
+ * Live type scale. App applies Settings > Text size here and then swaps the theme palette object,
+ * so every component that reads the theme re-renders with the new sizes (no remount, no lost state).
+ */
 export const size = { ...baseSize };
 
 export function applyTextScale(scale: number) {
@@ -99,6 +102,8 @@ export const radius = {
 };
 
 export const space = {
+  /** widest the content column gets on tablets and the web */
+  maxContent: 600,
   page: 18,
   gap: 12,
   section: 26,

@@ -9,20 +9,13 @@
  * - move ordering: win cheaply, duck low, ruff low
  * Verified against brute-force minimax in src/engine/__tests__/dds.test.ts.
  */
-import { type Card, type Seat, type Suit, sideOf } from './cards';
+import { type Suit, SEATS, SUITS, sideOf } from './cards';
+import type { PlayState } from './play';
 
-const SEATS: Seat[] = ['N', 'E', 'S', 'W'];
-const SUIT_INDEX: Record<Suit, number> = { S: 0, H: 1, D: 2, C: 3 };
+const suitIndex = (s: Suit) => SUITS.indexOf(s);
 
-export interface DDPosition {
-  hands: Record<Seat, Card[]>;
-  trump: Suit | null;
-  declarer: Seat;
-  /** whose turn */
-  turn: Seat;
-  /** cards already played to the current (unfinished) trick, in order */
-  trick: { seat: Seat; card: Card }[];
-}
+/** Any play state works as a position: hands, trumps, declarer, whose turn, and the trick so far. */
+export type DDPosition = Pick<PlayState, 'hands' | 'trump' | 'declarer' | 'turn' | 'trick'>;
 
 class OutOfBudget extends Error {}
 
@@ -35,6 +28,10 @@ class Solver {
   tLen = 0;
   tt = new Map<string, number>(); // key -> (lower << 4) | upper
   nodes = 0;
+  /** scratch buffer for building TT keys without allocating */
+  private keyBuf: number[] = new Array(13).fill(0);
+  /** saved trick per depth, so finishing a trick in the search allocates nothing */
+  private saved = new Int32Array(14 * 12);
 
   constructor(
     readonly trump: number,
@@ -49,7 +46,8 @@ class Solver {
   }
 
   key(leader: number): string {
-    const parts: number[] = [leader];
+    const parts = this.keyBuf;
+    parts[0] = leader;
     for (let s = 0; s < 4; s++) {
       const all = this.m[s] | this.m[4 + s] | this.m[8 + s] | this.m[12 + s];
       let code = 0;
@@ -61,9 +59,11 @@ class Solver {
         code = code * 4 + holder;
         len++;
       }
-      parts.push(len, code & 0x1fff, Math.floor(code / 0x2000));
+      parts[1 + s * 3] = len;
+      parts[2 + s * 3] = code & 0x1fff;
+      parts[3 + s * 3] = Math.floor(code / 0x2000);
     }
-    return String.fromCharCode(...parts);
+    return String.fromCharCode.apply(null, parts);
   }
 
   /** Ranks of this seat's cards in `suit`, one per run of equivalent cards, high to low. */
@@ -142,7 +142,7 @@ class Solver {
         if (this.m[partner * 4 + suit] & (1 << top)) return 60 - rank;
         return 20 + popcount(this.m[seat * 4 + suit]) - rank / 13;
       };
-      return out.sort((a, b) => lead(b) - lead(a));
+      return sortByScore(out, lead);
     }
     const w = this.winning();
     const partnerWinning = (this.tSeat[w] & 1) === (seat & 1);
@@ -154,7 +154,7 @@ class Solver {
       if (beats) return 100 - rank - (suit === this.trump ? 10 : 0); // win as cheaply as possible
       return -rank - (suit === this.trump ? 20 : 0); // can't win: lowest
     };
-    return out.sort((a, b) => score(b) - score(a));
+    return sortByScore(out, score);
   }
 
   /** Declarer-side tricks from here, as a fail-soft alpha-beta value. */
@@ -201,13 +201,18 @@ class Solver {
       if (this.tLen === 4) {
         const winner = this.tSeat[this.winning()];
         const won = (winner & 1) === this.declSide ? 1 : 0;
-        const saved = [this.tSeat[0], this.tSeat[1], this.tSeat[2], this.tSeat[3], this.tSuit[0], this.tSuit[1], this.tSuit[2], this.tSuit[3], this.tRank[0], this.tRank[1], this.tRank[2], this.tRank[3]];
+        const base = (12 - this.cardsLeft(turn)) * 12; // one slot per trick depth
+        for (let i = 0; i < 4; i++) {
+          this.saved[base + i] = this.tSeat[i];
+          this.saved[base + 4 + i] = this.tSuit[i];
+          this.saved[base + 8 + i] = this.tRank[i];
+        }
         this.tLen = 0;
         v = won + this.search(winner, alpha - won, beta - won);
         for (let i = 0; i < 4; i++) {
-          this.tSeat[i] = saved[i];
-          this.tSuit[i] = saved[4 + i];
-          this.tRank[i] = saved[8 + i];
+          this.tSeat[i] = this.saved[base + i];
+          this.tSuit[i] = this.saved[base + 4 + i];
+          this.tRank[i] = this.saved[base + 8 + i];
         }
         this.tLen = 4;
       } else v = this.search((turn + 1) % 4, alpha, beta);
@@ -235,6 +240,24 @@ class Solver {
   }
 }
 
+/** Sort moves by a score computed once per move (insertion sort: at most 13 moves). */
+function sortByScore(moves: number[], score: (mv: number) => number): number[] {
+  const scores = moves.map(score);
+  for (let i = 1; i < moves.length; i++) {
+    const m = moves[i];
+    const sc = scores[i];
+    let j = i - 1;
+    while (j >= 0 && scores[j] < sc) {
+      moves[j + 1] = moves[j];
+      scores[j + 1] = scores[j];
+      j--;
+    }
+    moves[j + 1] = m;
+    scores[j + 1] = sc;
+  }
+  return moves;
+}
+
 function popcount(x: number) {
   let c = 0;
   while (x) {
@@ -245,13 +268,13 @@ function popcount(x: number) {
 }
 
 function build(pos: DDPosition, limit: number): Solver {
-  const s = new Solver(pos.trump ? SUIT_INDEX[pos.trump] : -1, sideOf(pos.declarer) === 'NS' ? 0 : 1, limit);
+  const s = new Solver(pos.trump ? suitIndex(pos.trump) : -1, sideOf(pos.declarer) === 'NS' ? 0 : 1, limit);
   SEATS.forEach((seat, i) => {
-    for (const c of pos.hands[seat]) s.m[i * 4 + SUIT_INDEX[c.suit]] |= 1 << (c.rank - 2);
+    for (const c of pos.hands[seat]) s.m[i * 4 + suitIndex(c.suit)] |= 1 << (c.rank - 2);
   });
   pos.trick.forEach((t, i) => {
     s.tSeat[i] = SEATS.indexOf(t.seat);
-    s.tSuit[i] = SUIT_INDEX[t.card.suit];
+    s.tSuit[i] = suitIndex(t.card.suit);
     s.tRank[i] = t.card.rank - 2;
   });
   s.tLen = pos.trick.length;

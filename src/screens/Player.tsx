@@ -5,16 +5,17 @@
  * - Everything else is a quiz, off the table, with a feedback sheet.
  */
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { font, size, useTheme } from '../ui/theme';
-import { Btn, Choice, Rich, Progress as Bar, T, Title } from '../ui/kit';
-import { AuctionView, BidBox, CallChip, CardHand, HandView } from '../ui/bridge';
+import { font, size, space, useTheme } from '../ui/theme';
+import { Header } from '../ui/Header';
+import { Coach, type CoachTone } from '../ui/Coach';
+import { Btn, Choice, Rich, Progress as Bar, Title } from '../ui/kit';
+import { AuctionView, BidBox, CallText, CardHand, HandView } from '../ui/bridge';
 import { Table, cardIn } from '../ui/Table';
-import { IconClose } from '../ui/icons';
 import type { Session, SessionItem, SessionStep } from '../session';
 import type { AuctionDisplay, DealDiagram, TableStep, Seat } from '../content/types';
-import { parseHand, parseCard, cardId, sameCard, normCall, callLabel, cardLabel, type Card } from '../engine/cards';
+import { parseHand, parseCard, cardId, sameCard, normCall, callLabel, cardLabel, nextSeat, SEATS, type Card } from '../engine/cards';
 import { cue } from '../ui/feedback';
 import { useProgress } from '../progress';
 
@@ -69,22 +70,19 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
     setFb({ correct, picked, answer: answerText(step), explain: 'explain' in step ? step.explain : '' });
   };
 
+  const result = (): SessionResult => {
+    const a = answers.current;
+    return { correct: a.filter((x) => x.correct).length, total: a.length, answers: a };
+  };
+
   const next = () => {
     setFb(null);
     setReady(false);
-    if (i + 1 >= session.items.length) {
-      const a = answers.current;
-      onDone({ correct: a.filter((x) => x.correct).length, total: a.length, answers: a });
-      return;
-    }
+    if (i + 1 >= session.items.length) return onDone(result());
     setI(i + 1);
     scroller.current?.scrollTo({ y: 0, animated: false });
   };
 
-  const exit = () => {
-    const a = answers.current;
-    onExit({ correct: a.filter((x) => x.correct).length, total: a.length, answers: a });
-  };
 
   const onTable = !!item.onTable;
   const tableNeedsAction = onTable && (step.kind === 'bid' || step.kind === 'pickcard' || (step.kind === 'table' && !!step.expect));
@@ -94,20 +92,17 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   const headerSub = onTable ? 'At the table' : quizTotal ? (streak >= 2 ? `${streak} in a row` : `${answeredQuiz} of ${quizTotal} answered`) : '';
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, maxWidth: 600, width: '100%', alignSelf: 'center' }}>
-        <Pressable onPress={exit} accessibilityLabel="Close" style={{ padding: 6 }}>
-          <IconClose color={c.inkSoft} />
-        </Pressable>
-        <View style={{ flex: 1, gap: 6 }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Header onClose={() => onExit(result())}>
+        <View style={{ gap: 6, paddingRight: 8 }}>
           <Bar value={progress} />
           <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>
             {session.title}
             {headerSub ? `  ·  ${headerSub}` : ''}
           </Text>
         </View>
-      </View>
-      <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 200, maxWidth: 600, width: '100%', alignSelf: 'center' }}>
+      </Header>
+      <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 200, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
         {onTable ? (
           <TableStage key={i} step={step} onRecord={record} onCue={(ok) => cue(ok ? 'right' : 'wrong', p)} onReady={() => setReady(true)} />
         ) : (
@@ -119,7 +114,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
       </ScrollView>
       {showContinue ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 16 + insets.bottom, backgroundColor: c.bg }}>
-          <View style={{ maxWidth: 568, width: '100%', alignSelf: 'center' }}>
+          <View style={{ maxWidth: space.maxContent - 32, width: '100%', alignSelf: 'center' }}>
             <Btn title="Continue" onPress={next} />
           </View>
         </View>
@@ -133,41 +128,25 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
 /* In-seat teaching                                                    */
 /* ------------------------------------------------------------------ */
 
-function Coach({ text, tone = 'neutral', title }: { text: string; tone?: 'neutral' | 'good' | 'nudge'; title?: string }) {
-  const c = useTheme();
-  const bg = tone === 'good' ? c.goodSoft : tone === 'nudge' ? c.accentSoft : c.surface;
-  const border = tone === 'good' ? c.good : tone === 'nudge' ? c.accent : c.line;
-  return (
-    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: 14 }}>
-      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
-        <Text style={{ color: c.onPrimary, fontFamily: font.bold, fontSize: 15 }}>{'♣'}</Text>
-      </View>
-      <View style={{ flex: 1, backgroundColor: bg, borderRadius: 18, borderTopLeftRadius: 4, padding: 14, borderWidth: 1, borderColor: border }}>
-        {title ? <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink, marginBottom: 6 }}>{title}</Text> : null}
-        <Rich text={text} style={{ fontSize: size.body - 1 }} />
-      </View>
-    </View>
-  );
-}
-
+/** Latest call by each seat, for speech bubbles at the table. */
 function lastBids(a?: AuctionDisplay): Partial<Record<Seat, string>> {
-  if (!a) return {};
-  const order: Seat[] = ['N', 'E', 'S', 'W'];
   const out: Partial<Record<Seat, string>> = {};
-  let seat = a.dealer;
-  for (const call of a.calls) {
-    out[seat] = call;
-    seat = order[(order.indexOf(seat) + 1) % 4];
+  let seat = a?.dealer;
+  for (const call of a?.calls ?? []) {
+    out[seat!] = call;
+    seat = nextSeat(seat!);
   }
   return out;
 }
 
 function diagramHands(d?: DealDiagram, hand?: string): Partial<Record<Seat, string>> {
   const h: Partial<Record<Seat, string>> = {};
-  if (d) (['N', 'E', 'S', 'W'] as Seat[]).forEach((s) => d[s] !== undefined && (h[s] = d[s]));
+  if (d) SEATS.forEach((s) => d[s] !== undefined && (h[s] = d[s]));
   if (hand && !h.S) h.S = hand;
   return h;
 }
+
+const TONE: Record<'idle' | 'wrong' | 'right', CoachTone> = { idle: 'neutral', wrong: 'nudge', right: 'good' };
 
 function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onRecord: (ok: boolean) => void; onCue: (ok: boolean) => void; onReady: () => void }) {
   const c = useTheme();
@@ -208,7 +187,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
     const coach = state === 'right' ? t.after ?? 'That’s it.' : state === 'wrong' ? t.hint ?? 'Not quite. Try the glowing one.' : t.coach;
     return (
       <View>
-        <Coach text={coach} tone={state === 'right' ? 'good' : state === 'wrong' ? 'nudge' : 'neutral'} />
+        <Coach text={coach} tone={TONE[state]} />
         <Table
           hands={t.hands}
           hidden={t.hidden}
@@ -237,7 +216,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
     const coach = state === 'right' ? `**${callLabel(picked!)}.** ${step.explain}` : state === 'wrong' ? `Not quite. ${step.explain}\n\nTap the glowing call.` : step.prompt;
     return (
       <View>
-        <Coach text={coach} tone={state === 'right' ? 'good' : state === 'wrong' ? 'nudge' : 'neutral'} />
+        <Coach text={coach} tone={TONE[state]} />
         <Table hands={{ S: step.hand }} hidden={{ N: 13, E: 13, W: 13 }} bids={lastBids(step.auction)} />
         {step.auction && step.auction.calls.length > 3 ? <AuctionView a={step.auction} /> : null}
         {state !== 'right' ? (
@@ -258,7 +237,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
     const coach = state === 'right' ? `**${cardLabel(parseCard(picked!))}.** ${step.explain}` : state === 'wrong' ? `Not quite. ${step.explain}\n\nTap the glowing card.` : step.prompt;
     return (
       <View>
-        <Coach text={coach} tone={state === 'right' ? 'good' : state === 'wrong' ? 'nudge' : 'neutral'} />
+        <Coach text={coach} tone={TONE[state]} />
         <Table
           hands={hands}
           contract={step.diagram?.contract}
@@ -272,7 +251,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
       </View>
     );
   }
-  return <QuizStep step={step} feedback={null} onAnswer={() => onReady()} />;
+  return null; // only teach, table, bid and pickcard steps are ever placed on the table (see session.ts)
 }
 
 /* ------------------------------------------------------------------ */
@@ -283,7 +262,7 @@ function FeedbackSheet({ fb, onNext, bottom }: { fb: Feedback | null; onNext: ()
   const c = useTheme();
   if (!fb) return null;
   const body = (
-    <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingBottom: 22 + bottom, maxHeight: '80%', width: '100%', maxWidth: 600, alignSelf: 'center' }}>
+    <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingBottom: 22 + bottom, maxHeight: '80%', width: '100%', maxWidth: space.maxContent, alignSelf: 'center' }}>
       <ScrollView>
         <Text style={{ fontFamily: font.display, fontSize: size.title, color: fb.correct ? c.good : c.ink, marginBottom: 12 }}>{fb.correct ? 'Correct' : 'Not quite'}</Text>
         {!fb.correct ? (
@@ -353,8 +332,6 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
           <QuizContext step={step} />
         </View>
       );
-    case 'table':
-      return <T>{step.coach}</T>;
     case 'mcq': {
       const two = step.choices.length === 4 && step.choices.every((x) => x.length <= 14);
       return (
@@ -421,7 +398,7 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
           {picked && feedback ? (
             <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', marginBottom: 6 }}>
               <Text style={{ fontFamily: font.regular, color: c.inkSoft }}>You bid</Text>
-              <CallChip call={picked} />
+              <CallText call={picked} size={size.heading} />
             </View>
           ) : null}
           <BidBox auction={step.auction} result={feedback && picked ? { picked, answer: normCall(step.answer) } : undefined} onBid={(call) => { setPicked(call); onAnswer(ok.includes(normCall(call)), callLabel(call)); }} />

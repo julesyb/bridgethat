@@ -276,3 +276,23 @@ export function normCall(text: string): string {
 export function bidRank(level: number, strain: Strain): number {
   return (level - 1) * 5 + STRAINS.indexOf(strain);
 }
+
+export const isRed = (s: Strain) => s === 'H' || s === 'D';
+
+/** Tricks declarer needs: the "book" of six plus the level. */
+export const tricksNeeded = (level: number) => level + 6;
+
+/**
+ * Sure winners per suit for a partnership: unbroken top cards, never more than the longer hand holds.
+ * Ignores entries (a teaching count, as in the lessons).
+ */
+export function sureWinners(n: Hand, s: Hand): Record<Suit, number> {
+  const out = { S: 0, H: 0, D: 0, C: 0 } as Record<Suit, number>;
+  for (const suit of SUITS) {
+    const ours = [...suitCards(n, suit), ...suitCards(s, suit)].map((c) => c.rank);
+    let top = 0;
+    for (let r = 14; r >= 2 && ours.includes(r); r--) top++;
+    out[suit] = Math.min(top, Math.max(suitCards(n, suit).length, suitCards(s, suit).length));
+  }
+  return out;
+}

@@ -2,7 +2,7 @@
 import type { AuctionDisplay, DrillId, Step } from '../content/types';
 import {
   type Hand, type Suit, type Rng, SUITS, SUIT_SYMBOL, SUIT_NAME, handToString, handUntil, hcp, isBalanced, shapeString, lengths,
-  pick, randInt, suitCards, cardId, rankLabel, dealUntil, shuffle, sortHand,
+  pick, randInt, suitCards, cardId, rankLabel, dealUntil, shuffle, sortHand, sureWinners,
 } from './cards';
 import { openingBid, respondTo1NT, respondToMajor, directAction } from './bidding';
 import { leadCardFromHolding } from './leads';
@@ -148,20 +148,11 @@ function genOvercall(rng: Rng): Question {
   );
 }
 
-function sureWinnersInSuit(n: Hand, s: Hand, suit: Suit): number {
-  const ours = [...suitCards(n, suit), ...suitCards(s, suit)].map((c) => c.rank).sort((a, b) => b - a);
-  let top = 0;
-  for (let r = 14; r >= 2; r--) {
-    if (ours.includes(r)) top++;
-    else break;
-  }
-  const maxLen = Math.max(suitCards(n, suit).length, suitCards(s, suit).length);
-  return Math.min(top, maxLen);
-}
 
 function genWinners(rng: Rng): Question {
   const d = dealUntil(rng, (x) => hcp(x.N) + hcp(x.S) >= 23)!;
-  const per = SUITS.map((s) => sureWinnersInSuit(d.N, d.S, s));
+  const sw = sureWinners(d.N, d.S);
+  const per = SUITS.map((s) => sw[s]);
   const total = per.reduce((a, b) => a + b, 0);
   return {
     kind: 'number',

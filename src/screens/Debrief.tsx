@@ -2,46 +2,50 @@
  * Game debrief: rewatch the hand trick by trick with all four hands open,
  * while the coach studies each of your decisions double-dummy and points out what would have worked better.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Card, Progress as Bar, Rich } from '../ui/kit';
-import { font, size, useTheme } from '../ui/theme';
-import { Table, SEAT_NAME } from '../ui/Table';
-import { sameCard, sideOf, cardLabel, type Card as C, type Seat } from '../engine/cards';
+import { font, size, space, useTheme } from '../ui/theme';
+import { Table } from '../ui/Table';
+import { Header } from '../ui/Header';
+import { Coach } from '../ui/Coach';
+import { SEAT_NAME, sameCard, sideOf, cardLabel, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import { reviewDecision, explainReview, type Decision, type DecisionReview } from '../engine/coach';
 import type { PlaySetup } from './PlayHand';
 
-type Review = DecisionReview | null | undefined; // undefined = not studied yet, null = too big to solve
+/** undefined = not studied yet, null = too big to solve on a phone */
+export type Review = DecisionReview | null | undefined;
 
-export function Debrief({ setup, final, decisions, onBack }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; onBack: () => void }) {
+/**
+ * `cache` is owned by the play screen, so the coach's work survives leaving and reopening the debrief.
+ */
+export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const need = setup.level + 6;
+  const need = tricksNeeded(setup.level);
   const [trick, setTrick] = useState(0);
   const [auto, setAuto] = useState(false);
-  const [reviews, setReviews] = useState<Review[]>(() => decisions.map(() => undefined));
-  const cancelled = useRef(false);
+  const [reviews, setReviews] = useState<Review[]>(() => decisions.map((_, i) => cache[i]));
 
-  // Study decisions from the end of the hand backwards (endings are quick), yielding between each so the screen stays smooth.
+  // Study decisions from the end of the hand backwards (endings are quick), yielding between batches so the screen stays smooth.
   useEffect(() => {
-    cancelled.current = false;
+    let cancelled = false;
     let i = decisions.length - 1;
+    let timer: ReturnType<typeof setTimeout>;
     const step = () => {
-      if (cancelled.current || i < 0) return;
-      const r = reviewDecision(decisions[i], 150_000);
-      const idx = i;
-      setReviews((old) => old.map((x, k) => (k === idx ? r : x)));
-      i--;
-      setTimeout(step, 0);
+      if (cancelled) return;
+      for (let n = 0; n < 4 && i >= 0; n++, i--) if (cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 150_000);
+      setReviews(decisions.map((_, k) => cache[k]));
+      if (i >= 0) timer = setTimeout(step, 0);
     };
-    const t = setTimeout(step, 50);
+    timer = setTimeout(step, 50);
     return () => {
-      cancelled.current = true;
-      clearTimeout(t);
+      cancelled = true;
+      clearTimeout(timer);
     };
-  }, [decisions]);
+  }, [decisions, cache]);
 
   useEffect(() => {
     if (!auto) return;
@@ -69,14 +73,9 @@ export function Debrief({ setup, final, decisions, onBack }: { setup: PlaySetup;
   const won = sideOf(t.winner) === 'NS';
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, maxWidth: 600, width: '100%', alignSelf: 'center' }}>
-        <Pressable onPress={onBack} style={{ padding: 10, minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.primary }}>{'‹'} Back</Text>
-        </Pressable>
-        <Text style={{ flex: 1, textAlign: 'center', fontFamily: font.semibold, fontSize: size.heading, color: c.ink, marginRight: 60 }}>Debrief</Text>
-      </View>
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 + insets.bottom, maxWidth: 600, width: '100%', alignSelf: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Header title="Debrief" onBack={onBack} />
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
         <Card pad={18}>
           <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>
             {made ? 'You made it' : `Down ${need - final.declarerTricks}`} with {final.declarerTricks} tricks
@@ -117,9 +116,8 @@ export function Debrief({ setup, final, decisions, onBack }: { setup: PlaySetup;
 
         {notes.length ? (
           notes.map((n) => (
-            <View key={n.i} style={{ backgroundColor: c.accentSoft, borderRadius: 16, padding: 14, marginTop: 12 }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.accent, marginBottom: 4 }}>Coach</Text>
-              <Rich text={explainReview(n.r, need)} style={{ fontSize: size.small }} />
+            <View key={n.i} style={{ marginTop: 12 }}>
+              <Coach text={explainReview(n.r, need)} tone="nudge" compact />
             </View>
           ))
         ) : (

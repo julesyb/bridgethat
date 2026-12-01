@@ -12,23 +12,22 @@ export function T({ style, children, ...rest }: { style?: StyleProp<TextStyle>; 
   );
 }
 
-/** Heading. `gold`/`em` text is drawn in the primary color for a little emphasis. */
-export function Title({ plain, gold, em, size: s = size.display, after, style }: { plain?: string; gold?: string; em?: string; size?: number; after?: string; style?: StyleProp<TextStyle> }) {
+/** Heading. `em` text is drawn in the primary color for a little emphasis. */
+export function Title({ plain, em, size: s = size.display, style }: { plain?: string; em?: string; size?: number; style?: StyleProp<TextStyle> }) {
   const c = useTheme();
-  const emph = em ?? gold;
+  const emph = em;
   return (
     <Text style={[{ fontFamily: font.display, fontSize: s, color: c.ink, lineHeight: s * 1.22, letterSpacing: -0.3 }, style]}>
       {plain}
       {emph ? <Text style={{ color: c.primary }}>{plain ? ' ' : ''}{emph}</Text> : null}
-      {after ? ` ${after}` : ''}
     </Text>
   );
 }
 
 /** Section label: small, sentence case. */
-export function Eyebrow({ children, gold, style }: { children: ReactNode; gold?: boolean; style?: StyleProp<TextStyle> }) {
+export function Eyebrow({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   const c = useTheme();
-  return <Text style={[{ fontFamily: font.medium, fontSize: size.small, color: gold ? c.primary : c.inkSoft, marginTop: space.section, marginBottom: 10, marginHorizontal: 4 }, style]}>{children}</Text>;
+  return <Text style={[{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: space.section, marginBottom: 10, marginHorizontal: 4 }, style]}>{children}</Text>;
 }
 
 export function Card({ children, style, pad = 18 }: { children: ReactNode; style?: StyleProp<ViewStyle>; pad?: number }) {
@@ -36,18 +35,12 @@ export function Card({ children, style, pad = 18 }: { children: ReactNode; style
   return <View style={[{ backgroundColor: c.surface, borderRadius: radius.card, padding: pad, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.line }, style]}>{children}</View>;
 }
 
-/** Flat design: no drop shadows. Kept so components can opt in later from one place. */
-export function shadow(_dark: boolean): ViewStyle {
-  return {};
-}
-
-export type BtnKind = 'gold' | 'primary' | 'ghost' | 'green' | 'dark' | 'secondary';
+export type BtnKind = 'primary' | 'secondary' | 'ghost' | 'green';
 
 export function Btn({ title, onPress, kind = 'primary', disabled, small, style }: { title: string; onPress: () => void; kind?: BtnKind; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
-  const k = kind === 'gold' || kind === 'dark' ? 'primary' : kind;
-  const bg = k === 'primary' ? c.primary : k === 'green' ? c.good : k === 'secondary' ? c.surfaceAlt : 'transparent';
-  const fg = k === 'primary' || k === 'green' ? c.onPrimary : c.ink;
+  const bg = kind === 'primary' ? c.primary : kind === 'green' ? c.good : kind === 'secondary' ? c.surfaceAlt : 'transparent';
+  const fg = kind === 'primary' || kind === 'green' ? c.onPrimary : c.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,7 +48,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, small, style }
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: radius.button, paddingVertical: small ? 11 : 16, paddingHorizontal: 22, alignItems: 'center', borderWidth: k === 'ghost' ? 1.5 : 0, borderColor: c.line, opacity: disabled ? 0.4 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        { backgroundColor: bg, borderRadius: radius.button, paddingVertical: small ? 11 : 16, paddingHorizontal: 22, alignItems: 'center', borderWidth: kind === 'ghost' ? 1.5 : 0, borderColor: c.line, opacity: disabled ? 0.4 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
         style,
       ]}
     >
@@ -102,7 +95,7 @@ export function Seg<V extends string | number>({ options, value, onChange }: { o
   );
 }
 
-export function Progress({ value, height = 6 }: { value: number; gold?: boolean; height?: number }) {
+export function Progress({ value, height = 6 }: { value: number; height?: number }) {
   const c = useTheme();
   return (
     <View style={{ height, backgroundColor: c.primarySoft, borderRadius: height, overflow: 'hidden' }}>
@@ -111,11 +104,12 @@ export function Progress({ value, height = 6 }: { value: number; gold?: boolean;
   );
 }
 
-export function Badge({ label, gold }: { label: string; gold?: boolean }) {
+/** Small pill label. `accent` draws it in the coach/highlight color. */
+export function Badge({ label, accent }: { label: string; accent?: boolean }) {
   const c = useTheme();
   return (
-    <View style={{ backgroundColor: gold ? c.accentSoft : c.surfaceAlt, borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' }}>
-      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: gold ? c.accent : c.inkSoft }}>{label}</Text>
+    <View style={{ backgroundColor: accent ? c.accentSoft : c.surfaceAlt, borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' }}>
+      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: accent ? c.accent : c.inkSoft }}>{label}</Text>
     </View>
   );
 }

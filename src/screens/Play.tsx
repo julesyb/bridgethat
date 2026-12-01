@@ -15,6 +15,7 @@ export function Play({ onComputer, onPassAndPlay, onChallenge }: { onComputer: (
   const { p, update } = useProgress();
   const [friends, setFriends] = useState<Friends>('EW');
   const [link, setLink] = useState('');
+  const [name, setName] = useState(p.name);
   const parsed = link.trim() ? parseChallenge(link.trim()) : null;
   const para = (t: string) => <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, lineHeight: size.body * 1.45 }}>{t}</Text>;
   return (
@@ -46,8 +47,9 @@ export function Play({ onComputer, onPassAndPlay, onChallenge }: { onComputer: (
         <View style={{ marginTop: 14, gap: 10 }}>
           <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Your first name on challenges (optional)</Text>
           <TextInput
-            value={p.name}
-            onChangeText={(t) => update((x) => ({ ...x, name: t.slice(0, 20) }))}
+            value={name}
+            onChangeText={(t) => setName(t.slice(0, 20))}
+            onBlur={() => name !== p.name && update((x) => ({ ...x, name }))}
             placeholder="e.g. Jules"
             placeholderTextColor={c.inkSoft}
             style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: radius.small, padding: 12, fontSize: size.body, fontFamily: font.regular, color: c.ink, minHeight: 48 }}

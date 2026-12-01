@@ -3,9 +3,9 @@ import type { DrillId, Step, TeachStep } from './content/types';
 import { DRILL_IDS } from './content/types';
 import { units } from './content/index';
 import {
-  findLesson, findUnit, isQuestion, lessonDone, lessonKeys, pathUnits, stepForKey, unitIndex, drillUnlocked, PASS_MARK,
+  findLesson, findUnit, isQuestion, TABLE_KINDS, lessonDone, lessonKeys, pathUnits, stepForKey, unitIndex, drillUnlocked, PASS_MARK,
 } from './content/curriculum';
-import { generate, type Question } from './engine/drills';
+import { generate } from './engine/drills';
 import { makeRng, shuffle, type Rng } from './engine/cards';
 import { dueKeys } from './srs';
 import type { Progress } from './progress';
@@ -76,8 +76,6 @@ function pickReview(p: Progress, pool: string[], n: number, rng: Rng): string[] 
   return [...due, ...rest].slice(0, n);
 }
 
-const TABLE_KINDS = new Set(['teach', 'table', 'bid', 'pickcard']);
-
 function expandSteps(lessonId: string, steps: Step[], rng: Rng): SessionItem[] {
   const out: SessionItem[] = [];
   steps.forEach((s, i) => {
@@ -99,12 +97,14 @@ export function lessonSession(p: Progress, lessonId: string, rng: Rng = Math.ran
   if (warm.length) {
     items.push(banner('Warm-up', 'Before something new, a quick look back at what you already know. Old skills stay sharp when you use them.'));
     items.push(...warm);
-    
   }
-  const all = expandSteps(lessonId, f.lesson.steps, rng);
-  const generated = (it: SessionItem) => it.key?.startsWith('drill:');
-  const table = all.filter((it) => TABLE_KINDS.has(it.step.kind) && !generated(it)).map((it) => ({ ...it, onTable: true }));
-  const quiz = all.filter((it) => !TABLE_KINDS.has(it.step.kind) || generated(it));
+  // authored teach/table/bid/pickcard steps happen at the table; questions and fresh drill hands are the check
+  const table: SessionItem[] = [];
+  const quiz: SessionItem[] = [];
+  for (const it of expandSteps(lessonId, f.lesson.steps, rng)) {
+    if (TABLE_KINDS.has(it.step.kind) && !it.key?.startsWith('drill:')) table.push({ ...it, onTable: true });
+    else quiz.push(it);
+  }
   items.push(...table);
   if (quiz.length) {
     items.push(banner('Check yourself', `Away from the table now. ${quiz.length} quick question${quiz.length === 1 ? '' : 's'} on what you just did. Anything you miss comes back in your reviews.`));
@@ -197,7 +197,6 @@ export function dueCount(p: Progress): number {
   return dueKeys(p).length;
 }
 
-export type { Question };
 
 /** Test out of a unit you haven't reached: same as its Final Test, passing marks the unit complete. */
 export function testOutSession(p: Progress, unitId: string, rng: Rng = Math.random): Session {

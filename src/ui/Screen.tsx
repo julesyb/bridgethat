@@ -1,18 +1,22 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { space, useTheme } from './theme';
+import { Header } from './Header';
 
-/** True inside a pushed sub-page that already handles the top inset. */
-export const InSubPage = createContext(false);
-
-export function Screen({ children, tabs = true }: { children: ReactNode; tabs?: boolean }) {
+/**
+ * A scrolling page. Tab pages have no header; pass `onBack` (and a title) for a pushed sub-page.
+ * The Header owns the top safe-area inset when there is one.
+ */
+export function Screen({ children, tabs = true, title, onBack }: { children: ReactNode; tabs?: boolean; title?: string; onBack?: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const sub = useContext(InSubPage);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: sub ? 6 : insets.top + 18, paddingHorizontal: space.page, paddingBottom: tabs ? 120 : 48 }}>
-      <View style={{ maxWidth: 600, width: '100%', alignSelf: 'center' }}>{children}</View>
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {onBack ? <Header title={title} onBack={onBack} /> : null}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: onBack ? 6 : insets.top + 18, paddingHorizontal: space.page, paddingBottom: tabs && !onBack ? 120 : 48 }}>
+        <View style={{ maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>{children}</View>
+      </ScrollView>
+    </View>
   );
 }

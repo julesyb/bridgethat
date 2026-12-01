@@ -2,13 +2,11 @@
 import { useState } from 'react';
 import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import { font, radius, size, useTheme } from './theme';
-import type { AuctionDisplay, DealDiagram } from '../content/types';
+import type { AuctionDisplay } from '../content/types';
 import {
-  type Card, type Suit, type Strain, SUITS, SUIT_SYMBOL, parseHand, rankLabel, hcp, suitCards, parseCall, bidRank, STRAINS, STRAIN_SYMBOL, callLabel, cardId,
+  type Card, type Suit, SUITS, SUIT_SYMBOL, isRed, parseHand, rankLabel, hcp, suitCards, parseCall, bidRank, STRAINS, STRAIN_SYMBOL, callLabel, cardId,
 } from '../engine/cards';
-import { Table } from './Table';
 
-const isRed = (s: Suit | Strain) => s === 'H' || s === 'D';
 
 export function SuitSym({ suit, size: s = 18 }: { suit: Suit; size?: number }) {
   const c = useTheme();
@@ -16,13 +14,13 @@ export function SuitSym({ suit, size: s = 18 }: { suit: Suit; size?: number }) {
 }
 
 /** A hand written out in four suit lines (used off the table, in quizzes). */
-export function HandView({ hand, compact, showHcp, label, style }: { hand: string; compact?: boolean; showHcp?: boolean; label?: string; style?: StyleProp<ViewStyle> }) {
+export function HandView({ hand, compact, showHcp, label, style }: { hand: string | Card[]; compact?: boolean; showHcp?: boolean; label?: string; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
   let cards: Card[] = [];
   try {
-    cards = parseHand(hand);
+    cards = typeof hand === 'string' ? parseHand(hand) : hand;
   } catch {
-    return <Text style={{ color: c.bad }}>{hand}</Text>;
+    return <Text style={{ color: c.bad }}>{String(hand)}</Text>;
   }
   const s = compact ? 15 : 20;
   return (
@@ -40,17 +38,6 @@ export function HandView({ hand, compact, showHcp, label, style }: { hand: strin
         );
       })}
       {showHcp ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>{hcp(cards)} high-card points</Text> : null}
-    </View>
-  );
-}
-
-/** Deal diagrams are drawn on the card table. */
-export function Diagram({ d }: { d: DealDiagram }) {
-  const c = useTheme();
-  return (
-    <View style={{ marginVertical: 10 }}>
-      <Table hands={{ N: d.N, E: d.E, S: d.S, W: d.W }} contract={d.contract} centerNote={d.lead} compactSides />
-      {d.caption ? <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.small, textAlign: 'center', marginTop: 6 }}>{d.caption}</Text> : null}
     </View>
   );
 }
@@ -171,10 +158,6 @@ export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisp
       </View>
     </View>
   );
-}
-
-export function CallChip({ call }: { call: string }) {
-  return <CallText call={call} size={20} />;
 }
 
 /** One playing card. */

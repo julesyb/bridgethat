@@ -10,7 +10,7 @@ import type { DrillId } from '../content/types';
 import { DRILL_INFO } from '../engine/drills';
 import { drillLesson, drillUnlocked } from '../content/curriculum';
 import { dueCount, type Difficulty } from '../session';
-import type { HomeAction } from './Home';
+import type { NavIntent } from '../nav';
 
 const GROUPS: { title: string; help: string; drills: DrillId[] }[] = [
   { title: 'Counting', help: 'The habits every good player has.', drills: ['hcp', 'balanced', 'tricksNeeded', 'winners'] },
@@ -21,7 +21,7 @@ const GROUPS: { title: string; help: string; drills: DrillId[] }[] = [
 
 const GLYPH: Record<string, string> = { Counting: '#', Bidding: '1♣', 'Card play': '♠', Scoring: '+' };
 
-export function Practice({ go }: { go: (a: HomeAction) => void }) {
+export function Practice({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
   const { p } = useProgress();
   const [count, setCount] = useState(10);

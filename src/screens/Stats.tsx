@@ -76,7 +76,7 @@ export function Stats({ openGlossary, openSettings }: { openGlossary?: () => voi
                 <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, flex: 1 }} numberOfLines={1}>{unit.number}. {unit.title}</Text>
                 <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{Math.round(m * 100)}%</Text>
               </View>
-              <Bar value={m} gold height={6} />
+              <Bar value={m} height={6} />
             </View>
           );
         })}

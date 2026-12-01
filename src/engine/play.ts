@@ -81,12 +81,12 @@ export function isOver(s: PlayState): boolean {
 }
 
 /** Cards already played (for bots that "remember"). */
-function playedCards(s: PlayState): Card[] {
+export function playedCards(s: PlayState): Card[] {
   return [...s.tricks.flatMap((t) => t.cards.map((p) => p.card)), ...s.trick.map((p) => p.card)];
 }
 
 /** Is `card` the highest unplayed card of its suit, excluding cards in `own`? */
-function isMaster(s: PlayState, card: Card, own: Hand): boolean {
+export function isMaster(s: PlayState, card: Card, own: Hand): boolean {
   const gone = playedCards(s);
   for (let r = card.rank + 1; r <= 14; r++) {
     const higher = { suit: card.suit, rank: r };

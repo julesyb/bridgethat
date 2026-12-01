@@ -3,6 +3,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type PathMode = 'deep' | 'quick';
+
+export const PATH_OPTIONS: { label: string; value: PathMode }[] = [
+  { label: 'Quick Start', value: 'quick' },
+  { label: 'Deep Dive', value: 'deep' },
+];
 export type ThemePref = 'system' | 'light' | 'dark';
 
 /** Spaced-repetition record for one question (Leitner box). */
@@ -145,9 +150,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  // Save shortly after changes settle, so a burst of updates is one write.
   useEffect(() => {
     if (!loaded.current) return;
-    AsyncStorage.setItem(KEY, JSON.stringify(p)).catch(() => {});
+    const t = setTimeout(() => AsyncStorage.setItem(KEY, JSON.stringify(p)).catch(() => {}), 400);
+    return () => clearTimeout(t);
   }, [p]);
 
   const update = useCallback((fn: (p: Progress) => Progress) => setP((old) => fn(old)), []);

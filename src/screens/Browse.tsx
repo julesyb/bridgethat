@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Screen } from '../ui/Screen';
-import { Card, Rich, Seg, Title } from '../ui/kit';
+import { Card, Rich, Seg } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
 import { glossary } from '../content/glossary';
 import { units } from '../content/index';
@@ -9,7 +9,7 @@ import { useProgress } from '../progress';
 import { lessonUnlocked, lessonDone } from '../content/curriculum';
 import { IconCheck, IconLock } from '../ui/icons';
 
-export function Browse({ openLesson }: { openLesson: (id: string) => void }) {
+export function Browse({ openLesson, onBack }: { openLesson: (id: string) => void; onBack: () => void }) {
   const c = useTheme();
   const { p } = useProgress();
   const [tab, setTab] = useState<'glossary' | 'lessons'>('glossary');
@@ -20,8 +20,7 @@ export function Browse({ openLesson }: { openLesson: (id: string) => void }) {
   }, [q]);
 
   return (
-    <Screen>
-      <Title plain="Browse" size={30} />
+    <Screen title="Glossary and lessons" onBack={onBack}>
       <View style={{ marginTop: 12, marginBottom: 12 }}>
         <Seg options={[{ label: 'GLOSSARY', value: 'glossary' as const }, { label: 'ALL LESSONS', value: 'lessons' as const }]} value={tab} onChange={setTab} />
       </View>
@@ -48,7 +47,7 @@ export function Browse({ openLesson }: { openLesson: (id: string) => void }) {
         units.map((u) => (
           <View key={u.id} style={{ marginBottom: 14 }}>
             <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.inkSoft, marginBottom: 6, marginTop: 8 }}>
-              Unit {u.number} · {u.title}
+              Module {u.number} · {u.title}
             </Text>
             <Card pad={4}>
               {u.lessons.map((l, i) => {
