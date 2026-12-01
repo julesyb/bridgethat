@@ -35,7 +35,7 @@ type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
   | { type: 'play'; setup?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }
-  | { type: 'room'; code: string; host: boolean; name: string }
+  | { type: 'room'; code: string; host: boolean; name: string; expect?: number }
   | { type: 'glossary' }
   | { type: 'settings' }
   | null;
@@ -44,6 +44,8 @@ function Main() {
   const c = useTheme();
   const { p, update } = useProgress();
   const [page, setPage] = useState<Page>('home');
+  /** a game PIN from a shared link, for someone who hasn't told us their name yet */
+  const [linkPin, setLinkPin] = useState<string | undefined>();
   const [overlay, setOverlay] = useState<Overlay>(null);
 
   useEffect(() => {
@@ -97,7 +99,11 @@ function Main() {
   useEffect(() => {
     const handle = (url?: string | null) => {
       const table = url?.match(/\/r\/(\d{6})/);
-      if (table) return setOverlay({ type: 'room', code: table[1], host: false, name: p.name });
+      if (table) {
+        if (p.name) return setOverlay({ type: 'room', code: table[1], host: false, name: p.name });
+        setLinkPin(table[1]);
+        return setPage('friends');
+      }
       const ch = url ? parseChallenge(url) : null;
       if (ch) openChallenge(ch);
     };
@@ -126,7 +132,7 @@ function Main() {
       return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
     if (overlay?.type === 'results') return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
     if (overlay?.type === 'play') return <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} onExit={() => setOverlay(null)} />;
-    if (overlay?.type === 'room') return <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} onExit={() => setOverlay(null)} />;
+    if (overlay?.type === 'room') return <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} onExit={() => setOverlay(null)} />;
     if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
     if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
     return null;
@@ -144,7 +150,7 @@ function Main() {
       {page === 'home' && <Home go={go} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
       {page === 'computer' && <ComputerSetup go={go} onBack={home} />}
-      {page === 'friends' && <Friends onBack={home} onRoom={(code, host, name) => setOverlay({ type: 'room', code, host, name })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
+      {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
       {page === 'me' && <Stats onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
     </FadeIn>
   );

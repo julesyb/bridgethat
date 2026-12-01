@@ -24,7 +24,7 @@ import { useProgress } from '../progress';
 const SEAT_ORDER: Seat[] = ['S', 'W', 'N', 'E'];
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-export function RoomScreen({ code, host, name, onExit }: { code: string; host: boolean; name: string; onExit: () => void }) {
+export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void }) {
   const c = useTheme();
   const { p } = useProgress();
   const me = useMemo<Player>(() => ({ id: newId(), name: name || (host ? 'Host' : 'Guest'), host, joinedAt: Date.now() }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,23 +122,26 @@ export function RoomScreen({ code, host, name, onExit }: { code: string; host: b
 
   // ---------- waiting room ----------
   if (!st || !setup) {
+    const friendsIn = Math.max(0, people.length - 1);
+    // guests sit West, East, then North in the order they join; seats past the invite count are robots
+    const invited = (seat: Seat) => (['W', 'E', 'N'] as Seat[]).indexOf(seat) < (host ? expect : 3);
     const share = async () => {
-      const r = await shareOrCopy(`Join my bridge table on Bridge That. Code: ${code}\nhttps://bridgethat.app/r/${code}`);
+      const r = await shareOrCopy(`Come join us in Bridge That.\nhttps://bridgethat.app/r/${code}\n(Game PIN ${code})`);
       if (r === 'copied') setNote('Copied. Paste it into a message to your friends.');
     };
     return (
       <Screen title="Waiting room" onBack={onExit}>
         <Card pad={24} style={{ alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>Table code</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>Game PIN</Text>
           <Text accessibilityLabel={`Table code ${code.split('').join(' ')}`} style={{ fontFamily: font.bold, fontSize: 48, letterSpacing: 10, color: c.ink, marginVertical: 6 }}>
             {code}
           </Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' ? c.bad : c.inkSoft, textAlign: 'center' }}>
-            {status === 'connecting' ? 'Connecting...' : status === 'error' ? "Can't reach the table. Check your internet and try again." : host ? 'Friends join from Play with friends, using this code.' : 'Connected. Waiting for the host to start.'}
+            {status === 'connecting' ? 'Connecting...' : status === 'error' ? "Can't reach the table. Check your internet and try again." : host ? (friendsIn >= expect ? "Everyone's here." : `${friendsIn} of ${expect} ${expect === 1 ? 'friend' : 'friends'} here. They join from Play with friends with this PIN.`) : 'Connected. Waiting for the host to start.'}
           </Text>
           {host ? (
             <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
-              <Btn title="Share the code" kind="ghost" onPress={share} />
+              <Btn title="Share" kind="ghost" onPress={share} />
               {note ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.good, textAlign: 'center', marginTop: 8 }}>{note}</Text> : null}
             </View>
           ) : null}
@@ -155,11 +158,11 @@ export function RoomScreen({ code, host, name, onExit }: { code: string; host: b
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: who ? c.ink : c.inkSoft }}>
-                    {who ? `${who.name}${who.id === me.id ? ' (you)' : ''}` : 'Waiting for a friend'}
+                    {who ? `${who.name}${who.id === me.id ? ' (you)' : ''}` : invited(seat) ? 'Waiting for a friend' : 'Robot'}
                   </Text>
                   <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
                     {SEAT_NAME[seat]} {'·'} {seat === 'S' ? 'declarer' : seat === 'N' ? 'partner (dummy)' : 'defender'}
-                    {who ? '' : ' · a robot plays if empty'}
+                    {who ? '' : invited(seat) ? ' · a robot plays if they don\u2019t come' : ''}
                   </Text>
                 </View>
               </View>
@@ -168,7 +171,7 @@ export function RoomScreen({ code, host, name, onExit }: { code: string; host: b
         </Card>
         {host ? (
           <View style={{ marginTop: 20 }}>
-            <Btn title="Everyone's here: play" disabled={status !== 'live'} onPress={start} />
+            <Btn title={friendsIn >= expect ? 'Play' : 'Play now, robots fill in'} disabled={status !== 'live'} onPress={start} />
           </View>
         ) : null}
       </Screen>
