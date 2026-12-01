@@ -22,7 +22,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The basic rule",
-          body: "With **12 or more HCP**, open the bidding. With 12 to 21, you'll usually open one of a suit; a few special hands get other openings, which this unit covers one by one.",
+          body: "With **12 or more HCP**, open the bidding. With 12 to 21, you'll usually open one of a suit; a few special hands get other openings, which this module covers one by one.",
           tip: "12+ HCP: open.",
         },
         {
@@ -78,7 +78,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Weaker hands with long suits",
-          body: "What about a weak hand with a really long suit? Those have their own openings at a higher level (weak twos and preempts), coming later in this unit. For now: fewer than 12 and no Rule of 20, pass.",
+          body: "What about a weak hand with a really long suit? Those have their own openings at a higher level (weak twos and preempts), coming later in this module. For now: fewer than 12 and no Rule of 20, pass.",
         },
         {
           kind: 'mcq',
@@ -353,7 +353,7 @@ export const unit: Unit = {
           hand: "AQ4.KJ6.AJ73.K82",
           auction: { dealer: 'S', calls: ['?'] },
           answer: '1D',
-          explain: "18 HCP balanced is too strong for 1NT. Open your longer minor, 1♦, and show the extra strength later (by jumping in notrump, unit 6). 1NT would undersell the hand.",
+          explain: "18 HCP balanced is too strong for 1NT. Open your longer minor, 1♦, and show the extra strength later (by jumping in notrump, module 6). 1NT would undersell the hand.",
         },
         {
           kind: 'teach',
@@ -367,7 +367,7 @@ export const unit: Unit = {
           auction: { dealer: 'S', calls: ['?'] },
           answer: '1NT',
           accept: ['1H'],
-          explain: "15 HCP, 5-3-3-2: in this course, 1NT. Partner has ways to find a heart fit after 1NT (unit 5). 1♥ is also played by many partnerships, so it's accepted, but agree it with your partner.",
+          explain: "15 HCP, 5-3-3-2: in this course, 1NT. Partner has ways to find a heart fit after 1NT (module 5). 1♥ is also played by many partnerships, so it's accepted, but agree it with your partner.",
         },
         {
           kind: 'truefalse',
@@ -461,7 +461,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The gap: 18-19 balanced",
-          body: "Balanced hands now have a home at every strength except 18-19. With those, open one of a suit and jump in notrump on your next turn (unit 6).\n- 15-17: 1NT\n- 18-19: one of a suit, then jump\n- 20-21: 2NT\n- 22+: 2♣",
+          body: "Balanced hands now have a home at every strength except 18-19. With those, open one of a suit and jump in notrump on your next turn (module 6).\n- 15-17: 1NT\n- 18-19: one of a suit, then jump\n- 20-21: 2NT\n- 22+: 2♣",
         },
         {
           kind: 'bid',
@@ -591,7 +591,7 @@ export const unit: Unit = {
           kind: 'number',
           prompt: "Partner opens a weak 2♥ and you hold 14 HCP. What's the most HCP your side can have?",
           answer: 24,
-          explain: "A weak two is at most 10, and 10 + 14 = 24. On HCP alone, that's short of the 25 or so for game. But HCP aren't the whole story: with a fit, partner's long suit and your aces and kings (controls) can still produce ten tricks. That's why responder has 2NT to ask about opener's hand (unit 5). Adding 14 to an opening bid's 12+ is the slip: weak twos are weak.",
+          explain: "A weak two is at most 10, and 10 + 14 = 24. On HCP alone, that's short of the 25 or so for game. But HCP aren't the whole story: with a fit, partner's long suit and your aces and kings (controls) can still produce ten tricks. That's why responder has 2NT to ask about opener's hand (module 5). Adding 14 to an opening bid's 12+ is the slip: weak twos are weak.",
         },
       ],
     },
@@ -643,7 +643,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The Rule of 2-3-4",
-          body: "A conservative starting guide to how much you can overbid by. A side is **vulnerable** when penalties for going down are bigger (you met this in unit 3). You can expect to go down by at most:\n- 2 tricks if you're vulnerable and they're not\n- 3 tricks at equal vulnerability\n- 4 tricks if you're not vulnerable and they are",
+          body: "A conservative starting guide to how much you can overbid by. A side is **vulnerable** when penalties for going down are bigger (you met this in module 3). You can expect to go down by at most:\n- 2 tricks if you're vulnerable and they're not\n- 3 tricks at equal vulnerability\n- 4 tricks if you're not vulnerable and they are",
           tip: "Less risk, more nerve: 2 bad, 3 equal, 4 good.",
         },
         {

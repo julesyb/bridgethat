@@ -942,7 +942,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Every one is optional',
-          body: 'None of the conventions in this unit is required. Plain SAYC with Stayman and transfers plays perfectly well. Add things only when you both want them.',
+          body: 'None of the conventions in this module is required. Plain SAYC with Stayman and transfers plays perfectly well. Add things only when you both want them.',
         },
         {
           kind: 'teach',
@@ -995,7 +995,7 @@ export const unit: Unit = {
           kind: 'truefalse',
           statement: 'If you forget a convention during an auction, you can explain to partner at the table.',
           answer: false,
-          explain: 'You may not communicate with partner except through calls and plays. Remarks to partner would be unauthorized information (see the laws unit).',
+          explain: 'You may not communicate with partner except through calls and plays. Remarks to partner would be unauthorized information (see the laws module).',
         },
       ],
     },

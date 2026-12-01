@@ -145,7 +145,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Jump to game: long trumps, few points',
-          body: "1♥-4♥ sounds strong but isn't. It shows **5+ trumps, a shapely hand and under 10 HCP**. You expect to make a lot of tricks by ruffing, and you jam the opponents' bidding before they find their own fit. With a strong hand and support, you go slower (Jacoby 2NT, later in this unit).",
+          body: "1♥-4♥ sounds strong but isn't. It shows **5+ trumps, a shapely hand and under 10 HCP**. You expect to make a lot of tricks by ruffing, and you jam the opponents' bidding before they find their own fit. With a strong hand and support, you go slower (Jacoby 2NT, later in this module).",
         },
         {
           kind: 'bid',
@@ -325,7 +325,7 @@ export const unit: Unit = {
           statement: 'You opened 1♥ with a minimum and partner responded 2♣. You may pass if you like clubs.',
           auction: { dealer: 'S', calls: ['1H', 'P', '2C', 'P', '?'] },
           answer: false,
-          explain: "False. A new suit by responder is forcing for one round, so you must bid again, even with a minimum. In SAYC it's not a game force, though: after your rebid, the partnership can still stop below game. (The game-forcing version is the 2/1 system, an optional convention in unit 13.)",
+          explain: "False. A new suit by responder is forcing for one round, so you must bid again, even with a minimum. In SAYC it's not a game force, though: after your rebid, the partnership can still stop below game. (The game-forcing version is the 2/1 system, an optional convention in module 13.)",
         },
         {
           kind: 'teach',

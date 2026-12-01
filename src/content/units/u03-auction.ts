@@ -22,7 +22,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "What a bid says",
-          body: "A bid has a **level** (1 to 7) and a **strain** (♣, ♦, ♥, ♠ or NT). The level is tricks over book, as you saw in unit 1, so 2♦ means 8 tricks with diamonds as trumps.",
+          body: "A bid has a **level** (1 to 7) and a **strain** (♣, ♦, ♥, ♠ or NT). The level is tricks over book, as you saw in module 1, so 2♦ means 8 tricks with diamonds as trumps.",
         },
         {
           kind: 'teach',
@@ -126,7 +126,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Double",
-          body: "You may **double** (X) the opponents' most recent bid. If it becomes the contract, the scores for making or failing go up. You can't double your own side's bid. (Very often a double is used to send a message instead, called a takeout double; that's unit 7.)",
+          body: "You may **double** (X) the opponents' most recent bid. If it becomes the contract, the scores for making or failing go up. You can't double your own side's bid. (Very often a double is used to send a message instead, called a takeout double; that's module 7.)",
         },
         {
           kind: 'truefalse',
@@ -520,7 +520,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The catch: doubles',
-          body: 'All of this assumes nobody doubles. Opponents who sense a bad contract can double, and then undertricks get expensive fast. The Doubled and Redoubled lesson in unit 11 covers that.',
+          body: 'All of this assumes nobody doubles. Opponents who sense a bad contract can double, and then undertricks get expensive fast. The Doubled and Redoubled lesson in module 11 covers that.',
         },
         {
           kind: 'number',
@@ -619,7 +619,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Mistakes happen",
-          body: "If someone bids out of turn or makes a bid that's too low to be legal, don't panic or argue. At a club, call the **director**, who knows the laws and will sort it out. At home, correct it politely. Unit 12 covers the details.",
+          body: "If someone bids out of turn or makes a bid that's too low to be legal, don't panic or argue. At a club, call the **director**, who knows the laws and will sort it out. At home, correct it politely. Module 12 covers the details.",
         },
       ],
     },

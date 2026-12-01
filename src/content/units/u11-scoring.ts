@@ -17,7 +17,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The scoresheet throws a party',
-          body: 'You met trick scores, game bonuses and undertricks back in unit 3. Now the big ones: bid 12 or 13 tricks and make them, and you collect the biggest bonuses in the game. This is why the slam unit worked so hard on finding them.',
+          body: 'You met trick scores, game bonuses and undertricks back in module 3. Now the big ones: bid 12 or 13 tricks and make them, and you collect the biggest bonuses in the game. This is why the slam module worked so hard on finding them.',
         },
         {
           kind: 'teach',
@@ -84,7 +84,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Raising the stakes',
-          body: "When the opponents reach a contract you expect to beat, a double can say: \"I'll take the money.\" This is a **penalty double**. (Low-level doubles of an opening bid are takeout doubles, as you saw in the competitive unit. Here we mean doubles of a final contract.)",
+          body: "When the opponents reach a contract you expect to beat, a double can say: \"I'll take the money.\" This is a **penalty double**. (Low-level doubles of an opening bid are takeout doubles, as you saw in the competitive module. Here we mean doubles of a final contract.)",
         },
         {
           kind: 'teach',

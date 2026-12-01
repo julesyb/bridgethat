@@ -35,7 +35,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "40 in the deck",
-          body: "Each suit has A K Q J = 10 HCP, so the whole deck has 40. That makes the average hand 10 HCP. A hand with 12 or more is better than average, and that's roughly what it takes to open the bidding (unit 4).",
+          body: "Each suit has A K Q J = 10 HCP, so the whole deck has 40. That makes the average hand 10 HCP. A hand with 12 or more is better than average, and that's roughly what it takes to open the bidding (module 4).",
         },
         {
           kind: 'number',
@@ -47,7 +47,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Why these numbers",
-          body: "The scale roughly tracks trick-taking power. An ace is a sure trick, a king usually needs the ace out of the way, a queen needs even more luck. It's not perfect (we'll refine it later in this unit), but it's fast and surprisingly accurate.",
+          body: "The scale roughly tracks trick-taking power. An ace is a sure trick, a king usually needs the ace out of the way, a queen needs even more luck. It's not perfect (we'll refine it later in this module), but it's fast and surprisingly accurate.",
         },
         {
           kind: 'number',
@@ -58,7 +58,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Teamwork",
-          body: "Your points alone don't decide the contract; your side's total does. As a guide, about 25 HCP between you and partner gives a good shot at a **game** contract with a big bonus. Unit 3 explains games.",
+          body: "Your points alone don't decide the contract; your side's total does. As a guide, about 25 HCP between you and partner gives a good shot at a **game** contract with a big bonus. Module 3 explains games.",
         },
         {
           kind: 'number',
@@ -201,7 +201,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Why it matters",
-          body: "Balanced hands have no short suit to ruff with, and they usually have some cards in every suit to stop the opponents running a long suit. That's why the notrump openings in unit 4 all require a balanced hand.",
+          body: "Balanced hands have no short suit to ruff with, and they usually have some cards in every suit to stop the opponents running a long suit. That's why the notrump openings in module 4 all require a balanced hand.",
         },
         {
           kind: 'mcq',

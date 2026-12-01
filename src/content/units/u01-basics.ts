@@ -151,7 +151,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Revokes",
-          body: "Failing to follow suit when you could have is a **revoke**. It usually costs your side tricks as a penalty, so slow down and check before you play a different suit. The exact rules are in the laws unit (unit 12).",
+          body: "Failing to follow suit when you could have is a **revoke**. It usually costs your side tricks as a penalty, so slow down and check before you play a different suit. The exact rules are in the laws module (module 12).",
         },
         {
           kind: 'pickcard',
@@ -277,7 +277,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "2. Auction",
-          body: "Players take turns making **bids**. A bid names how many tricks you'll try to win and which suit will be trumps (or notrump). Like any auction, each bid must be higher than the last. The final bid becomes the **contract**. Unit 3 covers the auction in detail.",
+          body: "Players take turns making **bids**. A bid names how many tricks you'll try to win and which suit will be trumps (or notrump). Like any auction, each bid must be higher than the last. The final bid becomes the **contract**. Module 3 covers the auction in detail.",
         },
         {
           kind: 'teach',
@@ -338,7 +338,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Declarer",
-          body: "The **declarer** is the player on the winning side who will play the hand. (Exactly which partner it is depends on the auction; unit 3 explains.) Declarer's job is to take enough tricks to make the contract.",
+          body: "The **declarer** is the player on the winning side who will play the hand. (Exactly which partner it is depends on the auction; module 3 explains.) Declarer's job is to take enough tricks to make the contract.",
         },
         {
           kind: 'teach',
@@ -438,7 +438,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The auction",
-          body: "South opens 1♠, suggesting spades. North likes spades and bids 3♠ to say so. South raises to 4♠, and three passes end the auction. You'll learn what each bid means in later units; for now, just follow the flow.",
+          body: "South opens 1♠, suggesting spades. North likes spades and bids 3♠ to say so. South raises to 4♠, and three passes end the auction. You'll learn what each bid means in later modules; for now, just follow the flow.",
           auction: { dealer: 'S', calls: ['1S', 'P', '3S', 'P', '4S', 'P', 'P', 'P'] },
         },
         {

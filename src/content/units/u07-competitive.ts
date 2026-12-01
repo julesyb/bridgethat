@@ -57,7 +57,7 @@ export const unit: Unit = {
           hand: '74.K5.AQJ963.Q82',
           auction: { dealer: 'E', calls: ['1S', '?'] },
           answer: '2D',
-          explain: "2♦. 12 HCP and a strong 6-card suit: plenty for the 2 level. Passing gives up on a good hand. 3♦ would be a jump overcall, which shows a weak hand (later in this unit).",
+          explain: "2♦. 12 HCP and a strong 6-card suit: plenty for the 2 level. Passing gives up on a good hand. 3♦ would be a jump overcall, which shows a weak hand (later in this module).",
         },
         {
           kind: 'bid',
@@ -1007,7 +1007,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Why it works',
-          body: "More trumps mean more tricks for you and more ruffs. And when your side has a big fit, the opponents usually do too, so even if you go down, they could often have made their contract. Going down one is cheap compared with letting them score a partscore (you saw that in Going Down, unit 3).",
+          body: "More trumps mean more tricks for you and more ruffs. And when your side has a big fit, the opponents usually do too, so even if you go down, they could often have made their contract. Going down one is cheap compared with letting them score a partscore (you saw that in Going Down, module 3).",
         },
         {
           kind: 'bid',
