@@ -32,7 +32,7 @@ export function TableButton({ label, onPress, active, children }: { label: strin
   );
 }
 
-export function TableHeader({ level, strain, doubled = 0, by, chips, onExit, exitLabel = 'Close', right }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; onExit: () => void; exitLabel?: string; right?: ReactNode }) {
+export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = 'Close', right }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -57,6 +57,17 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, onExit, exi
         </View>
         <View style={{ width: 70, alignItems: 'flex-end' }}>{right}</View>
       </View>
+      {score ? (
+        // the score pad: points for each side across the sitting, always in view
+        <View accessibilityLabel={`Score: we ${score.we}, they ${score.they}`} style={{ flexDirection: 'row', alignSelf: 'center', marginTop: 8, backgroundColor: '#FFFFFF', borderRadius: radius.card, overflow: 'hidden' }}>
+          {([['We', score.we], ['They', score.they]] as const).map(([label, n], i) => (
+            <View key={label} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingVertical: 6, paddingHorizontal: 16, borderLeftWidth: i ? 1 : 0, borderLeftColor: 'rgba(11,11,13,0.12)' }}>
+              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: '#565962' }}>{label}</Text>
+              <Text style={{ fontFamily: font.number, fontSize: size.heading, color: i ? '#111114' : c.cardBack }}>{n}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {chips.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8 }}>
           {chips.map((ch) => (

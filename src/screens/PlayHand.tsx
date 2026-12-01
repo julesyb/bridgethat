@@ -44,8 +44,9 @@ export function PlayHand({ onExit, initial, people = [], level, coached = false 
   const next = () =>
     setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh: bidFirst ? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null }));
   /** running total for this sitting, in points for your side */
-  const [session, setSession] = useState({ total: 0, hands: 0 });
-  const scored = (n: number) => setSession((x) => ({ total: x.total + n, hands: x.hands + 1 }));
+  /** the score pad for this sitting: points go in the We or They column, like a bridge score sheet */
+  const [session, setSession] = useState<Session>({ we: 0, they: 0, hands: 0 });
+  const scored = (n: number) => setSession((x) => ({ we: x.we + Math.max(0, n), they: x.they + Math.max(0, -n), hands: x.hands + 1 }));
   const restart = (setup?: PlaySetup) => (setup ? setGame((g) => ({ ...g, id: g.id + 1, setup })) : next());
   if (!game.setup)
     return (
@@ -65,7 +66,7 @@ const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
 export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
 export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
 
-function Game({ setup, people, level: fixedLevel, coached, session, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; coached: boolean; session: { total: number; hands: number }; onScored: (n: number) => void; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
+function Game({ setup, people, level: fixedLevel, coached, session, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; coached: boolean; session: Session; onScored: (n: number) => void; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
@@ -190,14 +191,14 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
           doubled={setup.doubled ?? 0}
           by={defending ? SEAT_NAME[declarer] : setup.turned ? "you, from partner's seat" : 'you'}
           onExit={onExit}
+          score={p.showScore ? { we: session.we, they: session.they } : undefined}
           chips={[
             ...(setup.board ? [{ text: `Board ${setup.board}` }] : setup.daily ? [{ text: "Today's hand" }] : []),
             { text: defending ? (setup.vul ? 'They are vulnerable' : 'They are not vulnerable') : setup.vul ? 'Vulnerable' : 'Not vulnerable' },
             ...(setup.challenge ? [{ text: `Challenge from ${setup.challenge.name ?? 'a friend'}` }] : []),
             ...(p.showScore && phase === 'play'
               ? [
-                  { text: `Us ${defending ? st.defenderTricks : st.declarerTricks}  \u00b7  Them ${defending ? st.declarerTricks : st.defenderTricks}`, strong: true },
-                  ...(session.hands ? [{ text: `Total ${signed(session.total)}` }] : []),
+                  { text: `Tricks: us ${defending ? st.defenderTricks : st.declarerTricks}, them ${defending ? st.declarerTricks : st.defenderTricks}` },
                 ]
               : []),
           ]}
@@ -357,6 +358,13 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
   );
 }
 
+/** The score pad for a sitting: total points for your side (We) and the other side (They). */
+interface Session {
+  we: number;
+  they: number;
+  hands: number;
+}
+
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 /** Points for your side on a finished hand (negative when the other side scores). */
@@ -366,7 +374,7 @@ function ourScore(setup: PlaySetup, declarerTricks: number): number {
 }
 
 /** The end of a hand: a clean full screen with the result, three numbers, and one clear next step. */
-function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, onReplay, onNew, onExit }: { setup: PlaySetup; final: PlayState; name: string; session: { total: number; hands: number }; chooseRobots?: boolean; onDebrief?: () => void; onReplay: () => void; onNew: () => void; onExit: () => void }) {
+function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, onReplay, onNew, onExit }: { setup: PlaySetup; final: PlayState; name: string; session: Session; chooseRobots?: boolean; onDebrief?: () => void; onReplay: () => void; onNew: () => void; onExit: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState('');
@@ -393,7 +401,7 @@ function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, on
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   const numbers: [string, string][] = [
     ['Tricks', String(ourTricks)],
-    ...(p.showScore ? ([['This hand', signed(score)], ['Total', signed(session.total)]] as [string, string][]) : []),
+    ...(p.showScore ? ([['This hand', signed(score)], ['We', String(session.we)], ['They', String(session.they)]] as [string, string][]) : []),
   ];
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
