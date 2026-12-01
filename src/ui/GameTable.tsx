@@ -332,11 +332,22 @@ export function GameTable(p: GameTableProps) {
   const sideH = H * 0.42;
   const tw = trickCard.w;
   const th = trickCard.h;
+  // the trick sits in the open space between the side hands; a face-up side dummy is wider than a column of backs,
+  // so the trick shifts and tightens to keep clear of it
+  const sideWidth = (seat: Seat) => {
+    if (!p.faceUp[seat]) return small.h * 0.75 + 24;
+    const longest = Math.max(1, ...(['S', 'H', 'D', 'C'] as const).map((st) => suitCards(p.hands[seat], st).length));
+    return (size.body + 2) * 0.62 * (2 * longest + 1) + 24 + 24;
+  };
+  const leftEdge = sideWidth('W');
+  const rightEdge = W - sideWidth('E');
+  const tcx = (leftEdge + rightEdge) / 2;
+  const spread = Math.max(1.15, Math.min(1.7, (rightEdge - leftEdge) / 2 / tw));
   const pos: Record<Seat, { x: number; y: number }> = {
-    N: { x: W / 2 - tw / 2, y: cy - th * 1.08 },
-    S: { x: W / 2 - tw / 2, y: cy + th * 0.08 },
-    W: { x: W / 2 - tw * 1.7, y: cy - th * 0.5 },
-    E: { x: W / 2 + tw * 0.7, y: cy - th * 0.5 },
+    N: { x: tcx - tw / 2, y: cy - th * 1.08 },
+    S: { x: tcx - tw / 2, y: cy + th * 0.08 },
+    W: { x: tcx - tw * spread, y: cy - th * 0.5 },
+    E: { x: tcx + tw * (spread - 1), y: cy - th * 0.5 },
   };
   /** where a card comes from when it wasn't in a visible fan: the seat's edge of the table */
   const edge: Record<Seat, Box> = {
