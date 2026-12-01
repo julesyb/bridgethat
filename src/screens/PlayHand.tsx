@@ -18,7 +18,7 @@ import { LEVELS, robotCard, type Level } from '../engine/robots';
 import { duplicateScore, contractLabel } from '../engine/scoring';
 import { liveCount, tipFor, canClaimAll, playOutPerfectly, type Decision, type LiveCount } from '../engine/coach';
 import { challengeUrl } from '../engine/challenge';
-import { freshDeal, randomSetup, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { freshDeal, randomSetup, rotate, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
 import { addXp, recordResult, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
@@ -169,10 +169,8 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
 
   if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
 
-  // when partner declared, the table was turned so declarer sits at the bottom; seats keep their true compass names
-  const trueSeat = (seat: Seat): Seat => (setup.turned ? ({ N: 'S', S: 'N', E: 'W', W: 'E' } as const)[seat] : seat);
-  const nameOf = (seat: Seat): string => SEAT_NAME[trueSeat(seat)];
-  const avatarFor = (seat: Seat) => (trueSeat(seat) === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[trueSeat(seat)]);
+  const nameOf = (seat: Seat): string => SEAT_NAME[seat];
+  const avatarFor = (seat: Seat) => (seat === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[seat]);
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((seat) => [toScreen(seat, viewer), rec[seat]])) as Record<Seat, T>;
   const seats = screen({
     N: { name: nameOf('N'), avatar: avatarFor('N') },
@@ -180,8 +178,8 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
     E: { name: nameOf('E'), avatar: avatarFor('E') },
     W: { name: nameOf('W'), avatar: avatarFor('W') },
   });
-  // your own hand, plus dummy once the opening lead is made
-  const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen(dummy, viewer)]: true } : {}) };
+  // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
+  const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(declarer === 'N' ? { [toScreen('N', viewer)]: true } : {}), ...(dummyDown ? { [toScreen(dummy, viewer)]: true } : {}) };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
@@ -347,8 +345,8 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
       <Rich
         text={
           setup.strain === 'NT'
-            ? `West has led and dummy is down. Before you play a card, count.\n\nYou need **${need} tricks**. Sure winners (top cards you can cash right now): **${total}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${w[s]}`).join(', ')}). ${total >= need ? 'Enough on top: take them safely and don\u2019t give the lead away needlessly.' : `You need ${need - total} more. Which suit can you set up, and do you have the entries to reach it?`}`
-            : `West has led and dummy is down. In a suit contract, count **losers**.\n\nYou can afford **${canLose}**. Quick count, top three cards of each suit: **${losers}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${l[s]}`).join(', ')}). ${losers <= canLose ? 'Within budget: draw trumps when it\u2019s safe and take your tricks.' : `That's ${losers - canLose} too many. Look for losers to ruff in dummy, to throw on extra winners, or a finesse.`}`
+            ? `${setup.declarer === 'N' ? 'East' : 'West'} has led and dummy is down. Before you play a card, count.\n\nYou need **${need} tricks**. Sure winners (top cards you can cash right now): **${total}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${w[s]}`).join(', ')}). ${total >= need ? 'Enough on top: take them safely and don\u2019t give the lead away needlessly.' : `You need ${need - total} more. Which suit can you set up, and do you have the entries to reach it?`}`
+            : `${setup.declarer === 'N' ? 'East' : 'West'} has led and dummy is down. In a suit contract, count **losers**.\n\nYou can afford **${canLose}**. Quick count, top three cards of each suit: **${losers}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${l[s]}`).join(', ')}). ${losers <= canLose ? 'Within budget: draw trumps when it\u2019s safe and take your tricks.' : `That's ${losers - canLose} too many. Look for losers to ruff in dummy, to throw on extra winners, or a finesse.`}`
         }
         style={{ fontSize: size.small, marginTop: 6 }}
       />
@@ -397,7 +395,7 @@ function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, on
     const url = challengeUrl(
       reply && ch
         ? { ...ch, reply: { tricks: final.declarerTricks, name } }
-        : { deal: setup.deal, level: setup.level, strain: setup.strain, tricks: final.declarerTricks, name },
+        : { deal: setup.declarer === 'N' ? rotate(setup.deal) : setup.deal, level: setup.level, strain: setup.strain, tricks: final.declarerTricks, name },
     );
     const msg = reply
       ? `I took ${final.declarerTricks} tricks on your Bridge That deal: ${url}`
@@ -426,7 +424,7 @@ function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, on
             <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
             {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
           </Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center' }}>by {SEAT_NAME[setup.turned ? 'N' : setup.declarer ?? 'S']}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center' }}>by {SEAT_NAME[setup.declarer ?? 'S']}</Text>
           <Text style={{ fontFamily: font.display, fontSize: size.title + 4, color: good ? c.primary : c.ink, textAlign: 'center', marginTop: 14 }}>
             {/* standard result notation: = made exactly, +1 an overtrick, \u22122 down two */}
             {made ? (final.declarerTricks > need ? `+${final.declarerTricks - need}` : '=') : `\u2212${need - final.declarerTricks}`}

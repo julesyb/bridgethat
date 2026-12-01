@@ -16,8 +16,6 @@ export interface PlaySetup {
   /** the bidding that led here, with the seats as dealt (before any turning) */
   auction?: Auction;
   board?: number;
-  /** partner won the contract, so the table was turned and you play from partner's seat */
-  turned?: boolean;
   /** set to the date for Today's hand */
   daily?: string;
   /** set when this deal came from a friend's challenge link */
@@ -30,7 +28,8 @@ export function vulFor(deal: Deal): boolean {
 }
 
 /** Turn the table halfway round so the declaring hand is South (you always sit South). */
-function rotate(d: Deal): Deal {
+/** Turn the deal halfway round: North's cards to South, East's to West. Used so a challenge link always has declarer in South. */
+export function rotate(d: Deal): Deal {
   return { N: d.S, E: d.W, S: d.N, W: d.E };
 }
 
@@ -59,17 +58,16 @@ export function freshDeal(board: number = 1 + Math.floor(Math.random() * 16)): F
 export function setupFromAuction(f: FreshDeal, a: Auction): PlaySetup | null {
   const c = contractOf(a);
   if (!c) return null;
-  const turned = c.declarer === 'N';
+  // seats never move: South is always you. When North declares you play North's cards and your own hand is dummy.
   return {
-    deal: turned ? rotate(f.deal) : f.deal,
+    deal: f.deal,
     level: c.level,
     strain: c.strain,
     doubled: c.doubled,
-    declarer: turned ? 'S' : c.declarer,
+    declarer: c.declarer,
     vul: isVulnerable(f.board, sideOf(c.declarer)),
     auction: a,
     board: f.board,
-    turned,
   };
 }
 

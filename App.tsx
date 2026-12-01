@@ -7,6 +7,7 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '
 import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight';
 import { FadeIn } from './src/ui/motion';
 import { GameMode } from './src/ui/GameMode';
+import { useLayout } from './src/ui/layout';
 import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
@@ -171,7 +172,9 @@ function Themed() {
   const { p, ready } = useProgress();
   const scheme = useColorScheme();
   const isDark = p.theme === 'dark' || (p.theme === 'system' && scheme === 'dark');
-  const scale = p.textScale ?? 1;
+  // tablets and desktops get a step larger text on top of the player's own text-size setting
+  const { big, huge } = useLayout();
+  const scale = (p.textScale ?? 1) * (huge ? 1.35 : big ? 1.2 : 1);
   // A new palette object whenever colors or text size change re-renders every themed component, which re-reads `size`.
   const palette = useMemo(() => {
     applyTextScale(scale);

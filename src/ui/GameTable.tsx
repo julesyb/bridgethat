@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
 import { Avatar } from './Avatar';
+import { useLayout } from './layout';
 import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId } from '../engine/cards';
 
 export interface SeatInfo {
@@ -213,6 +214,7 @@ function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
 
 export function GameTable(p: GameTableProps) {
   const c = useTheme();
+  const { short, big: bigScreen } = useLayout();
   const [box, setBox] = useState({ w: 360, h: 600 });
   const onLayout = (e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const W = box.w;
@@ -226,8 +228,9 @@ export function GameTable(p: GameTableProps) {
     const w = Math.min(max, W / perWidth, H / perHeight / 1.4);
     return { w, h: w * 1.4 };
   };
-  const big = fit(6.2, 5.4, 110);
-  const small = fit(9.5, 7.5, 72);
+  // a phone held sideways gives the hands more of the height; tablets and desktops let cards grow larger
+  const big = fit(6.2, short ? 3.3 : 5.4, bigScreen ? 140 : 110);
+  const small = fit(9.5, short ? 5 : 7.5, bigScreen ? 92 : 72);
   const bottom0 = 12 + (p.bottomInset ?? 0);
 
   const nTop = 14;
@@ -235,12 +238,14 @@ export function GameTable(p: GameTableProps) {
 
   // dummy's size comes first (a share of the height), then the trick fits in the space left
   // dummy is a row like your own hand, a little smaller
-  const dW = Math.max(40, Math.min(big.w * 0.82, (H * 0.16) / 1.4));
+  const dW = Math.max(36, Math.min(big.w * 0.82, (H * (short ? 0.24 : 0.16)) / 1.4));
   const dH = dW * 1.4;
-  const northBottom = nTop + (p.faceUp.N ? dH * 1.18 : small.h * 0.8) + 44;
-  const handTop = H - bottom0 - sFanH - 40;
+  // sideways, the seat chips sit beside the hands instead of under or over them
+  const chipH = short ? 0 : 44;
+  const northBottom = nTop + (p.faceUp.N ? dH * 1.18 : small.h * 0.8) + chipH;
+  const handTop = H - bottom0 - sFanH - (short ? 0 : 40);
   const avail = Math.max(120, handTop - northBottom);
-  const tFit = fit(6.5, 5, 100);
+  const tFit = fit(6.5, 5, bigScreen ? 128 : 100);
   const trickW = Math.min(tFit.w, avail / 2.3 / 1.4);
   const trickCard = { w: trickW, h: trickW * 1.4 };
   const cy = northBottom + avail / 2;
@@ -373,8 +378,13 @@ export function GameTable(p: GameTableProps) {
       {/* North: dummy face up once it's down, otherwise backs */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
         {p.faceUp.N ? fan('N', p.hands.N, dW, dH, W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
-        <SeatChip info={p.seats.N} turn={p.turn === 'N'} />
+        {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} />}
       </View>
+      {short ? (
+        <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: 12, top: nTop + 4, zIndex: 30 }}>
+          <SeatChip info={p.seats.N} turn={p.turn === 'N'} />
+        </View>
+      ) : null}
 
       {/* West and East: card backs down the sides */}
       {/* a side dummy uses the full height beside the table, from under the header to just above the seat chip */}
@@ -383,22 +393,27 @@ export function GameTable(p: GameTableProps) {
       <View style={{ position: 'absolute', left: 12, top: H * 0.24, alignItems: 'flex-start', gap: 8 }}>
         {p.faceUp.W ? null : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
-      <View style={{ position: 'absolute', left: 12, top: H * 0.24 + sideH + 14 }}>
+      <View style={{ position: 'absolute', left: short ? 12 + (p.faceUp.W ? sideCw : small.h * 0.75) + 8 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
         <SeatChip info={p.seats.W} turn={p.turn === 'W'} />
       </View>
       <View style={{ position: 'absolute', right: 12, top: H * 0.24, alignItems: 'flex-end' }}>
         {p.faceUp.E ? null : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
-      <View style={{ position: 'absolute', right: 12, top: H * 0.24 + sideH + 14 }}>
+      <View style={{ position: 'absolute', right: short ? 12 + (p.faceUp.E ? sideCw : small.h * 0.75) + 8 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
         <SeatChip info={p.seats.E} turn={p.turn === 'E'} />
       </View>
 
       {p.trick.length === 0 && p.center ? <View style={{ position: 'absolute', left: 0, right: 0, top: H / 2 - 40, alignItems: 'center' }}>{p.center}</View> : null}
 
       {/* You */}
+      {short ? (
+        <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: 12, bottom: bottom + sFanH * 0.35, zIndex: 30 }}>
+          <SeatChip info={p.seats.S} turn={p.turn === 'S'} />
+        </View>
+      ) : null}
       <View style={{ position: 'absolute', bottom, left: 0, right: 0, alignItems: 'center', gap: 4 }}>
-        <SeatChip info={p.seats.S} turn={p.turn === 'S'} />
-        {p.faceUp.S !== false ? fan('S', p.hands.S, big.w, big.h, W - 24, H - bottom - sFanH, true) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
+        {short ? null : <SeatChip info={p.seats.S} turn={p.turn === 'S'} />}
+        {p.faceUp.S !== false ? fan('S', p.hands.S, big.w, big.h, short ? W - 300 : W - 24, H - bottom - sFanH, true) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
       </View>
 
       {p.aboveHand ? (

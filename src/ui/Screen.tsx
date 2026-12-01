@@ -12,12 +12,13 @@ import { Header } from './Header';
 export function Screen({ children, tabs = true, title, onBack, wideContent }: { children: ReactNode; tabs?: boolean; title?: string; onBack?: () => void; wideContent?: boolean }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { wide } = useLayout();
+  const { wide, big } = useLayout();
+  const max = space.maxContent * (big ? 1.25 : 1);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {onBack ? <Header title={title} onBack={onBack} /> : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: onBack ? 6 : insets.top + 18, paddingHorizontal: space.page, paddingBottom: tabs && !onBack ? 120 : 48 }}>
-        <View style={{ maxWidth: wideContent && wide ? space.maxContent * 1.6 : space.maxContent, width: '100%', alignSelf: 'center', paddingTop: wide ? 24 : 0 }}>{children}</View>
+        <View style={{ maxWidth: wideContent && wide ? max * 1.6 : max, width: '100%', alignSelf: 'center', paddingTop: wide ? 24 : 0 }}>{children}</View>
       </ScrollView>
     </View>
   );
