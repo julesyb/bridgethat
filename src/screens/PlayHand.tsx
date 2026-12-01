@@ -15,7 +15,7 @@ import { dealUntil, hcp, SEAT_NAME, SUITS, SUIT_SYMBOL, sureWinners, tricksNeede
 import { chooseContract } from '../engine/bidding';
 import { newPlay, playCard, botCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { duplicateScore, contractLabel } from '../engine/scoring';
-import { liveCount, tipFor, type Decision, type LiveCount } from '../engine/coach';
+import { liveCount, tipFor, canClaimAll, playOutPerfectly, losersBySuit, type Decision, type LiveCount } from '../engine/coach';
 import { challengeUrl, type Challenge } from '../engine/challenge';
 import { addXp, useProgress } from '../progress';
 import { cue } from '../ui/feedback';
@@ -25,14 +25,30 @@ export interface PlaySetup {
   deal: Deal;
   level: number;
   strain: Strain;
+  /** whether declarer's side is vulnerable (changes the bonuses and penalties) */
+  vul: boolean;
   /** set when this deal came from a friend's challenge link */
   challenge?: Challenge;
 }
 
+/** Vulnerability derived from the cards, so a shared challenge deal is played at the same vulnerability. */
+export function vulFor(deal: Deal): boolean {
+  return deal.S.reduce((t, c) => t + c.rank, 0) % 2 === 0;
+}
+
+/** Turn the table halfway round so the declaring hand is South (you always sit South). */
+function rotate(d: Deal): Deal {
+  return { N: d.S, E: d.W, S: d.N, W: d.E };
+}
+
+export function setupFor(raw: Deal): PlaySetup {
+  const c = chooseContract(raw.N, raw.S);
+  const deal = c.declarer === 'N' ? rotate(raw) : raw;
+  return { deal, level: c.level, strain: c.strain, vul: vulFor(deal) };
+}
+
 export function randomSetup(): PlaySetup {
-  const deal = dealUntil(Math.random, (d) => hcp(d.N) + hcp(d.S) >= 22 && hcp(d.S) >= hcp(d.N))!;
-  const c = chooseContract(deal.N, deal.S);
-  return { deal, level: c.level, strain: c.strain };
+  return setupFor(dealUntil(Math.random, (d) => hcp(d.N) + hcp(d.S) >= 22)!);
 }
 
 /** Which person controls a seat. Declarer runs South and dummy. */
@@ -117,6 +133,7 @@ function Game({ setup, people, onExit, onRestart }: { setup: PlaySetup; people: 
   // declarer's counts would leak partner's shape to a defender in pass and play
   const showCounts = !cover && !(people.length && !declarerTurn);
   const contract = `${setup.level}${setup.strain}`;
+  const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
   if (phase === 'debrief') return <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} />;
 
@@ -125,7 +142,7 @@ function Game({ setup, people, onExit, onRestart }: { setup: PlaySetup; people: 
       <Header
         onClose={onExit}
         title={<Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}><CallText call={contract} size={size.heading} /> by You</Text>}
-        sub={setup.challenge ? `Challenge from ${setup.challenge.name ?? 'a friend'}` : undefined}
+        sub={`${setup.vul ? 'Vulnerable' : 'Not vulnerable'}${setup.challenge ? ` \u00b7 challenge from ${setup.challenge.name ?? 'a friend'}` : ''}`}
       />
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
         {showCounts ? <CountBar count={count} /> : null}
@@ -164,6 +181,12 @@ function Game({ setup, people, onExit, onRestart }: { setup: PlaySetup; people: 
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 12 }}>
             {pause ? `${SEAT_NAME[lastWinner ?? 'S']} wins the trick` : myTurn ? `Your turn: play from ${st.turn === 'N' ? 'dummy (North)' : st.turn === 'S' ? 'your hand' : SEAT_NAME[st.turn]}` : `${SEAT_NAME[st.turn]} is thinking...`}
           </Text>
+        ) : null}
+
+        {claimable ? (
+          <View style={{ marginTop: 12 }}>
+            <Btn title="Claim the rest" kind="secondary" onPress={() => setSt(playOutPerfectly(st))} />
+          </View>
         ) : null}
 
         {phase === 'play' && planning ? <PlanCard setup={setup} onStart={() => setPlanSeen(true)} /> : null}
@@ -210,11 +233,18 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
   const need = tricksNeeded(setup.level);
   const w = useMemo(() => sureWinners(setup.deal.N, setup.deal.S), [setup]);
   const total = SUITS.reduce((t, s) => t + w[s], 0);
+  const l = useMemo(() => losersBySuit(setup.deal.N, setup.deal.S), [setup]);
+  const losers = SUITS.reduce((t, s) => t + l[s], 0);
+  const canLose = 13 - need;
   return (
     <Card style={{ marginTop: 14 }} pad={18}>
       <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Plan before trick one</Text>
       <Rich
-        text={`West has led and dummy is down. Before you play a card, count.\n\nYou need **${need} tricks**. Sure winners (top cards you can cash right now): **${total}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${w[s]}`).join(', ')}). ${total >= need ? 'Enough on top: take them safely and don\u2019t give the lead away needlessly.' : `You need ${need - total} more. Look for a long suit to set up, a finesse, or ${setup.strain === 'NT' ? 'a suit to establish' : 'losers you can ruff in dummy'}.`}`}
+        text={
+          setup.strain === 'NT'
+            ? `West has led and dummy is down. Before you play a card, count.\n\nYou need **${need} tricks**. Sure winners (top cards you can cash right now): **${total}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${w[s]}`).join(', ')}). ${total >= need ? 'Enough on top: take them safely and don\u2019t give the lead away needlessly.' : `You need ${need - total} more. Which suit can you set up, and do you have the entries to reach it?`}`
+            : `West has led and dummy is down. In a suit contract, count **losers**.\n\nYou can afford **${canLose}**. Quick count, top three cards of each suit: **${losers}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${l[s]}`).join(', ')}). ${losers <= canLose ? 'Within budget: draw trumps when it\u2019s safe and take your tricks.' : `That's ${losers - canLose} too many. Look for losers to ruff in dummy, to throw on extra winners, or a finesse.`}`
+        }
         style={{ fontSize: size.small, marginTop: 6 }}
       />
       <View style={{ marginTop: 14 }}>
@@ -228,7 +258,7 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
   const c = useTheme();
   const need = tricksNeeded(setup.level);
   const made = final.declarerTricks >= need;
-  const score = duplicateScore({ level: setup.level, strain: setup.strain, doubled: 0 }, final.declarerTricks, false);
+  const score = duplicateScore({ level: setup.level, strain: setup.strain, doubled: 0 }, final.declarerTricks, setup.vul);
   const ch = setup.challenge;
   const share = async (reply: boolean) => {
     const url = challengeUrl(
@@ -252,7 +282,7 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
       </Text>
       <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>
         {final.declarerTricks} tricks {'·'} score {score > 0 ? '+' : ''}
-        {score} (not vulnerable)
+        {score} ({setup.vul ? 'vulnerable' : 'not vulnerable'})
       </Text>
       {ch ? (
         <View style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.small, padding: 12, marginTop: 12 }}>

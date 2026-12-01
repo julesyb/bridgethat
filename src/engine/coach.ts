@@ -26,35 +26,58 @@ export function liveCount(s: PlayState, level: number): LiveCount {
   return { won: s.declarerTricks, lost: s.defenderTricks, need: tricksNeeded(level), trumpsOut: s.trump ? outBySuit[s.trump] : null, outBySuit };
 }
 
-/** One short, relevant tip for the human's decision, or null. */
+/** One short, relevant tip for declarer's decision, or null. Fires only where the advice is sound. */
 export function tipFor(s: PlayState): string | null {
   const seat = s.turn;
   const hand = s.hands[seat];
   const ours = [...s.hands.N, ...s.hands.S];
   const legal = legalCards(hand, s.trick);
   const count = liveCount(s, 0);
+  const trumpsOut = count.trumpsOut ?? 0;
 
   if (s.trick.length === 0) {
-    if (s.trump && count.trumpsOut && count.trumpsOut > 0 && suitCards(ours, s.trump).length > count.trumpsOut)
-      return `The defenders still hold ${count.trumpsOut} trump${count.trumpsOut > 1 ? 's' : ''}. Drawing them first stops them ruffing your winners, unless you still need dummy's trumps for ruffing.`;
+    if (s.trump && trumpsOut > 0) {
+      const ourTrumps = suitCards(ours, s.trump);
+      const onlyTheirMasterLeft = trumpsOut === 1 && !ourTrumps.some((c) => isMaster(s, c, ours));
+      // dummy short in a side suit where declarer has losers: those ruffs need dummy's trumps
+      const ruffsNeeded = SUITS.some((x) => x !== s.trump && suitCards(s.hands.N, x).length <= 1 && suitCards(s.hands.S, x).filter((c) => !isMaster(s, c, ours)).length >= 2);
+      if (!onlyTheirMasterLeft && !ruffsNeeded && ourTrumps.length > trumpsOut)
+        return `The defenders still hold ${trumpsOut} trump${trumpsOut > 1 ? 's' : ''}. Drawing them now stops them ruffing your winners later.`;
+      if (ruffsNeeded) return 'Dummy is short in a suit where you have losers. Ruff those losers in dummy before you draw all the trumps.';
+    }
     const masters = legal.filter((c) => c.suit !== s.trump && isMaster(s, c, ours));
-    if (masters.length) return `Your ${cardLabel(masters[0])} is the highest ${sym(masters[0].suit)} left: a sure trick whenever you need it. Count before you cash.`;
+    if (masters.length)
+      return `Your ${cardLabel(masters[0])} is the highest ${sym(masters[0].suit)} left${s.trump && trumpsOut ? ', a sure trick once trumps are drawn' : ': a sure trick whenever you need it'}. Count before you cash.`;
     return 'You are on lead. Which suit can give you the extra tricks you need? Leading toward your high cards usually works best.';
   }
   const led = s.trick[0].card.suit;
   const win = currentWinner(s.trick, s.trump);
+  const position = s.trick.length + 1;
   const sideWinning = sideOf(win.seat) === sideOf(seat);
+  const safe = sideWinning && (position === 4 || isMaster(s, win.card, [...ours, win.card]));
   const following = hand.some((c) => c.suit === led);
   if (!following) {
-    if (sideWinning) return 'Your side is already winning this trick. Throw away a card you won’t need.';
+    if (safe) return 'Your side has this trick won. Throw away a card you won\u2019t need.';
     if (s.trump && hand.some((c) => c.suit === s.trump)) return `You have no ${sym(led)} left, so you can ruff with a trump and win the trick.`;
-    return `You have no ${sym(led)}. Discard from a suit where your cards can’t win tricks.`;
+    return `You have no ${sym(led)}. Discard from a suit where your cards can\u2019t win tricks.`;
   }
-  if (sideWinning) return 'Your side is already winning. Play low and save your high cards.';
-  if (s.trick.length === 3) return 'You play last: win as cheaply as you can, or play your lowest card if you can’t win.';
-  if (s.trick.length === 1 && win.card.rank < 11) return 'Second hand low: with the last player still to come on your side, there’s usually no need to rush your high card.';
-  if (s.trick.length === 2 && partnerOf(seat) !== win.seat) return 'Third to play: play high enough to beat what’s showing, but no higher than you need.';
+  if (safe) return 'Your side has this trick won. Play low and save your high cards.';
+  if (position === 4) return 'You play last: win as cheaply as you can, or play your lowest card if you can\u2019t win.';
+  if (position === 2) return 'Playing second, low is usually right: the last player still has to commit. Exceptions: cover an honor with an honor, or win when it costs nothing.';
+  if (position === 3 && partnerOf(seat) !== win.seat) return 'Third to play: play high enough to beat what\u2019s showing, but no higher than you need.';
   return null;
+}
+
+/** Losers per suit from declarer's side, counting the first three cards of the longer holding against our top honors. */
+export function losersBySuit(n: Card[], s: Card[]): Record<Suit, number> {
+  const out = { S: 0, H: 0, D: 0, C: 0 } as Record<Suit, number>;
+  for (const suit of SUITS) {
+    const len = Math.max(suitCards(n, suit).length, suitCards(s, suit).length);
+    const tops = [14, 13, 12].slice(0, Math.min(3, len));
+    const ours = [...suitCards(n, suit), ...suitCards(s, suit)].map((c) => c.rank);
+    out[suit] = tops.filter((r) => !ours.includes(r)).length;
+  }
+  return out;
 }
 
 /** A decision the human made during the hand. */
@@ -114,5 +137,37 @@ export function explainReview(r: DecisionReview, need: number): string {
   const who = r.seat === 'N' ? 'from dummy' : 'from your hand';
   const lost = r.bestTotal - r.afterTotal;
   const contractNote = r.bestTotal >= need && r.afterTotal < need ? ' That was the difference between making and going down.' : '';
-  return `Trick ${r.trickIndex + 1}: you played ${cardLabel(r.card)} ${who}.${r.better ? ` ${cardLabel(r.better)} would have kept ${r.bestTotal} tricks within reach` : ` A different card would have kept ${r.bestTotal} tricks within reach`}, and this one cost ${lost === 1 ? 'a trick' : `${lost} tricks`} against best defense.${contractNote}`;
+  return `Trick ${r.trickIndex + 1}: you played ${cardLabel(r.card)} ${who}.${r.better ? ` ${cardLabel(r.better)} would have kept ${r.bestTotal} tricks within reach` : ` A different card would have kept ${r.bestTotal} tricks within reach`}, and this one cost ${lost === 1 ? 'a trick' : `${lost} tricks`} with all four hands visible.${contractNote}`;
+}
+
+/**
+ * Can declarer claim every remaining trick? True when, with all cards visible, the rest are declarer's
+ * whatever the defenders do. Only checked for endings small enough to solve instantly.
+ */
+export function canClaimAll(s: PlayState): boolean {
+  if (s.trick.length || (s.turn !== 'N' && s.turn !== 'S')) return false;
+  const left = s.hands[s.turn].length;
+  if (left === 0 || left > MAX_STUDY_CARDS) return false;
+  return ddTricks(s, 200_000) === left;
+}
+
+/** Finish the hand with perfect play by everyone (used when declarer claims). */
+export function playOutPerfectly(s: PlayState): PlayState {
+  let st = s;
+  while (st.tricks.length < 13) {
+    const legal = legalCards(st.hands[st.turn], st.trick);
+    const declSide = sideOf(st.turn) === sideOf(st.declarer);
+    let best = legal[0];
+    let bestV = declSide ? -1 : 99;
+    for (const c of legal) {
+      const next = playCard(st, c);
+      const v = next.declarerTricks + (ddTricks(next, 200_000) ?? 0);
+      if (declSide ? v > bestV : v < bestV) {
+        bestV = v;
+        best = c;
+      }
+    }
+    st = playCard(st, best);
+  }
+  return st;
 }

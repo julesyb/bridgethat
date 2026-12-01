@@ -97,6 +97,11 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
               }
             />
           )}
+          {studied >= decisions.length ? (
+            <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 8 }}>
+              The coach compares your play with perfect play, all four hands visible. A sensible play can still lose when the cards lie badly, so read each note as a lesson about the layout.
+            </Text>
+          ) : null}
           {mistakes.length ? (
             <View style={{ marginTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {mistakes.map((m) => (

@@ -56,9 +56,20 @@ describe('bidding', () => {
     expect(directAction(parseHand('AQ3.K84.KJ93.Q72'), 'H').call).toBe('1NT');
     expect(directAction(parseHand('743.84.Q932.K732'), 'H').call).toBe('P');
   });
+  it('never stops in three of a minor with game values, and checks key cards for slam', () => {
+    const rng = makeRng(21);
+    for (let i = 0; i < 500; i++) {
+      const d = dealHands(rng);
+      const c = chooseContract(d.N, d.S);
+      const pts = hcp(d.N) + hcp(d.S);
+      if (pts >= 25) expect(c.level >= 3 && !(c.level === 3 && c.strain !== 'NT' && (c.strain === 'C' || c.strain === 'D'))).toBe(true);
+      const aces = [...d.N, ...d.S].filter((x) => x.rank === 14).length;
+      if (c.level >= 6) expect(aces).toBeGreaterThanOrEqual(3);
+    }
+  });
   it('chooses contracts', () => {
     const c = chooseContract(parseHand('AK43.K4.Q932.K32'), parseHand('QJ52.A82.K4.A765'));
-    expect(c).toEqual({ level: 4, strain: 'S' });
+    expect(c).toMatchObject({ level: 4, strain: 'S' });
   });
 });
 
