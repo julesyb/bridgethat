@@ -46,6 +46,8 @@ export interface Progress {
   correct: number;
   drills: Record<string, { played: number; correct: number }>;
   daily: Record<string, number>;
+  /** Today's hand: tricks taken, by day */
+  dailyHands: Record<string, number>;
   rounds: { played: number; best: number };
   hands: { played: number; made: number };
 }
@@ -77,6 +79,7 @@ export const freshProgress = (): Progress => ({
   correct: 0,
   drills: {},
   daily: {},
+  dailyHands: {},
   rounds: { played: 0, best: 0 },
   hands: { played: 0, made: 0 },
 });

@@ -51,7 +51,6 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   const [i, setI] = useState(0);
   const [fb, setFb] = useState<Feedback | null>(null);
   const [ready, setReady] = useState(false); // table step: may continue
-  const [streak, setStreak] = useState(0);
   const answers = useRef<{ key?: string; correct: boolean }[]>([]);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const item: SessionItem = session.items[i];
@@ -66,7 +65,6 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
     if (fb) return;
     cue(correct ? 'right' : 'wrong', p);
     record(correct);
-    setStreak((s) => (correct ? s + 1 : 0));
     setFb({ correct, picked, answer: answerText(step), explain: 'explain' in step ? step.explain : '' });
   };
 
@@ -89,7 +87,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   const showContinue = (step.kind === 'teach' || (onTable && (!tableNeedsAction || ready))) && !fb;
   const progress = (i + (showContinue || fb ? 1 : 0)) / session.items.length;
   const answeredQuiz = answers.current.length;
-  const headerSub = onTable ? 'At the table' : quizTotal ? (streak >= 2 ? `${streak} in a row` : `${answeredQuiz} of ${quizTotal} answered`) : '';
+  const headerSub = onTable ? 'At the table' : quizTotal ? `${answeredQuiz} of ${quizTotal} answered` : '';
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -184,7 +182,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
     const t = step as TableStep;
     const exp = t.expect;
     const glowSeats = state === 'wrong' && exp?.type === 'seat' ? exp.seats : t.highlight;
-    const coach = state === 'right' ? t.after ?? 'That’s it.' : state === 'wrong' ? t.hint ?? 'Not quite. Try the glowing one.' : t.coach;
+    const coach = state === 'right' ? t.after ?? 'That’s it.' : state === 'wrong' ? t.hint ?? 'Have another look. The right one is glowing.' : t.coach;
     return (
       <View>
         <Coach text={coach} tone={TONE[state]} />
@@ -213,7 +211,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
   // ---- make a call, in your seat
   if (step.kind === 'bid') {
     const ok = [step.answer, ...(step.accept ?? [])].map(normCall);
-    const coach = state === 'right' ? `**${callLabel(picked!)}.** ${step.explain}` : state === 'wrong' ? `Not quite. ${step.explain}\n\nTap the glowing call.` : step.prompt;
+    const coach = state === 'right' ? `**${callLabel(picked!)}.** ${step.explain}` : state === 'wrong' ? `Have another look. ${step.explain}\n\nTap the glowing call.` : step.prompt;
     return (
       <View>
         <Coach text={coach} tone={TONE[state]} />
@@ -234,7 +232,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
     const isOk = (cd: Card) => ok.some((o) => sameCard(o, cd));
     const hands = diagramHands(step.diagram);
     hands.S = step.hand;
-    const coach = state === 'right' ? `**${cardLabel(parseCard(picked!))}.** ${step.explain}` : state === 'wrong' ? `Not quite. ${step.explain}\n\nTap the glowing card.` : step.prompt;
+    const coach = state === 'right' ? `**${cardLabel(parseCard(picked!))}.** ${step.explain}` : state === 'wrong' ? `Have another look. ${step.explain}\n\nTap the glowing card.` : step.prompt;
     return (
       <View>
         <Coach text={coach} tone={TONE[state]} />
@@ -261,26 +259,18 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
 function FeedbackSheet({ fb, onNext, bottom }: { fb: Feedback | null; onNext: () => void; bottom: number }) {
   const c = useTheme();
   if (!fb) return null;
+  // The coach answers in its own voice: what you chose, what's better, and why.
   const body = (
     <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingBottom: 22 + bottom, maxHeight: '80%', width: '100%', maxWidth: space.maxContent, alignSelf: 'center' }}>
       <ScrollView>
-        <Text style={{ fontFamily: font.display, fontSize: size.title, color: fb.correct ? c.good : c.ink, marginBottom: 12 }}>{fb.correct ? 'Correct' : 'Not quite'}</Text>
-        {!fb.correct ? (
-          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-            <View style={{ flex: 1, backgroundColor: c.badSoft, borderRadius: 14, padding: 12 }}>
-              <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.tiny }}>You picked</Text>
-              <Rich text={fb.picked} style={{ fontFamily: font.semibold, fontSize: size.heading }} />
-            </View>
-            <View style={{ flex: 1, backgroundColor: c.goodSoft, borderRadius: 14, padding: 12 }}>
-              <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.tiny }}>The answer</Text>
-              <Rich text={fb.answer} style={{ fontFamily: font.semibold, fontSize: size.heading }} />
-            </View>
-          </View>
-        ) : null}
-        {fb.explain ? <Rich text={fb.explain} style={{ fontSize: size.body - 1 }} /> : null}
+        <Coach
+          tone={fb.correct ? 'good' : 'nudge'}
+          title={fb.correct ? 'Yes, well done' : "Let's look at this one"}
+          text={(fb.correct ? '' : `You chose **${fb.picked}**. Better: **${fb.answer}**.\n\n`) + fb.explain}
+        />
       </ScrollView>
-      <View style={{ marginTop: 18 }}>
-        <Btn title={fb.correct ? 'Continue' : 'Got it'} kind={fb.correct ? 'green' : 'primary'} onPress={onNext} />
+      <View style={{ marginTop: 6 }}>
+        <Btn title="Continue" kind={fb.correct ? 'green' : 'primary'} onPress={onNext} />
       </View>
     </View>
   );

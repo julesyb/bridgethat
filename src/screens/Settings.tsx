@@ -78,10 +78,6 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <Seg options={PATH_OPTIONS} value={p.path} onChange={(v) => set('path', v)} />
         </Block>
         <Divider />
-        <Block label="Daily goal">
-          <Seg options={[{ label: '30 XP', value: 30 }, { label: '50 XP', value: 50 }, { label: '100 XP', value: 100 }]} value={p.dailyGoal} onChange={(v) => set('dailyGoal', v)} />
-        </Block>
-        <Divider />
         <Toggle label="Unlock everything" sub="For experienced players who want to skip around." value={p.unlockAll} onChange={(v) => set('unlockAll', v)} />
       </Card>
 
@@ -101,7 +97,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         ))}
         <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>Version {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
       </Card>
-      <Pressable onPress={() => confirm('This erases all your progress, XP and streak on this device.', reset)} style={{ alignSelf: 'center', padding: 16, marginTop: 10, minHeight: 48 }}>
+      <Pressable onPress={() => confirm('This erases all your progress on this device: lessons, practice and hands played.', reset)} style={{ alignSelf: 'center', padding: 16, marginTop: 10, minHeight: 48 }}>
         <Text style={{ fontFamily: font.medium, color: c.bad, fontSize: size.body }}>Reset all progress</Text>
       </Pressable>
     </Screen>

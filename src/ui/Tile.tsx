@@ -34,24 +34,3 @@ export function Tile({ icon, title, sub, onPress, disabled, badge }: { icon?: Re
   );
 }
 
-/** A large square "door" on Home. */
-export function Door({ icon, title, sub, onPress, badge }: { icon: ReactNode; title: string; sub: string; onPress: () => void; badge?: string }) {
-  const c = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, backgroundColor: pressed ? c.surfaceAlt : c.surface, borderRadius: radius.card, padding: 18, minHeight: 150, borderWidth: 1, borderColor: c.line, justifyContent: 'space-between' })}
-    >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <IconBox>{icon}</IconBox>
-        {badge ? <Badge label={badge} accent /> : null}
-      </View>
-      <View style={{ marginTop: 14 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>{title}</Text>
-        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2, lineHeight: size.small * 1.3 }}>{sub}</Text>
-      </View>
-    </Pressable>
-  );
-}

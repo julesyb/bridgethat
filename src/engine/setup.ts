@@ -1,5 +1,5 @@
 /** Deals for Play the computer: who declares, which contract, and vulnerability. */
-import { dealUntil, hcp, type Deal, type Strain } from './cards';
+import { dealUntil, hcp, makeRng, type Deal, type Strain } from './cards';
 import { chooseContract } from './bidding';
 import type { Challenge } from './challenge';
 
@@ -9,6 +9,8 @@ export interface PlaySetup {
   strain: Strain;
   /** whether declarer's side is vulnerable (changes the bonuses and penalties) */
   vul: boolean;
+  /** set to the date for Today's hand */
+  daily?: string;
   /** set when this deal came from a friend's challenge link */
   challenge?: Challenge;
 }
@@ -36,4 +38,13 @@ export function randomSetup(): PlaySetup {
 /** A friend's challenge link replays exactly their deal and contract. */
 export function challengeSetup(ch: Challenge): PlaySetup {
   return { deal: ch.deal, level: ch.level, strain: ch.strain, vul: vulFor(ch.deal), challenge: ch };
+}
+
+/**
+ * Today's hand: one deal a day, the same for every player (like the bridge column in the paper).
+ * Seeded from the date, so every phone deals the identical cards with no server.
+ */
+export function dailySetup(day: string): PlaySetup {
+  const rng = makeRng(Number(day.replace(/-/g, '')) * 7919);
+  return { ...setupFor(dealUntil(rng, (d) => hcp(d.N) + hcp(d.S) >= 23)!), daily: day };
 }

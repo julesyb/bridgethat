@@ -1,87 +1,68 @@
-import { Text, View } from 'react-native';
+/** The opening screen: three clear choices. Learn, Play with computer, Play with friends. */
+import type { ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
-import { Btn, Card, Progress as Bar, Rich, Row, Title } from '../ui/kit';
-import { font, size, useTheme } from '../ui/theme';
-import { StreakPill } from '../ui/StreakPill';
-import { Door, Tile } from '../ui/Tile';
-import { IconCards, IconFriends, IconLearn, IconModes, IconRepeat } from '../ui/icons';
-import { useProgress, today } from '../progress';
-import { nextUp, pathUnits, lessonDone, PASS_MARK, pct } from '../content/curriculum';
-import { dueCount } from '../session';
+import { Wordmark } from '../ui/Wordmark';
+import { font, radius, size, useTheme } from '../ui/theme';
+import { IconCards, IconFriends, IconLearn, IconPerson } from '../ui/icons';
+import { useProgress } from '../progress';
+import { nextUp } from '../content/curriculum';
+import { useLayout } from '../ui/layout';
 import type { NavIntent } from '../nav';
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+function BigChoice({ icon, title, sub, onPress, primary }: { icon: ReactNode; title: string; sub: string; onPress: () => void; primary?: boolean }) {
+  const c = useTheme();
+  const { wide } = useLayout();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      style={({ pressed }) => ({
+        flex: wide ? 1 : undefined,
+        flexDirection: wide ? 'column' : 'row',
+        alignItems: wide ? 'flex-start' : 'center',
+        gap: 18,
+        backgroundColor: primary ? c.primary : c.surface,
+        borderRadius: radius.card + 4,
+        padding: 22,
+        minHeight: wide ? 220 : 112,
+        borderWidth: primary ? 0 : 1,
+        borderColor: c.line,
+        opacity: pressed ? 0.9 : 1,
+        transform: [{ scale: pressed ? 0.99 : 1 }],
+      })}
+    >
+      <View style={{ width: 60, height: 60, borderRadius: 18, backgroundColor: primary ? 'rgba(255,255,255,0.18)' : c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.title, color: primary ? c.onPrimary : c.ink }}>{title}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: primary ? c.onPrimary : c.inkSoft, opacity: primary ? 0.9 : 1, marginTop: 2, lineHeight: size.small * 1.35 }}>{sub}</Text>
+      </View>
+    </Pressable>
+  );
 }
 
 export function Home({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
   const { p } = useProgress();
+  const { wide } = useLayout();
   const up = nextUp(p);
-  const due = dueCount(p);
-  const todayXp = p.xpByDay[today()] ?? 0;
-  let unitProgress = 0;
-  if (up.type !== 'done') {
-    const pu = pathUnits(p.path).find((u) => u.unit.id === up.unit.id);
-    if (pu) unitProgress = pu.lessons.filter((l) => lessonDone(p, l.id)).length / pu.lessons.length;
-  }
-  const fresh = up.type === 'lesson' && unitProgress === 0 && up.unit.number === 1;
-
+  const learnSub = up.type === 'lesson' ? (up.unit.number === 1 && !Object.keys(p.lessons).length ? 'Start with your first lesson at the table.' : `Next: ${up.lesson.title}`) : up.type === 'test' ? `Next: Module ${up.unit.number} test` : 'Every module done. Keep sharp with practice.';
   return (
-    <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Title plain="Bridge" em="That" size={size.title + 3} />
-        <StreakPill />
-      </Row>
-      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6 }}>{greeting()}. {todayXp >= p.dailyGoal ? 'Daily goal done. Lovely.' : `${p.dailyGoal - todayXp} XP to today's goal.`}</Text>
-      <View style={{ marginTop: 10 }}>
-        <Bar value={todayXp / p.dailyGoal} height={8} />
+    <Screen tabs={false} wideContent>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Wordmark />
+        <Pressable onPress={() => go({ type: 'me' })} accessibilityLabel="Your progress and settings" style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' }}>
+          <IconPerson color={c.ink} />
+        </Pressable>
       </View>
-
-      <Card style={{ marginTop: 22 }} pad={20}>
-        {up.type === 'done' ? (
-          <>
-            <Title plain="Every module done" size={size.title} />
-            <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6 }}>Keep it sharp with practice and real hands.</Text>
-          </>
-        ) : (
-          <>
-            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.primary }}>
-              {fresh ? 'Start here' : `Module ${up.unit.number} · ${up.unit.title}`}
-            </Text>
-            <Rich text={up.type === 'lesson' ? up.lesson.title : 'Module Final Test'} style={{ fontFamily: font.display, fontSize: size.title, marginTop: 4, lineHeight: size.title * 1.25 }} />
-            <Rich text={up.type === 'lesson' ? up.lesson.summary : `Pass with ${pct(PASS_MARK)} to open the next module. Earlier skills are mixed in.`} style={{ color: c.inkSoft, fontSize: size.small, marginTop: 4 }} />
-            {!fresh ? (
-              <View style={{ marginTop: 14 }}>
-                <Bar value={unitProgress} />
-              </View>
-            ) : null}
-            <View style={{ marginTop: 16 }}>
-              <Btn title={fresh ? 'Take your seat' : up.type === 'lesson' ? 'Continue' : 'Take the test'} onPress={() => go(up.type === 'lesson' ? { type: 'lesson', id: up.lesson.id } : { type: 'test', unitId: up.unit.id })} />
-            </View>
-          </>
-        )}
-      </Card>
-
-      {due > 0 ? (
-        <View style={{ marginTop: 12 }}>
-          <Tile icon={<IconRepeat color={c.primary} />} title={`Review ${due} question${due === 1 ? '' : 's'}`} sub="A few minutes keeps them for good." onPress={() => go({ type: 'review' })} />
-        </View>
-      ) : null}
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 14 }}>
-        <Door icon={<IconLearn color={c.primary} size={26} />} title="Learn" sub="Lessons at the table" onPress={() => go({ type: 'tab', tab: 'learn' })} />
-        <Door icon={<IconModes color={c.primary} size={26} />} title="Practice" sub="Sharpen one skill" onPress={() => go({ type: 'tab', tab: 'practice' })} />
-        <Door icon={<IconCards color={c.primary} size={26} />} title="Play the computer" sub="Real hands, robot opponents" onPress={() => go({ type: 'play' })} />
-        <Door icon={<IconFriends color={c.primary} size={26} />} title="Play with friends" sub="Share a link" badge="Soon" onPress={() => go({ type: 'tab', tab: 'play' })} />
+      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 8, marginBottom: 28 }}>What would you like to do?</Text>
+      {/* side by side on iPad landscape and desktop, stacked on phones */}
+      <View style={{ gap: 14, flexDirection: wide ? 'row' : 'column', alignItems: 'stretch' }}>
+        <BigChoice primary icon={<IconLearn color={c.onPrimary} size={30} />} title="Learn" sub={learnSub} onPress={() => go({ type: 'learn' })} />
+        <BigChoice icon={<IconCards color={c.primary} size={30} />} title="Play with computer" sub="A real hand at the table. Choose your level." onPress={() => go({ type: 'computer' })} />
+        <BigChoice icon={<IconFriends color={c.primary} size={30} />} title="Play with friends" sub="One device at the table, or send a deal by link." onPress={() => go({ type: 'friends' })} />
       </View>
-
-      {p.daily[today()] === undefined ? (
-        <View style={{ marginTop: 14 }}>
-          <Tile icon={<Text style={{ fontFamily: font.bold, fontSize: size.heading, color: c.primary }}>10</Text>} title="Today's ten" sub="Ten fresh hands, new every day." onPress={() => go({ type: 'daily' })} />
-        </View>
-      ) : null}
     </Screen>
   );
 }

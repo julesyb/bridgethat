@@ -1,15 +1,13 @@
-import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Screen } from '../ui/Screen';
-import { Btn, Card, Eyebrow, Seg, Title } from '../ui/kit';
+import { Btn, Eyebrow } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
 import { Tile } from '../ui/Tile';
-import { IconCalendar, IconRepeat } from '../ui/icons';
-import { useProgress, today } from '../progress';
+import { IconRepeat } from '../ui/icons';
+import { useProgress } from '../progress';
 import type { DrillId } from '../content/types';
 import { DRILL_INFO } from '../engine/drills';
 import { drillLesson, drillUnlocked } from '../content/curriculum';
-import { dueCount, type Difficulty } from '../session';
+import { dueCount } from '../session';
 import type { NavIntent } from '../nav';
 
 const GROUPS: { title: string; help: string; drills: DrillId[] }[] = [
@@ -21,31 +19,19 @@ const GROUPS: { title: string; help: string; drills: DrillId[] }[] = [
 
 const GLYPH: Record<string, string> = { Counting: '#', Bidding: '1♣', 'Card play': '♠', Scoring: '+' };
 
-export function Practice({ go }: { go: (a: NavIntent) => void }) {
+export function PracticeBody({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
   const { p } = useProgress();
-  const [count, setCount] = useState(10);
-  const [diff, setDiff] = useState<Difficulty>('medium');
   const due = dueCount(p);
   return (
-    <Screen>
-      <Title plain="Practice" em="skills" />
-      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6 }}>Fresh hands every time. Each skill opens once you've learned it.</Text>
-
-      <Card style={{ marginTop: 18 }} pad={18}>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Mixed round</Text>
-        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2, marginBottom: 14 }}>A bit of everything you know.</Text>
-        <Seg options={[5, 10, 15, 20].map((n) => ({ label: `${n} hands`, value: n }))} value={count} onChange={setCount} />
-        <View style={{ height: 10 }} />
-        <Seg options={[{ label: 'Easy', value: 'easy' as Difficulty }, { label: 'Medium', value: 'medium' as Difficulty }, { label: 'Hard', value: 'hard' as Difficulty }]} value={diff} onChange={setDiff} />
-        <View style={{ marginTop: 16 }}>
-          <Btn title="Start" onPress={() => go({ type: 'round', count, diff })} />
-        </View>
-      </Card>
+    <View>
+      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4, lineHeight: size.body * 1.4 }}>Fresh hands every time. Each skill opens once you've learned it.</Text>
+      <View style={{ marginTop: 14 }}>
+        <Btn title="Mixed practice: 10 hands" onPress={() => go({ type: 'round', count: 10, diff: 'medium' })} />
+      </View>
 
       <View style={{ marginTop: 12 }}>
         <Tile icon={<IconRepeat color={c.primary} />} title="Review" sub={due ? `${due} due now` : 'Nothing due. Questions return as you learn.'} disabled={!due} onPress={() => go({ type: 'review' })} />
-        <Tile icon={<IconCalendar color={c.primary} />} title="Today's ten" sub={p.daily[today()] !== undefined ? `You scored ${p.daily[today()]} of 10 today` : 'Ten fresh hands, new every day'} onPress={() => go({ type: 'daily' })} />
       </View>
 
       {GROUPS.map((g) => (
@@ -68,6 +54,6 @@ export function Practice({ go }: { go: (a: NavIntent) => void }) {
           })}
         </View>
       ))}
-    </Screen>
+    </View>
   );
 }

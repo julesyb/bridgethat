@@ -1,7 +1,7 @@
 /** Applies a finished session to progress: spaced repetition, XP, lesson/unit completion, daily score. */
 import type { Session } from './session';
 import type { SessionResult } from './screens/Player';
-import { addXp, today, type Progress } from './progress';
+import { addXp, type Progress } from './progress';
 import { recordAnswer } from './srs';
 import { PASS_MARK, findUnit } from './content/curriculum';
 import { units } from './content/index';
@@ -81,13 +81,6 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
       sub = known.length
         ? `You already know Modules 1 to ${known.length}. You will start at Module ${start?.number ?? known.length}: ${start?.title ?? "the advanced material"}. Earlier modules stay open for review.`
         : "You'll start at the very beginning, which is the best place to build strong habits. It moves quickly.";
-      break;
-    }
-    case 'daily': {
-      xp = r.correct * 4 + 10;
-      p = { ...p, daily: { ...p.daily, [today()]: Math.max(p.daily[today()] ?? 0, r.correct) } };
-      headline = 'Daily challenge done';
-      sub = `${r.correct} / ${r.total}. A new set arrives tomorrow.`;
       break;
     }
     case 'review':

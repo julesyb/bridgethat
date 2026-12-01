@@ -22,9 +22,8 @@ export function Onboarding() {
   const [step, setStep] = useState(0);
   const [path, setPath] = useState<PathMode>('quick');
   const [exp, setExp] = useState<'new' | 'some' | 'plays'>('new');
-  const [goal, setGoal] = useState(50);
 
-  const finish = () => update((p) => ({ ...p, onboarded: true, path, dailyGoal: goal, placement: exp === 'new' ? 'skipped' : 'pending' }));
+  const finish = () => update((p) => ({ ...p, onboarded: true, path, placement: exp === 'new' ? 'skipped' : 'pending' }));
 
   return (
     <Screen tabs={false}>
@@ -57,18 +56,9 @@ export function Onboarding() {
           <Option title="I'm brand new" sub="Start from what a trick is. Lessons unlock one by one." on={exp === 'new'} onPress={() => setExp('new')} />
           <Option title="I know a little" sub="Take a quick placement quiz and skip what you already know." on={exp === 'some'} onPress={() => setExp('some')} />
           <Option title="I already play" sub="Placement quiz first. You can also test out of any unit later." on={exp === 'plays'} onPress={() => setExp('plays')} />
-          <Btn title="Next" onPress={() => setStep(3)} />
+          <Btn title={exp === 'new' ? "Let's begin" : 'Start placement quiz'} onPress={finish} />
         </View>
-      ) : (
-        <View style={{ paddingTop: 20 }}>
-          <Title plain="Set a" em="daily goal" size={30} />
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginVertical: 12 }}>A little every day beats a lot once a week. Your streak counts any day you earn XP.</Text>
-          <Option title="Casual: 30 XP" sub="About 5 minutes. One lesson." on={goal === 30} onPress={() => setGoal(30)} />
-          <Option title="Regular: 50 XP" sub="About 10 minutes. A lesson and a review." on={goal === 50} onPress={() => setGoal(50)} />
-          <Option title="Serious: 100 XP" sub="About 20 minutes. For the road to expert." on={goal === 100} onPress={() => setGoal(100)} />
-          <Btn title={exp === 'new' ? "Let's play" : 'Start placement quiz'} onPress={finish} />
-        </View>
-      )}
+      ) : null}
     </Screen>
   );
 }

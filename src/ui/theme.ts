@@ -5,58 +5,65 @@
  */
 import { createContext, useContext } from 'react';
 
-/** Light palette: "Sage and Clay". Calm sage greens, a warm clay accent, crisp white cards. */
+/**
+ * Light palette: "Card Room Blue". Built around the app icon's blue (#5B8CFF): calm, high-contrast,
+ * and easy on older eyes. The card table is a deep blue felt, not the usual green.
+ */
 const lightColors = {
-  bg: '#EEF2EC', //          app background
+  bg: '#F3F5FA', //          app background
   surface: '#FFFFFF', //     cards, sheets, buttons
-  surfaceAlt: '#E2E9E1', //  quiet fills: segmented controls, chips
-  ink: '#1D2A24', //         main text
-  inkSoft: '#5E6B64', //     secondary text
-  line: '#D3DCD2', //        hairlines and borders
-  primary: '#2F6B55', //     main action color
+  surfaceAlt: '#E6EAF3', //  quiet fills: segmented controls, chips
+  ink: '#141A2B', //         main text
+  inkSoft: '#525C73', //     secondary text
+  line: '#D5DBE8', //        hairlines and borders
+  primary: '#2E5BD6', //     main action color (a deeper shade of the icon blue, for contrast)
   onPrimary: '#FFFFFF', //   text on primary
-  primarySoft: '#D9E9E0', // selected states, progress tracks
-  accent: '#C9673F', //      coach, highlights, streak
-  accentSoft: '#F6E3D8',
-  heart: '#C8364A', //       ♥ ♦
-  spade: '#1D2A24', //       ♠ ♣
-  good: '#2F8F5B',
-  goodSoft: '#DDF0E4',
-  bad: '#B94A37',
-  badSoft: '#F7E1DB',
-  table: '#CFE0D3', //       the card table
-  tableRim: '#B7CDBD',
+  primarySoft: '#DCE5FB', // selected states, progress tracks
+  accent: '#C2702E', //      coach, highlights
+  accentSoft: '#F7E6D7',
+  heart: '#C8243C', //       ♥ ♦
+  spade: '#141A2B', //       ♠ ♣
+  good: '#1F8A55',
+  goodSoft: '#DDF1E6',
+  bad: '#B83A2E',
+  badSoft: '#F8E0DC',
+  table: '#1D3466', //       the card table felt
+  tableRim: '#2C4A88',
+  tableInk: '#E9EEFA', //    text on the table
   cardFace: '#FFFFFF',
-  cardInk: '#1D2A24', //     black-suit ink on a card face
-  cardBack: '#2F6B55',
-  scrim: 'rgba(16,24,20,0.45)',
+  cardInk: '#141A2B', //     black-suit ink on a card face
+  cardBack: '#5B8CFF', //    card backs: the icon blue
+  cardBackPattern: '#2E5BD6',
+  scrim: 'rgba(12,18,32,0.5)',
 };
 
 export type Colors = typeof lightColors;
 
 const darkColors: Colors = {
-  bg: '#111714',
-  surface: '#1A221E',
-  surfaceAlt: '#232E28',
-  ink: '#E8EEE9',
-  inkSoft: '#9AA8A0',
-  line: '#2B3832',
-  primary: '#7CC4A4',
-  onPrimary: '#0E1A14',
-  primarySoft: '#1E3A2E',
-  accent: '#E59B78',
-  accentSoft: '#3A2A22',
-  heart: '#FF7D8B',
-  spade: '#E8EEE9',
-  good: '#6FD39B',
-  goodSoft: '#1C3527',
-  bad: '#F08A76',
-  badSoft: '#3B2420',
-  table: '#1E3229',
-  tableRim: '#2A4337',
-  cardFace: '#F7FAF7',
-  cardInk: '#1D2A24',
-  cardBack: '#3D8A6E',
+  bg: '#0F1320',
+  surface: '#181E2E',
+  surfaceAlt: '#222A3D',
+  ink: '#EDF1FA',
+  inkSoft: '#A3ACC2',
+  line: '#2A3349',
+  primary: '#7EA3FF',
+  onPrimary: '#0B1226',
+  primarySoft: '#1F2C4F',
+  accent: '#E89A62',
+  accentSoft: '#3A2A1E',
+  heart: '#FF7A8A',
+  spade: '#EDF1FA',
+  good: '#5FD196',
+  goodSoft: '#16352A',
+  bad: '#F2877A',
+  badSoft: '#3B2220',
+  table: '#16284F',
+  tableRim: '#223A6E',
+  tableInk: '#E9EEFA',
+  cardFace: '#F8FAFF',
+  cardInk: '#141A2B',
+  cardBack: '#5B8CFF',
+  cardBackPattern: '#2E5BD6',
   scrim: 'rgba(0,0,0,0.6)',
 };
 

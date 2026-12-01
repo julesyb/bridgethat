@@ -20,16 +20,10 @@ export function Results({ o, onContinue, onRetry }: { o: Outcome; onContinue: ()
         <Title plain={first} em={rest.join(' ')} size={34} style={{ textAlign: 'center', marginTop: 8 }} />
         <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginTop: 10, lineHeight: 24 }}>{o.sub}</Text>
       </View>
-      <View style={{ flexDirection: 'row', gap: 10, marginVertical: 28 }}>
-        <Card style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: size.display, color: c.ink }}>+{o.xp}</Text>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.inkSoft }}>XP</Text>
-        </Card>
-        <Card style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: size.display, color: c.ink }}>{Math.round(o.pct * 100)}%</Text>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.inkSoft }}>Accuracy</Text>
-        </Card>
-      </View>
+      <Card style={{ marginVertical: 28, alignItems: 'center' }}>
+        <Text style={{ fontFamily: font.display, fontSize: size.display, color: c.ink }}>{Math.round(o.pct * 100)}%</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>answered right</Text>
+      </Card>
       {failed && onRetry ? <Btn title="Try again" onPress={onRetry} style={{ marginBottom: 14 }} /> : null}
       <Btn title="Continue" kind={failed ? 'ghost' : 'primary'} onPress={onContinue} />
     </Screen>
