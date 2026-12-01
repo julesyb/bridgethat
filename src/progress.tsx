@@ -1,3 +1,4 @@
+import type { Level } from './engine/robots';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -32,6 +33,12 @@ export interface Progress {
   name: string;
   /** coach tips while playing hands */
   tips: boolean;
+  /** show tricks won on the table and points at the end */
+  showScore: boolean;
+  /** how strong the computer opponents are */
+  robots: Level;
+  /** seed for your generated avatar ('' until you choose one) */
+  avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
   textScale: number;
   xp: number;
@@ -46,8 +53,12 @@ export interface Progress {
   correct: number;
   drills: Record<string, { played: number; correct: number }>;
   daily: Record<string, number>;
+  /** Today's hand: tricks taken, by day */
+  dailyHands: Record<string, number>;
   rounds: { played: number; best: number };
   hands: { played: number; made: number };
+  /** your side's results on finished hands: made it or beat it is a win; a tie only happens against a friend's challenge */
+  record: { won: number; lost: number; tied: number };
 }
 
 const KEY = 'bridge-that-progress-v1';
@@ -63,6 +74,9 @@ export const freshProgress = (): Progress => ({
   haptics: true,
   sounds: true,
   tips: true,
+  showScore: true,
+  robots: 'intermediate',
+  avatar: '',
   name: '',
   textScale: 1,
   xp: 0,
@@ -77,8 +91,10 @@ export const freshProgress = (): Progress => ({
   correct: 0,
   drills: {},
   daily: {},
+  dailyHands: {},
   rounds: { played: 0, best: 0 },
   hands: { played: 0, made: 0 },
+  record: { won: 0, lost: 0, tied: 0 },
 });
 
 export function today(d = new Date()): string {
@@ -166,4 +182,9 @@ export function useProgress(): Ctx {
   const c = useContext(ProgressContext);
   if (!c) throw new Error('useProgress outside provider');
   return c;
+}
+
+export type HandResult = 'won' | 'lost' | 'tied';
+export function recordResult(p: Progress, r: HandResult): Progress {
+  return { ...p, record: { ...p.record, [r]: p.record[r] + 1 } };
 }

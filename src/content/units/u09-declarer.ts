@@ -312,7 +312,7 @@ export const unit: Unit = {
         },
         {
           kind: 'pickcard',
-          prompt: 'West led the ♠Q and you won with the ♠A. Time to start on the long suit. Which card do you play?',
+          prompt: 'West led the ♠Q and you won with the ♠A. Next, start on the long suit. Which card do you play?',
           hand: '84.KQ5.AJ63.K32',
           diagram: { N: 'K6.A73.87.A7654', contract: '3NT by South' },
           answer: 'CK',
@@ -586,7 +586,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Gather the clues',
-          body: "You draw trumps: West follows three times, East only once. You cash the ♣A and ♣K: West follows twice. So West has 7 hearts, 3 spades and 2 clubs. That's 12 cards, so he has **one** diamond at most.",
+          body: "You draw trumps: West follows three times, East only once. You cash the ♣A and ♣K: West follows twice. So West has 7 hearts, 3 spades and at least 2 clubs: that's 12 cards, so he has **one** diamond at most.",
         },
         {
           kind: 'teach',
@@ -1358,8 +1358,8 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Deal 1: 3NT',
-          body: "Time to put it all together on four complete deals. You opened 1NT and partner raised to 3NT. West leads the ♠K. Before you play a card from dummy, count your sure winners suit by suit.",
-          diagram: { N: '852.K63.QJT94.A7', S: 'A73.A52.K82.KQJ4', contract: '3NT by South', lead: 'West leads ♠K' },
+          body: "Four complete deals. You opened 1NT and partner raised to 3NT. West leads the ♠K. Before you play a card from dummy, count your sure winners suit by suit.",
+          diagram: { N: '852.K63.QJT94.A7', E: 'T4.QJT9.A65.6532', S: 'A73.A52.K82.KQJ4', W: 'KQJ96.874.73.T98', contract: '3NT by South', lead: 'West leads ♠K' },
           auction: { dealer: 'S', calls: ['1NT', 'P', '3NT', 'P', 'P', 'P'] },
         },
         {
@@ -1390,7 +1390,7 @@ export const unit: Unit = {
           kind: 'teach',
           title: 'Deal 2: 4♠',
           body: "You opened 1♠, partner made a limit raise to 3♠, and you bid game. West leads the ♥K. There are trumps this time, so count **losers**, looking from your own hand.",
-          diagram: { N: 'A96.6.8753.KQ432', S: 'KQJT5.A74.AK2.86', contract: '4♠ by South', lead: 'West leads ♥K' },
+          diagram: { N: 'A96.6.8753.KQ432', E: '432.98532.T94.A7', S: 'KQJT5.A74.AK2.86', W: '87.KQJT.QJ6.JT95', contract: '4♠ by South', lead: 'West leads ♥K' },
           auction: { dealer: 'S', calls: ['1S', 'P', '3S', 'P', '4S', 'P', 'P', 'P'] },
         },
         {
@@ -1419,7 +1419,7 @@ export const unit: Unit = {
           kind: 'teach',
           title: 'Deal 3: 4♥',
           body: 'You opened 1♥, partner raised to 2♥, and with 19 points you went straight to game. West leads the ♣7.',
-          diagram: { N: 'QJ2.5432.K54.864', S: '74.AKQ98.A632.AQ', contract: '4♥ by South', lead: 'West leads ♣7' },
+          diagram: { N: 'QJ2.5432.K54.864', E: 'AT86.T7.J7.T9532', S: '74.AKQ98.A632.AQ', W: 'K953.J6.QT98.KJ7', contract: '4♥ by South', lead: 'West leads ♣7' },
           auction: { dealer: 'S', calls: ['1H', 'P', '2H', 'P', '4H', 'P', 'P', 'P'] },
         },
         {
@@ -1433,7 +1433,7 @@ export const unit: Unit = {
           hand: '74.AKQ98.A632.AQ',
           diagram: { N: 'QJ2.5432.K54.86', contract: '4♥ by South', lead: 'West leads ♣7' },
           answer: 'CQ',
-          explain: "The queen: win as cheaply as you can. It wins, the ♣A is still in your hand, and the club loser is gone. Win with the ace instead and your bare queen is left for East's king to swallow later.",
+          explain: "The queen: win as cheaply as you can. It wins, the ♣A is still in your hand, and the club loser is gone. Win with the ace instead and your bare queen falls to West's king when East later leads a club through you.",
         },
         {
           kind: 'pickcard',
@@ -1442,13 +1442,13 @@ export const unit: Unit = {
           diagram: { N: 'QJ2.5432.K54.86', contract: '4♥ by South' },
           answer: 'HA',
           accept: ['HK', 'HQ'],
-          explain: "Draw trumps with a top heart. West's ♣7 looks like a short suit: leave trumps out and East may win a spade and give West a club ruff. A small trump is wrong too: a defender wins a cheap trick with the 10 or jack. After trumps, play ♦A, ♦K and a third diamond, and ruff the last one in dummy.",
+          explain: "Draw trumps with a top heart, so the defenders can't ruff your diamond winners. A small trump is wrong: a defender wins a cheap trick with the 10 or jack. After trumps, play ♦A, ♦K and a third diamond, and ruff the last one in dummy.",
         },
         {
           kind: 'teach',
           title: 'Deal 4: 3NT',
           body: 'One more. You opened 1NT, partner raised to 3NT, and West leads the ♥4.',
-          diagram: { N: 'AQ4.876.J53.AK94', S: 'KJ3.AQ5.KQ42.Q63', contract: '3NT by South', lead: 'West leads ♥4' },
+          diagram: { N: 'AQ4.876.J53.AK94', E: '7652.T3.A876.752', S: 'KJ3.AQ5.KQ42.Q63', W: 'T98.KJ942.T9.JT8', contract: '3NT by South', lead: 'West leads ♥4' },
           auction: { dealer: 'S', calls: ['1NT', 'P', '3NT', 'P', 'P', 'P'] },
         },
         {
@@ -1458,7 +1458,7 @@ export const unit: Unit = {
         },
         {
           kind: 'pickcard',
-          prompt: 'Dummy plays the ♥6 and East plays the ♥9. Which card do you play?',
+          prompt: 'Dummy plays the ♥6 and East plays the ♥10. Which card do you play?',
           hand: 'KJ3.AQ5.KQ42.Q63',
           diagram: { N: 'AQ4.87.J53.AK94', contract: '3NT by South', lead: 'West leads ♥4' },
           answer: 'HQ',
@@ -1476,14 +1476,14 @@ export const unit: Unit = {
         {
           kind: 'number',
           prompt: 'You are in 3NT and West leads the ♠K. How many sure winners do you have?',
-          diagram: { N: '852.K63.QJT94.A7', S: 'A73.A52.K82.KQJ4', contract: '3NT by South', lead: 'West leads ♠K' },
+          diagram: { N: '852.K63.QJT94.A7', E: 'T4.QJT9.A65.6532', S: 'A73.A52.K82.KQJ4', W: 'KQJ96.874.73.T98', contract: '3NT by South', lead: 'West leads ♠K' },
           answer: 7,
           explain: "♠A (1), ♥A K (2), ♣A K Q J (4) = 7. Counting the diamonds is the trap: the ♦A is missing, so they aren't sure tricks until it's gone.",
         },
         {
           kind: 'mcq',
           prompt: 'You are in 4♠. Dummy has one heart and three trumps; you have ♥A 7 4. Why not draw trumps straight away?',
-          diagram: { N: 'A96.6.8753.KQ432', S: 'KQJT5.A74.AK2.86', contract: '4♠ by South' },
+          diagram: { N: 'A96.6.8753.KQ432', E: '432.98532.T94.A7', S: 'KQJT5.A74.AK2.86', W: '87.KQJT.QJ6.JT95', contract: '4♠ by South' },
           choices: [
             'The defenders might ruff your diamonds',
             'Dummy has to follow to each round, and has no trumps left to ruff your hearts',
@@ -1494,7 +1494,7 @@ export const unit: Unit = {
         },
         {
           kind: 'mcq',
-          prompt: 'In 3NT, West leads the ♥4. Dummy has ♥8 7 6 and plays low; East plays the ♥9. You hold ♥A Q 5. What do you play?',
+          prompt: 'In 3NT, West leads the ♥4. Dummy has ♥8 7 6 and plays low; East plays the ♥10. You hold ♥A Q 5. What do you play?',
           choices: [
             '♥A: win with your best card',
             '♥5: duck and see what happens',

@@ -799,7 +799,7 @@ export const unit: Unit = {
       id: 'u05-strong-weak',
       title: 'Responding to 2♣ and Weak Twos',
       summary: '2♦ waiting over 2♣. Over a weak two: raise to preempt, 2NT asks, new suits force.',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',

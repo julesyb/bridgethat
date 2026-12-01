@@ -1,82 +1,105 @@
 /**
  * Bridge That style guide, in code. EVERYTHING visual comes from here.
- * To restyle the app: change the tokens below (colors, fonts, sizes, radii, spacing). No component hard-codes a color or font.
- * See docs/STYLE_GUIDE.md.
+ * Built on the That Apps family system (tokens.css), with royal blue as Bridge That's main colour,
+ * green and red only for right and wrong. The cards carry the colour.
+ * Older key names (ink, inkSoft, primary...) are kept so components read the same tokens.
  */
 import { createContext, useContext } from 'react';
 
-/** Light palette: "Sage and Clay". Calm sage greens, a warm clay accent, crisp white cards. */
-const lightColors = {
-  bg: '#EEF2EC', //          app background
-  surface: '#FFFFFF', //     cards, sheets, buttons
-  surfaceAlt: '#E2E9E1', //  quiet fills: segmented controls, chips
-  ink: '#1D2A24', //         main text
-  inkSoft: '#5E6B64', //     secondary text
-  line: '#D3DCD2', //        hairlines and borders
-  primary: '#2F6B55', //     main action color
-  onPrimary: '#FFFFFF', //   text on primary
-  primarySoft: '#D9E9E0', // selected states, progress tracks
-  accent: '#C9673F', //      coach, highlights, streak
-  accentSoft: '#F6E3D8',
-  heart: '#C8364A', //       ♥ ♦
-  spade: '#1D2A24', //       ♠ ♣
-  good: '#2F8F5B',
-  goodSoft: '#DDF0E4',
-  bad: '#B94A37',
-  badSoft: '#F7E1DB',
-  table: '#CFE0D3', //       the card table
-  tableRim: '#B7CDBD',
+const darkColors = {
+  bg: '#0B0B0D',
+  surface: '#141417',
+  surfaceAlt: '#1B1B1F', //  surface-2
+  ink: '#F2F3F5', //         text-1
+  inkSoft: '#9A9CA5', //     text-2
+  inkFaint: '#7E8086', //    text-3
+  line: 'rgba(255,255,255,0.08)',
+  lineControl: '#626267', // borders on anything you can tap
+  track: '#5D5D62',
+  primary: '#5B8CFF', //     royal blue: the main button, the Learn card, whose turn it is
+  onPrimary: '#0B0B0D',
+  primarySoft: '#16213D', // quiet blue fill behind icons
+  onPrimarySoft: 'rgba(11,11,13,0.16)',
+  accent: '#F2F3F5', //      chrome emphasis stays grey
+  accentSoft: '#1B1B1F',
+  brand: '#5B8CFF', //       bridge accent (royal blue): streak dot, active marker, winning card
+  brandText: '#7EA6FF',
+  good: '#4ADE80', //        ok-text
+  goodMark: '#22C55E',
+  goodSoft: '#0F2A19',
+  bad: '#F87171', //         no-text
+  badMark: '#EF4444',
+  badSoft: '#2C1214',
+  heart: '#FF7A8A', //       red suits in text on the page
+  spade: '#F2F3F5',
+  table: '#5B8CFF', //       the game board is the app's royal blue, the same in light and dark
+  tableRim: 'rgba(11,11,13,0.12)',
+  tableInk: '#0B0B0D', //    dark text sits best on the bright blue
+  cardFace: '#F7F7F5',
+  cardInk: '#111114',
+  cardRed: '#C8243C', //     red suits on a card face
+  cardBack: '#0F1B47', //    deep navy backs stand out on the blue table
+  cardBackPattern: '#5B8CFF',
+  scrim: 'rgba(0,0,0,0.45)',
+};
+
+export type Colors = typeof darkColors;
+
+const lightColors: Colors = {
+  bg: '#FBFBFA',
+  surface: '#FFFFFF',
+  surfaceAlt: '#F2F2F0',
+  ink: '#111114',
+  inkSoft: '#565962',
+  inkFaint: '#6B6E76',
+  line: '#E6E6E3',
+  lineControl: '#8B8D94',
+  track: '#8F9198',
+  primary: '#2F5FD0', //     a deeper royal blue so white text on it stays easy to read
+  onPrimary: '#FFFFFF',
+  primarySoft: '#E8EEFC',
+  onPrimarySoft: 'rgba(255,255,255,0.18)',
+  accent: '#111114',
+  accentSoft: '#F2F2F0',
+  brand: '#2F5FD0', //       deeper blue so small marks stay readable on white
+  brandText: '#2F5FD0',
+  good: '#166534',
+  goodMark: '#16A34A',
+  goodSoft: '#ECF8F0',
+  bad: '#B91C1C',
+  badMark: '#DC2626',
+  badSoft: '#FDEEEE',
+  heart: '#C8243C',
+  spade: '#111114',
+  table: '#5B8CFF',
+  tableRim: 'rgba(11,11,13,0.12)',
+  tableInk: '#0B0B0D',
   cardFace: '#FFFFFF',
-  cardInk: '#1D2A24', //     black-suit ink on a card face
-  cardBack: '#2F6B55',
-  scrim: 'rgba(16,24,20,0.45)',
+  cardInk: '#111114',
+  cardRed: '#C8243C',
+  cardBack: '#0F1B47', //    deep navy backs stand out on the blue table
+  cardBackPattern: '#5B8CFF',
+  scrim: 'rgba(0,0,0,0.25)',
 };
 
-export type Colors = typeof lightColors;
-
-const darkColors: Colors = {
-  bg: '#111714',
-  surface: '#1A221E',
-  surfaceAlt: '#232E28',
-  ink: '#E8EEE9',
-  inkSoft: '#9AA8A0',
-  line: '#2B3832',
-  primary: '#7CC4A4',
-  onPrimary: '#0E1A14',
-  primarySoft: '#1E3A2E',
-  accent: '#E59B78',
-  accentSoft: '#3A2A22',
-  heart: '#FF7D8B',
-  spade: '#E8EEE9',
-  good: '#6FD39B',
-  goodSoft: '#1C3527',
-  bad: '#F08A76',
-  badSoft: '#3B2420',
-  table: '#1E3229',
-  tableRim: '#2A4337',
-  cardFace: '#F7FAF7',
-  cardInk: '#1D2A24',
-  cardBack: '#3D8A6E',
-  scrim: 'rgba(0,0,0,0.6)',
-};
-
-/** One family keeps it clean. Lexend was designed for reading ease, which suits learners of every age. */
+/** Inter Tight for headings and numbers, Inter for reading. Weights 400 to 600 only. */
 export const font = {
-  regular: 'Lexend_400Regular',
-  medium: 'Lexend_500Medium',
-  semibold: 'Lexend_600SemiBold',
-  bold: 'Lexend_700Bold',
-  /** headings */
-  display: 'Lexend_600SemiBold',
-  /** card ranks, scores */
-  number: 'Lexend_600SemiBold',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_600SemiBold',
+  display: 'InterTight_600SemiBold',
+  number: 'InterTight_600SemiBold',
 };
 
-/** Type scale at "Standard". Generous on purpose: many bridge players read without glasses on a phone. */
+/**
+ * Type scale at "Standard". Larger than the family defaults on purpose: our players are often
+ * older and read on phones without glasses. Text size in Settings scales all of it.
+ */
 const baseSize = {
   display: 32,
-  title: 25,
-  heading: 20,
+  title: 26,
+  heading: 21,
   body: 18,
   small: 16,
   tiny: 14,
@@ -94,24 +117,61 @@ export function applyTextScale(scale: number) {
 }
 
 export const radius = {
-  card: 20,
-  button: 999,
+  card: 12,
+  xl: 20,
+  button: 10,
   chip: 999,
-  small: 10,
-  playingCard: 8,
+  small: 6,
+  playingCard: 6,
 };
 
 export const space = {
   /** widest the content column gets on tablets and the web */
-  maxContent: 600,
-  page: 18,
+  maxContent: 560,
+  page: 16,
   gap: 12,
-  section: 26,
+  section: 24,
 };
+
+/** The app icon's tile colour, the same in light and dark. */
+export const TILE = '#5B8CFF';
+
+/** Motion: short and calm. */
+export const motion = { fast: 150, base: 200, card: 280 };
 
 export type Palette = Colors & { dark: boolean };
 export const light: Palette = { ...lightColors, dark: false };
 export const dark: Palette = { ...darkColors, dark: true };
 
-export const ThemeContext = createContext<Palette>(light);
+/**
+ * Game mode: every screen at the table (bidding, play, the result, the debrief, live tables) sits on the
+ * royal blue board, the same in light and dark. Dark text, white panels and cards, navy buttons.
+ */
+export const board: Palette = {
+  ...lightColors,
+  dark: false,
+  bg: '#5B8CFF',
+  surface: '#FFFFFF',
+  surfaceAlt: 'rgba(255,255,255,0.55)',
+  ink: '#0B0B0D',
+  inkSoft: '#1E2A4A',
+  inkFaint: '#2B3A63',
+  line: 'rgba(11,11,13,0.14)',
+  lineControl: 'rgba(11,11,13,0.45)',
+  track: 'rgba(11,11,13,0.25)',
+  primary: '#0F1B47',
+  onPrimary: '#FFFFFF',
+  primarySoft: 'rgba(255,255,255,0.55)',
+  onPrimarySoft: 'rgba(255,255,255,0.18)',
+  accent: '#0B0B0D',
+  accentSoft: 'rgba(255,255,255,0.55)',
+  brand: '#0F1B47',
+  brandText: '#0F1B47',
+  good: '#0E5C2F',
+  bad: '#8A0E1F',
+  heart: '#A0001C',
+  spade: '#0B0B0D',
+};
+
+export const ThemeContext = createContext<Palette>(dark);
 export const useTheme = () => useContext(ThemeContext);

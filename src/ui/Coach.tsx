@@ -1,22 +1,17 @@
-import { Text, View } from 'react-native';
-import { font, size, useTheme } from './theme';
-import { Rich } from './kit';
+import { View } from 'react-native';
+import { font, radius, size, useTheme } from './theme';
+import { Rich, T } from './kit';
 
 export type CoachTone = 'neutral' | 'good' | 'nudge';
 
-/** The coach's speech bubble, used in lessons, during play and in the debrief. */
+/** The coach's note, used in lessons and the debrief. Plain surface; green only when it confirms a right answer. */
 export function Coach({ text, tone = 'neutral', title, compact }: { text: string; tone?: CoachTone; title?: string; compact?: boolean }) {
   const c = useTheme();
-  const look = { neutral: [c.surface, c.line], good: [c.goodSoft, c.good], nudge: [c.accentSoft, c.accent] }[tone];
+  const [bg, border] = tone === 'good' ? [c.goodSoft, c.goodSoft] : tone === 'nudge' ? [c.surfaceAlt, c.line] : [c.surface, c.line];
   return (
-    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: compact ? 10 : 14 }}>
-      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
-        <Text style={{ color: c.onPrimary, fontFamily: font.bold, fontSize: size.small }}>{'♣'}</Text>
-      </View>
-      <View style={{ flex: 1, backgroundColor: look[0], borderRadius: 18, borderTopLeftRadius: 4, padding: compact ? 12 : 14, borderWidth: 1, borderColor: look[1] }}>
-        {title ? <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink, marginBottom: 6 }}>{title}</Text> : null}
-        <Rich text={text} style={{ fontSize: compact ? size.small : size.body - 1 }} />
-      </View>
+    <View style={{ backgroundColor: bg, borderRadius: radius.card, padding: compact ? 12 : 16, borderWidth: 1, borderColor: border, marginBottom: compact ? 10 : 14 }}>
+      {title ? <T style={{ fontFamily: font.display, fontSize: size.heading, marginBottom: 6 }}>{title}</T> : null}
+      <Rich text={text} style={{ fontSize: compact ? size.small : size.body - 1, lineHeight: (compact ? size.small : size.body - 1) * 1.45 }} />
     </View>
   );
 }

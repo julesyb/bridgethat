@@ -725,7 +725,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The 2NT overcall',
-          body: "Over a weak two, **2NT** is natural: about **15-18 balanced with a stopper** in their suit, like a 1NT overcall one level higher. (Some partnerships use a jump to 2NT over a 1-level opening to show two suits, as you'll see next lesson. Over a weak two, 2NT isn't a jump, so it's natural.) Over a 3-level preempt, 3NT is to play with a stopper and a good hand.",
+          body: "Over a weak two, **2NT** is natural: about **15-18 balanced with a stopper** in their suit, like a 1NT overcall one level higher. (Some partnerships use a jump to 2NT over a 1-level opening to show two suits, as you'll see in the Michaels and Unusual 2NT lesson. Over a weak two, 2NT isn't a jump, so it's natural.) Over a 3-level preempt, 3NT is to play with a stopper and a good hand.",
         },
         {
           kind: 'bid',
@@ -775,7 +775,7 @@ export const unit: Unit = {
             '20-21 balanced, like a 2NT opening',
           ],
           answer: 1,
-          explain: "Over a weak two, 2NT is natural: like a 1NT overcall, a level higher. Showing both minors with 2NT is a different bid, a jump over a 1-level opening (next lesson), which is what makes the first choice tempting.",
+          explain: "Over a weak two, 2NT is natural: like a 1NT overcall, a level higher. Showing both minors with 2NT is a different bid, a jump over a 1-level opening (see the Michaels and Unusual 2NT lesson), which is what makes the first choice tempting.",
         },
         {
           kind: 'mcq',

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Linking, Platform, Pressable, Text, useColorScheme, View } from 'react-native';
+import { BackHandler, Linking, Platform, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFonts, Lexend_400Regular, Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold } from '@expo-google-fonts/lexend';
-import { ThemeContext, dark, light, font, size, space, applyTextScale, useTheme } from './src/ui/theme';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight';
+import { FadeIn } from './src/ui/motion';
+import { GameMode } from './src/ui/GameMode';
+import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
-import type { NavIntent, Tab } from './src/nav';
+import type { NavIntent, Page } from './src/nav';
 import { Learn } from './src/screens/Learn';
-import { Practice } from './src/screens/Practice';
-import { Play } from './src/screens/Play';
+import { Friends } from './src/screens/Friends';
+import { RoomScreen } from './src/screens/RoomScreen';
 import { Stats } from './src/screens/Stats';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
@@ -18,11 +21,12 @@ import { Onboarding } from './src/screens/Onboarding';
 import { Player, type SessionResult } from './src/screens/Player';
 import { Results } from './src/screens/Results';
 import { PlayHand } from './src/screens/PlayHand';
-import { challengeSetup, type PlaySetup } from './src/engine/setup';
+import { challengeSetup, dailySetup, type PlaySetup } from './src/engine/setup';
+import type { Level } from './src/engine/robots';
+import { today } from './src/progress';
 import { parseChallenge, type Challenge } from './src/engine/challenge';
 import type { Seat } from './src/engine/cards';
-import { IconCards, IconHome, IconLearn, IconModes, IconPerson } from './src/ui/icons';
-import { lessonSession, unitTestSession, testOutSession, placementSession, roundSession, dailySession, reviewSession, drillSession, type Session } from './src/session';
+import { lessonSession, unitTestSession, testOutSession, placementSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -30,45 +34,18 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
-  | { type: 'play'; setup?: PlaySetup; people?: Seat[] }
+  | { type: 'play'; setup?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }
+  | { type: 'room'; code: string; host: boolean; name: string; expect?: number }
   | { type: 'glossary' }
   | { type: 'settings' }
   | null;
 
-const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
-  { id: 'home', label: 'Home', Icon: IconHome },
-  { id: 'learn', label: 'Learn', Icon: IconLearn },
-  { id: 'practice', label: 'Practice', Icon: IconModes },
-  { id: 'play', label: 'Play', Icon: IconCards },
-  { id: 'me', label: 'Me', Icon: IconPerson },
-];
-
-function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
-  const c = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line, paddingBottom: insets.bottom }}>
-      <View style={{ flexDirection: 'row', maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-        {TABS.map(({ id, label, Icon }) => {
-          const on = id === tab;
-          return (
-            <Pressable key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 8, minHeight: 60 }}>
-              <View style={{ paddingHorizontal: 16, paddingVertical: 4, borderRadius: 999, backgroundColor: on ? c.primarySoft : 'transparent' }}>
-                <Icon color={on ? c.primary : c.inkSoft} size={24} />
-              </View>
-              <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.tiny - 1, color: on ? c.ink : c.inkSoft, marginTop: 3 }}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
 function Main() {
   const c = useTheme();
   const { p, update } = useProgress();
-  const [tab, setTab] = useState<Tab>('home');
+  const [page, setPage] = useState<Page>('home');
+  /** a game PIN from a shared link, for someone who hasn't told us their name yet */
+  const [linkPin, setLinkPin] = useState<string | undefined>();
   const [overlay, setOverlay] = useState<Overlay>(null);
 
   useEffect(() => {
@@ -77,14 +54,14 @@ function Main() {
         setOverlay(null);
         return true;
       }
-      if (tab !== 'home') {
-        setTab('home');
+      if (page !== 'home') {
+        setPage('home');
         return true;
       }
       return false;
     });
     return () => sub.remove();
-  }, [overlay, tab]);
+  }, [overlay, page]);
 
   const start = useCallback((make: () => Session) => {
     const s = make();
@@ -104,14 +81,17 @@ function Main() {
         return start(() => reviewSession(p));
       case 'round':
         return start(() => roundSession(p, a.count, a.diff));
-      case 'daily':
-        return start(() => dailySession(p));
       case 'drill':
         return start(() => drillSession(a.drill));
       case 'play':
+        return setOverlay({ type: 'play', level: a.level, coached: a.coached, setup: a.daily ? dailySetup(today()) : undefined });
+      case 'computer':
+        // straight to the table: the robots' strength is a setting, remembered between hands
         return setOverlay({ type: 'play' });
-      case 'tab':
-        return setTab(a.tab);
+      case 'learn':
+      case 'friends':
+      case 'me':
+        return setPage(a.type);
     }
   };
 
@@ -120,6 +100,12 @@ function Main() {
   // Challenge links: bridgethat.app/c/... opens the app (or the web app) straight into that deal.
   useEffect(() => {
     const handle = (url?: string | null) => {
+      const table = url?.match(/\/r\/(\d{6})/);
+      if (table) {
+        if (p.name) return setOverlay({ type: 'room', code: table[1], host: false, name: p.name });
+        setLinkPin(table[1]);
+        return setPage('friends');
+      }
       const ch = url ? parseChallenge(url) : null;
       if (ch) openChallenge(ch);
     };
@@ -133,6 +119,8 @@ function Main() {
     if (p.onboarded && p.placement === 'pending' && !overlay) start(() => placementSession());
   }, [p.onboarded, p.placement]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const home = () => setPage('home');
+
   const finish = (session: Session, make: () => Session, r: SessionResult) => {
     const { p: np, outcome } = applyResult(p, session, r);
     update(() => (session.kind === 'placement' ? { ...np, placement: 'done' } : np));
@@ -141,23 +129,41 @@ function Main() {
 
   if (!p.onboarded) return <Onboarding />;
 
-  if (overlay?.type === 'session')
-    return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
-  if (overlay?.type === 'results')
-    return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
-  if (overlay?.type === 'play') return <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} onExit={() => setOverlay(null)} />;
-  if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
-  if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
+  const screen = (() => {
+    if (overlay?.type === 'session')
+      return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
+    if (overlay?.type === 'results') return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
+    if (overlay?.type === 'play')
+      return (
+        <GameMode>
+          <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} onExit={() => setOverlay(null)} />
+        </GameMode>
+      );
+    if (overlay?.type === 'room')
+      return (
+        <GameMode>
+          <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} onExit={() => setOverlay(null)} />
+        </GameMode>
+      );
+    if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
+    if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
+    return null;
+  })();
+  // every screen change fades in, so moving around never snaps or blinks
+  if (screen)
+    return (
+      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: overlay!.type === 'play' || overlay!.type === 'room' ? board.bg : c.bg }}>
+        {screen}
+      </FadeIn>
+    );
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {tab === 'home' && <Home go={go} />}
-      {tab === 'learn' && <Learn go={go} />}
-      {tab === 'practice' && <Practice go={go} />}
-      {tab === 'play' && <Play onComputer={() => setOverlay({ type: 'play' })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} onChallenge={openChallenge} />}
-      {tab === 'me' && <Stats openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
-      <TabBar tab={tab} setTab={setTab} />
-    </View>
+    <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
+      {page === 'home' && <Home go={go} />}
+      {page === 'learn' && <Learn go={go} onBack={home} />}
+      {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
+      {page === 'me' && <Stats onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
+    </FadeIn>
   );
 }
 
@@ -171,7 +177,7 @@ function Themed() {
     applyTextScale(scale);
     return { ...(isDark ? dark : light) };
   }, [isDark, scale]);
-  const [fontsLoaded] = useFonts({ Lexend_400Regular, Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold });
+  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, InterTight_600SemiBold });
   const show = fontsLoaded && ready;
   useEffect(() => {
     if (show) SplashScreen.hideAsync().catch(() => {});

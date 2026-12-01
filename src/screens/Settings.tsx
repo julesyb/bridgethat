@@ -1,3 +1,5 @@
+import { LEVELS } from '../engine/robots';
+import { AvatarPicker } from '../ui/Avatar';
 import type { ReactNode } from 'react';
 import { Alert, Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -51,35 +53,40 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const set = <K extends keyof Progress>(k: K, v: Progress[K]) => update((x) => ({ ...x, [k]: v }));
   return (
     <Screen title="Settings" onBack={onBack}>
+      <Eyebrow>Your avatar</Eyebrow>
+      <Card pad={16}>
+        <AvatarPicker value={p.avatar} onChange={(v) => set('avatar', v)} />
+      </Card>
       <Eyebrow>Comfort</Eyebrow>
       <Card pad={16}>
-        <Block label="Text size" sub="Makes every word in the app bigger.">
+        <Block label="Text size" sub="Size of all text.">
           <Seg options={[{ label: 'Standard', value: 1 }, { label: 'Large', value: 1.15 }, { label: 'Largest', value: 1.3 }]} value={p.textScale} onChange={(v) => set('textScale', v)} />
+        </Block>
+        <Divider />
+        <Block label="Computer opponents" sub="How strong the robots are when you play with the computer.">
+          <Seg options={LEVELS.map((l) => ({ label: l.title, value: l.id }))} value={p.robots} onChange={(v) => set('robots', v)} />
         </Block>
         <Divider />
         <Block label="Appearance">
           <Seg options={[{ label: 'Auto', value: 'system' as ThemePref }, { label: 'Light', value: 'light' as ThemePref }, { label: 'Dark', value: 'dark' as ThemePref }]} value={p.theme} onChange={(v) => set('theme', v)} />
         </Block>
         <Divider />
-        <Toggle label="Sound effects" sub="Soft sounds for right answers and played cards." value={p.sounds} onChange={(v) => { set('sounds', v); if (v) cue('right', { sounds: true, haptics: false }); }} />
+        <Toggle label="Sound effects" sub="Sounds for answers and played cards." value={p.sounds} onChange={(v) => { set('sounds', v); if (v) cue('right', { sounds: true, haptics: false }); }} />
         {Platform.OS !== 'web' ? (
           <>
             <Divider />
-            <Toggle label="Haptics" sub="Gentle taps you can feel." value={p.haptics} onChange={(v) => set('haptics', v)} />
+            <Toggle label="Haptics" sub="Vibration for answers and played cards." value={p.haptics} onChange={(v) => set('haptics', v)} />
           </>
         ) : null}
         <Divider />
-        <Toggle label="Coach tips while playing" sub="Hints during hands, so you understand what is happening." value={p.tips} onChange={(v) => set('tips', v)} />
+        <Toggle label="Show score" sub="Tricks won on the table, and points when a hand ends." value={p.showScore} onChange={(v) => set('showScore', v)} />
+        <Toggle label="Coach tips while playing" sub="Hints during practice hands." value={p.tips} onChange={(v) => set('tips', v)} />
       </Card>
 
       <Eyebrow>Learning</Eyebrow>
       <Card pad={16}>
         <Block label="Path" sub="Quick Start covers the essentials. Deep Dive covers everything.">
           <Seg options={PATH_OPTIONS} value={p.path} onChange={(v) => set('path', v)} />
-        </Block>
-        <Divider />
-        <Block label="Daily goal">
-          <Seg options={[{ label: '30 XP', value: 30 }, { label: '50 XP', value: 50 }, { label: '100 XP', value: 100 }]} value={p.dailyGoal} onChange={(v) => set('dailyGoal', v)} />
         </Block>
         <Divider />
         <Toggle label="Unlock everything" sub="For experienced players who want to skip around." value={p.unlockAll} onChange={(v) => set('unlockAll', v)} />
@@ -101,7 +108,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         ))}
         <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>Version {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
       </Card>
-      <Pressable onPress={() => confirm('This erases all your progress, XP and streak on this device.', reset)} style={{ alignSelf: 'center', padding: 16, marginTop: 10, minHeight: 48 }}>
+      <Pressable onPress={() => confirm('This erases all your progress on this device: lessons, practice and hands played.', reset)} style={{ alignSelf: 'center', padding: 16, marginTop: 10, minHeight: 48 }}>
         <Text style={{ fontFamily: font.medium, color: c.bad, fontSize: size.body }}>Reset all progress</Text>
       </Pressable>
     </Screen>

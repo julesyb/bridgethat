@@ -458,7 +458,7 @@ export const unit: Unit = {
         },
         {
           kind: 'teach',
-          title: 'The magic 200',
+          title: 'Doubling for 200',
           body: "At matchpoints, say you could make 3♥ for +140 and the opponents, vulnerable, push on to 3♠. Down one undoubled gives you only +100, less than your partscore. **Doubled**, down one vulnerable is +200, which beats it. So pairs players double vulnerable opponents in partscore battles more often. At IMPs that gains very little and risks a lot if they make it doubled.",
         },
         {

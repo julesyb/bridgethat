@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { PracticeBody } from './Practice';
+import { PracticeHands } from './PracticeHands';
 import { Screen } from '../ui/Screen';
-import { Card, Progress as Bar, Rich, Seg, Title } from '../ui/kit';
+import { Card, Progress as Bar, Rich, Seg } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { IconCheck, IconLock, IconStar } from '../ui/icons';
 import { useProgress, PATH_OPTIONS } from '../progress';
@@ -13,18 +16,23 @@ function notify(msg: string) {
   else Alert.alert('Not yet', msg);
 }
 
-export function Learn({ go }: { go: (a: NavIntent) => void }) {
+export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
+  const [section, setSection] = useState<'modules' | 'skills' | 'hands'>('modules');
   const units = pathUnits(p.path);
   // the one row to highlight: the next lesson, or a module test that's ready
   const up = nextUp(p);
   const currentId = up.type === 'lesson' ? up.lesson.id : up.type === 'test' ? `test:${up.unit.id}` : null;
 
   return (
-    <Screen>
-      <Title plain="Learn" />
-      <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.body, marginTop: 6, marginBottom: 14, lineHeight: size.body * 1.4 }}>
+    <Screen title="Learn" onBack={onBack}>
+      <Seg options={[{ label: 'Modules', value: 'modules' as const }, { label: 'Skills', value: 'skills' as const }, { label: 'Practice hands', value: 'hands' as const }]} value={section} onChange={setSection} />
+      {section !== 'modules' ? (
+        <View style={{ marginTop: 14 }}>{section === 'skills' ? <PracticeBody go={go} /> : <PracticeHands go={go} />}</View>
+      ) : (
+      <>
+      <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.body, marginTop: 14, marginBottom: 14, lineHeight: size.body * 1.4 }}>
         Each module is taught at the table, then checked with a short test that brings back what you learned before.
       </Text>
       <Seg options={PATH_OPTIONS} value={p.path} onChange={(v) => update((x) => ({ ...x, path: v }))} />
@@ -101,6 +109,8 @@ export function Learn({ go }: { go: (a: NavIntent) => void }) {
           </View>
         );
       })}
+      </>
+      )}
     </Screen>
   );
 }

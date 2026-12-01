@@ -60,7 +60,8 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
 }
 
 /** Auction grid, columns West North East South. */
-export function AuctionView({ a }: { a: AuctionDisplay }) {
+/** `large`: the zoomed-in version for the bidding screen. */
+export function AuctionView({ a, large }: { a: AuctionDisplay; large?: boolean }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const pad = order.indexOf(a.dealer);
@@ -71,16 +72,16 @@ export function AuctionView({ a }: { a: AuctionDisplay }) {
     <View style={{ backgroundColor: c.surface, borderRadius: 16, paddingVertical: 8, marginVertical: 8, borderWidth: 1, borderColor: c.line }}>
       <View style={{ flexDirection: 'row' }}>
         {['West', 'North', 'East', 'South'].map((h) => (
-          <Text key={h} style={{ flex: 1, textAlign: 'center', fontFamily: font.medium, fontSize: size.tiny, color: h === 'South' ? c.primary : c.inkSoft }}>
-            {h === 'North' ? 'Partner' : h === 'South' ? 'You' : h}
+          <Text key={h} style={{ flex: 1, textAlign: 'center', fontFamily: font.medium, fontSize: large ? size.small : size.tiny, color: h === 'South' ? c.primary : c.inkSoft }}>
+            {h}
           </Text>
         ))}
       </View>
       {rows.map((r, i) => (
-        <View key={i} style={{ flexDirection: 'row', paddingVertical: 4 }}>
+        <View key={i} style={{ flexDirection: 'row', paddingVertical: large ? 6 : 4 }}>
           {[0, 1, 2, 3].map((j) => (
             <View key={j} style={{ flex: 1, alignItems: 'center' }}>
-              {r[j] ? <CallText call={r[j]!} /> : <Text> </Text>}
+              {r[j] ? <CallText call={r[j]!} size={large ? 22 : 17} /> : <Text> </Text>}
             </View>
           ))}
         </View>
@@ -109,7 +110,7 @@ function auctionState(a?: AuctionDisplay) {
 }
 
 /** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
-export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string }) {
+export function BidBox({ auction, onBid, result, glow, large }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean }) {
   const c = useTheme();
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
@@ -123,8 +124,9 @@ export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisp
         key={call}
         disabled={!enabled || !!result}
         onPress={() => onBid(call)}
-        accessibilityLabel={call}
-        style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
+        accessibilityRole="button"
+        accessibilityLabel={call === 'P' ? 'Pass' : call === 'X' ? 'Double' : call === 'XX' ? 'Redouble' : call}
+        style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
       >
         {label}
       </Pressable>
@@ -134,8 +136,8 @@ export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisp
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[1, 2, 3, 4, 5, 6, 7].map((l) => (
-          <Pressable key={l} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.ink : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 16, color: l === level ? c.bg : c.ink }}>{l}</Text>
+          <Pressable key={l} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 16, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
           </Pressable>
         ))}
       </View>
@@ -143,7 +145,7 @@ export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisp
         {STRAINS.map((s) =>
           key(
             `${level}${s}`,
-            <Text style={{ fontFamily: font.semibold, fontSize: 18, color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: large ? 22 : 18, color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
               {level}
               {STRAIN_SYMBOL[s]}
             </Text>,
@@ -152,9 +154,9 @@ export function BidBox({ auction, onBid, result, glow }: { auction?: AuctionDisp
         )}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.good }}>Pass</Text>, true, { flex: 2, backgroundColor: c.goodSoft })}
-        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.bad }}>Double</Text>, st.canDouble, { backgroundColor: c.badSoft })}
-        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: 16, color: c.bad }}>Redbl</Text>, st.canRedouble, { backgroundColor: c.badSoft })}
+        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 17, color: c.ink }}>Pass</Text>, true, { flex: 2 })}
+        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 17, color: c.ink }}>Dbl</Text>, st.canDouble)}
+        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 17, color: c.ink }}>Rdbl</Text>, st.canRedouble)}
       </View>
     </View>
   );
@@ -173,12 +175,13 @@ export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, l
       disabled={disabled || !onPress}
       accessibilityLabel={cardId(card)}
       style={({ pressed }) => [
-        { width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardFace, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line, paddingTop: small ? 3 : 5, paddingLeft: small ? 4 : 6, opacity: dimmed ? 0.4 : 1, transform: [{ translateY: pressed || lifted ? -8 : 0 }] },
+        { width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardFace, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? 'rgba(0,0,0,0.14)', paddingTop: small ? 3 : 5, paddingLeft: small ? 4 : 6, transform: [{ translateY: pressed || lifted ? -8 : 0 }] },
         style,
       ]}
     >
-      <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.heart : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankLabel(card.rank)}</Text>
-      <Text style={{ fontSize: small ? 13 : 16, color: red ? c.heart : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_SYMBOL[card.suit]}</Text>
+      <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankLabel(card.rank)}</Text>
+      <Text style={{ fontSize: small ? 13 : 16, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_SYMBOL[card.suit]}</Text>
+      {dimmed ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: radius.playingCard - 1, backgroundColor: c.dark ? 'rgba(11,11,13,0.55)' : 'rgba(255,255,255,0.6)' }} /> : null}
     </Pressable>
   );
 }

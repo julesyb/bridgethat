@@ -10,6 +10,7 @@ import { font, size, space, useTheme } from '../ui/theme';
 import { Table } from '../ui/Table';
 import { Header } from '../ui/Header';
 import { Coach } from '../ui/Coach';
+import { FadeIn } from '../ui/motion';
 import { SEAT_NAME, sameCard, sideOf, cardLabel, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import { reviewDecision, explainReview, type Decision, type DecisionReview } from '../engine/coach';
@@ -40,7 +41,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
       setReviews(decisions.map((_, k) => cache[k]));
       if (i >= 0) timer = setTimeout(step, 0);
     };
-    timer = setTimeout(step, 50);
+    timer = setTimeout(step, 300);
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -76,9 +77,40 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Header title="Debrief" onBack={onBack} />
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-        <Card pad={18}>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 8 }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Trick {trick + 1} of 13</Text>
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
+            {SEAT_NAME[t.winner]} won it{won ? ' for your side' : ''}
+          </Text>
+        </View>
+        <Table hands={hands} trick={t.cards.map((x) => ({ seat: x.seat, card: x.card }))} winner={t.winner} compactSides />
+
+        {(() => {
+          const pending = reviews.some((r, i) => r === undefined && decisions[i].before.tricks.length === trick);
+          return (
+            <FadeIn key={`${trick}-${pending}-${notes.length}`} rise={4} style={{ minHeight: 56 }}>
+              {notes.length ? (
+                notes.map((n) => (
+                  <View key={n.i} style={{ marginTop: 12 }}>
+                    <Coach text={explainReview(n.r, need)} tone="nudge" compact />
+                  </View>
+                ))
+              ) : (
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 12 }}>{pending ? 'Studying this trick...' : trickSummary(t)}</Text>
+              )}
+            </FadeIn>
+          );
+        })()}
+
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+          <Btn title="Previous" kind="ghost" small disabled={trick === 0} onPress={() => { setAuto(false); setTrick((x) => Math.max(0, x - 1)); }} style={{ flex: 1 }} />
+          <Btn title={auto ? 'Pause' : 'Watch'} kind="ghost" small onPress={() => setAuto((a) => !a)} style={{ flex: 1 }} />
+          <Btn title="Next" kind="ghost" small disabled={trick === 12} onPress={() => { setAuto(false); setTrick((x) => Math.min(12, x + 1)); }} style={{ flex: 1 }} />
+        </View>
+        <Card pad={18} style={{ marginTop: 20 }}>
           <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>
-            {made ? 'You made it' : `Down ${need - final.declarerTricks}`} with {final.declarerTricks} tricks
+            {made ? 'Made' : `Down ${need - final.declarerTricks}`}, {final.declarerTricks} tricks
           </Text>
           {studied < decisions.length ? (
             <View style={{ marginTop: 10, gap: 6 }}>
@@ -86,6 +118,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
               <Bar value={studied / Math.max(1, decisions.length)} />
             </View>
           ) : (
+            <FadeIn key="result">
             <Rich
               style={{ fontSize: size.small, color: c.inkSoft, marginTop: 6 }}
               text={
@@ -96,46 +129,19 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
                     : 'This hand was too complex to study precisely. Rewatch it below and look at how each trick was won.'
               }
             />
-          )}
-          {studied >= decisions.length ? (
             <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 8 }}>
               The coach compares your play with perfect play, all four hands visible. A sensible play can still lose when the cards lie badly, so read each note as a lesson about the layout.
             </Text>
-          ) : null}
-          {mistakes.length ? (
+            </FadeIn>
+          )}
+          {studied >= decisions.length && mistakes.length ? (
             <View style={{ marginTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {mistakes.map((m) => (
-                <Btn key={m.i} title={`Trick ${m.r.trickIndex + 1}`} kind="secondary" small onPress={() => { setAuto(false); setTrick(m.r.trickIndex); }} />
+                <Btn key={m.i} title={`Trick ${m.r.trickIndex + 1}`} kind="ghost" small onPress={() => { setAuto(false); setTrick(m.r.trickIndex); }} />
               ))}
             </View>
           ) : null}
         </Card>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 8 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Trick {trick + 1} of 13</Text>
-          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: won ? c.good : c.bad }}>
-            {SEAT_NAME[t.winner]} won it{won ? ' for your side' : ''}
-          </Text>
-        </View>
-        <Table hands={hands} trick={t.cards.map((x) => ({ seat: x.seat, card: x.card }))} winner={t.winner} compactSides />
-
-        {notes.length ? (
-          notes.map((n) => (
-            <View key={n.i} style={{ marginTop: 12 }}>
-              <Coach text={explainReview(n.r, need)} tone="nudge" compact />
-            </View>
-          ))
-        ) : (
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 12 }}>
-            {reviews.some((r, i) => r === undefined && decisions[i].before.tricks.length === trick) ? 'Studying this trick...' : trickSummary(t)}
-          </Text>
-        )}
-
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-          <Btn title="Previous" kind="ghost" small disabled={trick === 0} onPress={() => { setAuto(false); setTrick((x) => Math.max(0, x - 1)); }} style={{ flex: 1 }} />
-          <Btn title={auto ? 'Pause' : 'Watch'} kind="secondary" small onPress={() => setAuto((a) => !a)} style={{ flex: 1 }} />
-          <Btn title="Next" kind="ghost" small disabled={trick === 12} onPress={() => { setAuto(false); setTrick((x) => Math.min(12, x + 1)); }} style={{ flex: 1 }} />
-        </View>
       </ScrollView>
     </View>
   );

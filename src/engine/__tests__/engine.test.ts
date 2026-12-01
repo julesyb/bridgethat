@@ -162,3 +162,11 @@ describe('challenge links', () => {
     expect(parseChallenge('')).toBeNull();
   });
 });
+
+import { dailySetup } from '../setup';
+describe("today's hand", () => {
+  it('is the same deal for everyone on a day, and different the next day', () => {
+    expect(dailySetup('2026-12-01')).toEqual(dailySetup('2026-12-01'));
+    expect(dailySetup('2026-12-02').deal).not.toEqual(dailySetup('2026-12-01').deal);
+  });
+});

@@ -937,7 +937,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The toolbox is not a checklist',
-          body: "You've now seen a lot of gadgets. The secret experienced players know: a convention you both remember beats three you half-remember.",
+          body: "A convention you both remember is worth more than three you half-remember.",
         },
         {
           kind: 'teach',

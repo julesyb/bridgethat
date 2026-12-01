@@ -6,10 +6,9 @@ import {
   findLesson, findUnit, isQuestion, TABLE_KINDS, lessonDone, lessonKeys, pathUnits, stepForKey, unitIndex, drillUnlocked, PASS_MARK,
 } from './content/curriculum';
 import { generate } from './engine/drills';
-import { makeRng, shuffle, type Rng } from './engine/cards';
+import { shuffle, type Rng } from './engine/cards';
 import { dueKeys } from './srs';
 import type { Progress } from './progress';
-import { today } from './progress';
 
 export type SessionStep = Exclude<Step, { kind: 'drill' }>;
 
@@ -23,7 +22,7 @@ export interface SessionItem {
   onTable?: boolean;
 }
 
-export type SessionKind = 'lesson' | 'unitTest' | 'testOut' | 'placement' | 'round' | 'daily' | 'review' | 'drill';
+export type SessionKind = 'lesson' | 'unitTest' | 'testOut' | 'placement' | 'round' | 'review' | 'drill';
 
 export interface Session {
   kind: SessionKind;
@@ -165,20 +164,6 @@ export function roundSession(p: Progress, count: number, diff: Difficulty, rng: 
     items.push({ step: generate(d, rng), key: `drill:${d}`, tag: 'Fresh hand' });
   }
   return { kind: 'round', title: 'Quick Round', items: shuffle(rng, items).slice(0, count) };
-}
-
-export function dailySession(p: Progress): Session {
-  const day = today();
-  const seed = Number(day.replace(/-/g, ''));
-  const rng = makeRng(seed);
-  const hard = learnedDrills(p).filter((d) => !EASY_DRILLS.includes(d));
-  const pool: DrillId[] = hard.length >= 2 ? hard : ['hcp', 'tricksNeeded', 'balanced', 'opening', 'score'];
-  const items: SessionItem[] = [];
-  for (let i = 0; i < 10; i++) {
-    const d = pool[i % pool.length];
-    items.push({ step: generate(d, rng), key: `drill:${d}`, tag: 'Daily challenge' });
-  }
-  return { kind: 'daily', title: 'Daily Challenge', items: shuffle(rng, items) };
 }
 
 export function reviewSession(p: Progress, rng: Rng = Math.random): Session {

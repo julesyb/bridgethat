@@ -2,49 +2,93 @@
  * Play the computer (and pass-and-play with friends on one device).
  * You are declarer in the South seat and also play dummy (North). Robots defend unless friends take East or West.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, Share, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { shareOrCopy } from '../ui/share';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Card, Rich } from '../ui/kit';
+import { Btn, Rich, Seg } from '../ui/kit';
 import { font, radius, size, space, useTheme } from '../ui/theme';
-import { Table } from '../ui/Table';
-import { CallText, FanHand } from '../ui/bridge';
-import { Header } from '../ui/Header';
-import { Coach } from '../ui/Coach';
-import { SEAT_NAME, losersBySuit, sideOf, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
-import { newPlay, playCard, botCard, legalCards, isOver, type PlayState } from '../engine/play';
+import { GameTable } from '../ui/GameTable';
+import { TableButton, TableHeader } from '../ui/TableHeader';
+import { ROBOT_AVATAR } from '../ui/Avatar';
+import { IconClose } from '../ui/icons';
+import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
+import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
+import { LEVELS, robotCard, type Level } from '../engine/robots';
 import { duplicateScore, contractLabel } from '../engine/scoring';
 import { liveCount, tipFor, canClaimAll, playOutPerfectly, type Decision, type LiveCount } from '../engine/coach';
 import { challengeUrl } from '../engine/challenge';
-import { randomSetup, type PlaySetup } from '../engine/setup';
-import { addXp, useProgress } from '../progress';
+import { freshDeal, randomSetup, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { Bidding } from './Bidding';
+import { addXp, recordResult, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
+import { FadeIn, SlideUp } from '../ui/motion';
 
 /** Which person controls a seat. Declarer runs South and dummy. */
 const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
 
 /** Holds the deal; each new or replayed deal remounts a fresh Game, so no state needs resetting by hand. */
-export function PlayHand({ onExit, initial, people = [] }: { onExit: () => void; initial?: PlaySetup; people?: Seat[] }) {
-  const [game, setGame] = useState(() => ({ id: 0, setup: initial ?? randomSetup() }));
-  const restart = (setup: PlaySetup) => setGame((g) => ({ id: g.id + 1, setup }));
-  return <Game key={game.id} setup={game.setup} people={people} onExit={onExit} onRestart={restart} />;
+/**
+ * `coached`: a practice hand from Learn, with tips, a plan before trick one, and a debrief.
+ * Without it, Play with computer is plain bridge: just you, partner and the robots.
+ */
+/** `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings. */
+export function PlayHand({ onExit, initial, people = [], level, coached = false }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
+  // a fixed deal (today's hand, a friend's challenge) or pass and play skips the bidding; everything else is bid first
+  const bidFirst = !initial && people.length === 0;
+  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() => ({
+    id: 0,
+    setup: initial ?? (bidFirst ? null : randomSetup()),
+    fresh: bidFirst ? freshDeal() : null,
+  }));
+  const next = () =>
+    setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh: bidFirst ? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null }));
+  /** running total for this sitting, in points for your side */
+  /** the score pad for this sitting: points go in the We or They column, like a bridge score sheet */
+  const [session, setSession] = useState<Session>({ we: 0, they: 0, hands: 0 });
+  const scored = (n: number) => setSession((x) => ({ we: x.we + Math.max(0, n), they: x.they + Math.max(0, -n), hands: x.hands + 1 }));
+  const restart = (setup?: PlaySetup) => (setup ? setGame((g) => ({ ...g, id: g.id + 1, setup })) : next());
+  if (!game.setup)
+    return (
+      <FadeIn key={game.id} style={{ flex: 1 }}>
+        <Bidding fresh={game.fresh!} coached={coached} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
+      </FadeIn>
+    );
+  return (
+    <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
+      <Game setup={game.setup} people={people} level={level} coached={coached} session={session} onScored={scored} onExit={onExit} onRestart={restart} />
+    </FadeIn>
+  );
 }
 
-function Game({ setup, people, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; onExit: () => void; onRestart: (s: PlaySetup) => void }) {
+const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
+/** Turn the table so `viewer` sits at the bottom (pass and play hands the device round). */
+export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
+export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
+
+function Game({ setup, people, level: fixedLevel, coached, session, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; coached: boolean; session: Session; onScored: (n: number) => void; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
-  const [st, setSt] = useState<PlayState>(() => newPlay(setup.deal, setup.strain, 'S'));
+  const level: Level = fixedLevel ?? p.robots;
+  const declarer: Seat = setup.declarer ?? 'S';
+  /** the opponents won the auction: you and partner defend */
+  const defending = sideOf(declarer) === 'EW';
+  const dummy = partnerOf(declarer);
+  const [st, setSt] = useState<PlayState>(() => newPlay(setup.deal, setup.strain, declarer));
   const [phase, setPhase] = useState<'play' | 'done' | 'debrief'>('play');
   const [planSeen, setPlanSeen] = useState(false);
   const [pause, setPause] = useState(false);
+  /** the tip bubble: 'auto' follows the Tips setting; a number hides it until that many cards have been played */
+  const [tipOpenAt, setTipOpenAt] = useState<number | null>(null);
+  const [tipClosedAt, setTipClosedAt] = useState<number | null>(null);
   const [cover, setCover] = useState<Seat | null>(null);
   const lastPerson = useRef<string>('S');
   const decisions = useRef<Decision[]>([]);
   const reviews = useRef<Review[]>([]); // the coach's study survives leaving and reopening the debrief
   const shownTricks = useRef(0);
-  const humans: Seat[] = ['S', 'N', ...people];
+  const humans: Seat[] = defending ? ['S'] : ['S', 'N', ...people];
   const need = tricksNeeded(setup.level);
   const over = isOver(st);
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
@@ -64,137 +108,228 @@ function Game({ setup, people, onExit, onRestart }: { setup: PlaySetup; people: 
       if (people.length && personOf(st.turn) !== lastPerson.current) setCover(st.turn);
       return;
     }
-    const t = setTimeout(() => setSt((s) => playCard(s, botCard(s))), 600);
+    const t = setTimeout(() => setSt((s) => playCard(s, robotCard(s, level))), 650);
     return () => clearTimeout(t);
   }, [st, pause, phase, cover]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // end each trick pause after a beat (its own effect, so the play loop re-running can't cancel it)
   useEffect(() => {
     if (!pause) return;
-    const t = setTimeout(() => setPause(false), 1100);
+    const t = setTimeout(() => setPause(false), 1200);
     return () => clearTimeout(t);
   }, [pause]);
 
   useEffect(() => {
     if (!over) return;
     const made = st.declarerTricks >= need;
-    cue(made ? 'complete' : 'wrong', p);
-    update((x) => addXp({ ...x, hands: { played: x.hands.played + 1, made: x.hands.made + (made ? 1 : 0) } }, made ? 20 : 8));
+    cue(made !== defending ? 'complete' : 'wrong', p);
+    // against a friend's challenge you win by taking more tricks than they did; otherwise your side wins by making or beating the contract
+    const ch = setup.challenge;
+    const result: HandResult = ch ? (st.declarerTricks > ch.tricks ? 'won' : st.declarerTricks === ch.tricks ? 'tied' : 'lost') : made !== defending ? 'won' : 'lost';
+    update((x) =>
+      addXp(
+        {
+          ...x,
+          record: recordResult(x, result).record,
+          hands: { played: x.hands.played + 1, made: x.hands.made + (made && !defending ? 1 : 0) },
+          dailyHands: setup.daily ? { ...x.dailyHands, [setup.daily]: st.declarerTricks } : x.dailyHands,
+        },
+        made ? 20 : 8,
+      ),
+    );
+    onScored(ourScore(setup, st.declarerTricks));
     setPhase('done');
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const planning = dummyDown && st.tricks.length === 0 && !planSeen;
+  const planning = coached && !defending && dummyDown && st.tricks.length === 0 && !planSeen;
   const myTurn = phase === 'play' && !pause && !cover && !planning && humans.includes(st.turn) && !over;
   const legal = useMemo(() => (myTurn ? legalCards(st.hands[st.turn], st.trick) : []), [myTurn, st]);
   const isLegal = (cd: C) => legal.some((l) => sameCard(l, cd));
   const play = (seat: Seat, card: C) => {
     if (!myTurn || seat !== st.turn || !isLegal(card)) return;
     cue('card', p);
-    if (sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
+    if (!defending && sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
     lastPerson.current = personOf(seat);
     setSt((s) => playCard(s, card));
   };
 
-  const declarerTurn = sideOf(st.turn) === 'NS';
-  const tip = useMemo(() => (myTurn && p.tips && declarerTurn ? tipFor(st) : null), [myTurn, p.tips, declarerTurn, st]);
-  const showTrick = st.trick.length ? st.trick : pause && st.tricks.length ? st.tricks[st.tricks.length - 1].cards : [];
-  const lastWinner = pause && st.tricks.length ? st.tricks[st.tricks.length - 1].winner : null;
-  const activeDefender = myTurn && !declarerTurn ? st.turn : null;
-  // declarer's counts would leak partner's shape to a defender in pass and play
-  const showCounts = !cover && !(people.length && !declarerTurn);
-  const contract = `${setup.level}${setup.strain}`;
+  const declarerTurn = !defending && sideOf(st.turn) === 'NS';
+  const played = st.tricks.length * 4 + st.trick.length;
+  const tip = useMemo(() => (coached && myTurn && declarerTurn ? tipFor(st) : null), [coached, myTurn, declarerTurn, st]);
+  // tips show on their own when Tips is on; either way the Tip button opens this turn's tip, and X closes it
+  const tipShown = !!tip && tipClosedAt !== played && (p.tips || tipOpenAt === played);
+  // a finished trick stays on the table through its pause (and the render before the pause starts, so it never blinks)
+  const holding = st.trick.length === 0 && st.tricks.length > 0 && (pause || st.tricks.length > shownTricks.current);
+  const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
+  const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
+  // whose eyes are on the screen: declarer, or a friend defending in pass and play
+  const viewer: Seat = people.length && !declarerTurn && humans.includes(st.turn) ? st.turn : 'S';
+  const showCounts = coached && !defending && !cover && viewer === 'S';
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
-  if (phase === 'debrief') return <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} />;
+  if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
+
+  // when partner declared, the table was turned so declarer sits at the bottom; seats keep their true compass names
+  const trueSeat = (seat: Seat): Seat => (setup.turned ? ({ N: 'S', S: 'N', E: 'W', W: 'E' } as const)[seat] : seat);
+  const nameOf = (seat: Seat): string => SEAT_NAME[trueSeat(seat)];
+  const avatarFor = (seat: Seat) => (trueSeat(seat) === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[trueSeat(seat)]);
+  const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((seat) => [toScreen(seat, viewer), rec[seat]])) as Record<Seat, T>;
+  const seats = screen({
+    N: { name: nameOf('N'), avatar: avatarFor('N') },
+    S: { name: nameOf('S'), avatar: avatarFor('S') },
+    E: { name: nameOf('E'), avatar: avatarFor('E') },
+    W: { name: nameOf('W'), avatar: avatarFor('W') },
+  });
+  // your own hand, plus dummy once the opening lead is made
+  const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen(dummy, viewer)]: true } : {}) };
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Header
-        onClose={onExit}
-        title={<Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}><CallText call={contract} size={size.heading} /> by You</Text>}
-        sub={`${setup.vul ? 'Vulnerable' : 'Not vulnerable'}${setup.challenge ? ` \u00b7 challenge from ${setup.challenge.name ?? 'a friend'}` : ''}`}
-      />
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-        {showCounts ? <CountBar count={count} /> : null}
-        {tip ? <Coach text={tip} tone="nudge" compact /> : null}
+    <View style={{ flex: 1, backgroundColor: c.table }}>
+      {/* top of the table: the contract in brackets, details as chips */}
+      <View style={{ backgroundColor: c.table }}>
+        <TableHeader
+          level={setup.level}
+          strain={setup.strain}
+          doubled={setup.doubled ?? 0}
+          by={nameOf(declarer)}
+          onExit={onExit}
+          score={p.showScore ? { we: session.we, they: session.they } : undefined}
+          chips={[
+            ...(setup.board ? [{ text: `Board ${setup.board}` }] : setup.daily ? [{ text: "Today's hand" }] : []),
+            { text: `Vul: ${vulLabel(setup)}` },
+            ...(setup.challenge ? [{ text: `Challenge from ${setup.challenge.name ?? 'a friend'}` }] : []),
+            ...(p.showScore && phase === 'play'
+              ? [
+                  { text: `NS ${defending ? st.defenderTricks : st.declarerTricks}  \u00b7  EW ${defending ? st.declarerTricks : st.defenderTricks}` },
+                ]
+              : []),
+          ]}
+          right={
+            tip && !planning ? (
+              <TableButton label={tipShown ? 'Hide tip' : 'Show tip'} active={tipShown} onPress={() => (tipShown ? setTipClosedAt(played) : (setTipOpenAt(played), setTipClosedAt(null)))}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: tipShown ? '#FFFFFF' : c.tableInk }}>Tip</Text>
+              </TableButton>
+            ) : null
+          }
+        />
+        {showCounts ? <CountStrip count={count} /> : null}
+      </View>
 
-        {cover ? (
-          <Card pad={24} style={{ alignItems: 'center', marginVertical: 20 }}>
-            <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>Pass to {personOf(cover) === 'S' ? 'declarer' : SEAT_NAME[cover]}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginVertical: 12 }}>Everyone else, look away. Cards stay hidden until the right player taps.</Text>
-            <Btn title={`I'm ${personOf(cover) === 'S' ? 'declarer' : SEAT_NAME[cover]}, show my cards`} onPress={() => { lastPerson.current = personOf(cover); setCover(null); }} />
-          </Card>
-        ) : (
-          <Table
-            hands={{ S: activeDefender ? undefined : st.hands.S, N: dummyDown ? st.hands.N : undefined }}
-            hidden={{ E: st.hands.E.length, W: st.hands.W.length, N: dummyDown ? 0 : st.hands.N.length, S: activeDefender ? st.hands.S.length : 0 }}
-            trick={showTrick}
-            winner={lastWinner}
-            turn={phase === 'play' && !over && !pause ? st.turn : undefined}
-            compactSides
-            viewer={activeDefender ?? 'S'}
-            onCard={play}
-            isEnabled={(seat, cd) => myTurn && seat === st.turn && isLegal(cd)}
-            isDimmed={(seat, cd) => myTurn && seat === st.turn && !isLegal(cd)}
-            contract={!showTrick.length ? contractLabel({ level: setup.level, strain: setup.strain, doubled: 0 }) : undefined}
-          />
-        )}
+      <View style={{ flex: 1 }}>
+        <GameTable
+          trump={setup.strain}
+          hands={screen(st.hands)}
+          faceUp={faceUp}
+          seats={seats}
+          trick={showTrick.map((t) => ({ seat: toScreen(t.seat, viewer), card: t.card }))}
+          turn={phase === 'play' && !over && !pause ? toScreen(st.turn, viewer) : null}
+          winner={lastWinner ? toScreen(lastWinner, viewer) : null}
+          active={myTurn ? toScreen(st.turn, viewer) : null}
+          bottomInset={insets.bottom}
+          aboveHand={
+            (tipShown && !planning) || claimable ? (
+              <View style={{ width: '100%', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
+                {tipShown && !planning ? (
+                  <TipBubble
+                    text={tip!}
+                    onClose={() => setTipClosedAt(played)}
+                    onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
+                  />
+                ) : null}
+                {claimable ? <Btn title="Claim the rest" kind="ghost" small onPress={() => setSt(playOutPerfectly(st))} style={{ backgroundColor: c.surface }} /> : null}
+              </View>
+            ) : null
+          }
+          isLegal={(seat, cd) => myTurn && fromScreen(seat, viewer) === st.turn && isLegal(cd)}
+          onCard={(seat, cd) => play(fromScreen(seat, viewer), cd)}
+          center={
+            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, opacity: 0.9, textAlign: 'center' }}>
+              {''}
+            </Text>
+          }
+        />
+      </View>
 
-        {activeDefender ? (
-          <View style={{ marginTop: 10 }}>
-            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{SEAT_NAME[activeDefender]}'s hand</Text>
-            <FanHand cards={st.hands[activeDefender]} onPick={(cd) => play(activeDefender, cd)} isEnabled={isLegal} isDimmed={(cd) => !isLegal(cd)} />
-          </View>
-        ) : null}
-
-        {phase === 'play' && !over && !cover && !planning ? (
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 12 }}>
-            {pause ? `${SEAT_NAME[lastWinner ?? 'S']} wins the trick` : myTurn ? `Your turn: play from ${st.turn === 'N' ? 'dummy (North)' : st.turn === 'S' ? 'your hand' : SEAT_NAME[st.turn]}` : `${SEAT_NAME[st.turn]} is thinking...`}
-          </Text>
-        ) : null}
-
-        {claimable ? (
-          <View style={{ marginTop: 12 }}>
-            <Btn title="Claim the rest" kind="secondary" onPress={() => setSt(playOutPerfectly(st))} />
-          </View>
-        ) : null}
-
-        {phase === 'play' && planning ? <PlanCard setup={setup} onStart={() => setPlanSeen(true)} /> : null}
-        {phase === 'done' ? (
-          <DoneCard setup={setup} final={st} name={p.name} onDebrief={() => setPhase('debrief')} onReplay={() => onRestart(setup)} onNew={() => onRestart(randomSetup())} />
-        ) : null}
-      </ScrollView>
+      {/* sheets over the table */}
+      {cover ? (
+        <Sheet bottom={insets.bottom}>
+          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>Pass to {personOf(cover) === 'S' ? 'declarer' : SEAT_NAME[cover]}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginVertical: 12 }}>Everyone else, look away. Cards stay hidden until the right player taps.</Text>
+          <Btn title={`I'm ${personOf(cover) === 'S' ? 'declarer' : SEAT_NAME[cover]}, show my cards`} onPress={() => { lastPerson.current = personOf(cover); setCover(null); }} />
+        </Sheet>
+      ) : null}
+      {phase === 'play' && planning ? (
+        <Sheet bottom={insets.bottom}>
+          <PlanCard setup={setup} onStart={() => setPlanSeen(true)} />
+        </Sheet>
+      ) : null}
+      {phase === 'done' ? (
+        <ResultScreen
+          setup={setup}
+          final={st}
+          name={p.name}
+          session={session}
+          chooseRobots={!fixedLevel && !people.length}
+          onDebrief={coached && !defending ? () => setPhase('debrief') : undefined}
+          onReplay={() => onRestart(setup)}
+          onNew={() => onRestart()}
+          onExit={onExit}
+        />
+      ) : null}
     </View>
   );
 }
 
-function CountBar({ count }: { count: LiveCount }) {
+/** A small tip that floats above your hand. Close it for this turn, or turn tips off. */
+function TipBubble({ text, onClose, onOff }: { text: string; onClose: () => void; onOff?: () => void }) {
   const c = useTheme();
-  const { won, lost, need, trumpsOut, outBySuit } = count;
-  const toGo = Math.max(0, need - won);
-  const chip = (label: string, value: string, tone?: string) => (
-    <View style={{ alignItems: 'center', flex: 1 }}>
-      <Text style={{ fontFamily: font.number, fontSize: size.title, color: tone ?? c.ink }}>{value}</Text>
-      <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
-    </View>
+  return (
+    <FadeIn rise={6} style={{ width: '100%', alignItems: 'center' }}>
+      <View style={{ width: '100%', maxWidth: 520, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
+        <View style={{ flex: 1, paddingTop: 2 }}>
+          <Rich text={text} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} />
+          {onOff ? (
+            <Pressable onPress={onOff} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', marginTop: 2 }}>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textDecorationLine: 'underline' }}>Turn tips off</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Pressable onPress={onClose} accessibilityLabel="Close tip" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <IconClose color={c.inkSoft} size={18} />
+        </Pressable>
+      </View>
+    </FadeIn>
+  );
+}
+
+function Sheet({ children, bottom }: { children: ReactNode; bottom: number }) {
+  const c = useTheme();
+  return (
+    <SlideUp style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderTopWidth: 1, borderColor: c.line, padding: 20, paddingBottom: 20 + bottom }}>
+      <View style={{ maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>{children}</View>
+    </SlideUp>
+  );
+}
+
+/** One quiet line of the counts a declarer keeps in their head. */
+function CountStrip({ count }: { count: LiveCount }) {
+  const c = useTheme();
+  const toGo = Math.max(0, count.need - count.won);
+  const item = (label: string, v: string) => (
+    <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.tableInk }}>
+      {label} <Text style={{ fontFamily: font.bold }}>{v}</Text>
+    </Text>
   );
   return (
-    <Card pad={12} style={{ marginBottom: 10 }}>
-      <View style={{ flexDirection: 'row' }}>
-        {chip('Won', String(won), c.good)}
-        {chip('Lost', String(lost), lost > 13 - need ? c.bad : c.ink)}
-        {chip(toGo ? 'Still need' : 'Made!', toGo ? String(toGo) : '✓', toGo ? c.primary : c.good)}
-        {trumpsOut !== null ? chip('Trumps out', String(trumpsOut), trumpsOut ? c.accent : c.good) : null}
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 8 }}>
-        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>Opponents still hold:</Text>
-        {SUITS.map((s) => (
-          <Text key={s} style={{ fontFamily: font.medium, fontSize: size.tiny, color: s === 'H' || s === 'D' ? c.heart : c.ink }}>
-            {SUIT_SYMBOL[s]} {outBySuit[s]}
-          </Text>
-        ))}
-      </View>
-    </Card>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, paddingBottom: 2 }}>
+      {item('Won', String(count.won))}
+      {item(toGo ? 'Still need' : 'Made', toGo ? String(toGo) : '\u2713')}
+      {item('Lost', String(count.lost))}
+      {count.trumpsOut !== null ? item('Trumps out', String(count.trumpsOut)) : null}
+      <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.tableInk, opacity: 0.85 }}>
+        Out: {SUITS.map((x) => `${SUIT_SYMBOL[x]}${count.outBySuit[x]}`).join(' ')}
+      </Text>
+    </View>
   );
 }
 
@@ -207,7 +342,7 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
   const losers = SUITS.reduce((t, s) => t + l[s], 0);
   const canLose = 13 - need;
   return (
-    <Card style={{ marginTop: 14 }} pad={18}>
+    <View>
       <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Plan before trick one</Text>
       <Rich
         text={
@@ -219,16 +354,44 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
       />
       <View style={{ marginTop: 14 }}>
         <Btn title="I have a plan" onPress={onStart} />
+        <Btn title="Skip" kind="ghost" small onPress={onStart} style={{ marginTop: 8 }} />
       </View>
-    </Card>
+    </View>
   );
 }
 
-function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: PlaySetup; final: PlayState; name: string; onDebrief: () => void; onReplay: () => void; onNew: () => void }) {
+/** The score pad for a sitting: total points for your side (We) and the other side (They). */
+interface Session {
+  we: number;
+  they: number;
+  hands: number;
+}
+
+/** Vulnerability as a score card writes it: None, N-S, E-W or Both. */
+function vulLabel(setup: PlaySetup): string {
+  if (setup.board) return { None: 'None', NS: 'N-S', EW: 'E-W', Both: 'Both' }[vulnerability(setup.board)];
+  return setup.vul ? (sideOf(setup.declarer ?? 'S') === 'NS' ? 'N-S' : 'E-W') : 'None';
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+/** Points for your side on a finished hand (negative when the other side scores). */
+function ourScore(setup: PlaySetup, declarerTricks: number): number {
+  const defending = sideOf(setup.declarer ?? 'S') === 'EW';
+  return (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, declarerTricks, setup.vul);
+}
+
+/** The end of a hand: a clean full screen with the result, three numbers, and one clear next step. */
+function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, onReplay, onNew, onExit }: { setup: PlaySetup; final: PlayState; name: string; session: Session; chooseRobots?: boolean; onDebrief?: () => void; onReplay: () => void; onNew: () => void; onExit: () => void }) {
   const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const [note, setNote] = useState('');
+  const { p, update } = useProgress();
   const need = tricksNeeded(setup.level);
   const made = final.declarerTricks >= need;
-  const score = duplicateScore({ level: setup.level, strain: setup.strain, doubled: 0 }, final.declarerTricks, setup.vul);
+  const defending = sideOf(setup.declarer ?? 'S') === 'EW';
+  const score = ourScore(setup, final.declarerTricks);
+  const good = defending ? !made : made;
   const ch = setup.challenge;
   const share = async (reply: boolean) => {
     const url = challengeUrl(
@@ -237,41 +400,73 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
         : { deal: setup.deal, level: setup.level, strain: setup.strain, tricks: final.declarerTricks, name },
     );
     const msg = reply
-      ? `I took ${final.declarerTricks} tricks on your Bridge That deal. Here's how we compare: ${url}`
-      : `I took ${final.declarerTricks} tricks in ${contractLabel({ level: setup.level, strain: setup.strain, doubled: 0 })} on this deal. Can you beat me? ${url}`;
-    try {
-      await Share.share({ message: msg });
-    } catch {
-      /* cancelled */
-    }
+      ? `I took ${final.declarerTricks} tricks on your Bridge That deal: ${url}`
+      : `I took ${final.declarerTricks} tricks in ${contractLabel({ level: setup.level, strain: setup.strain, doubled: 0 })} on this deal: ${url}`;
+    const r = await shareOrCopy(msg);
+    if (r === 'copied') setNote('Link copied.');
   };
+  const red = setup.strain !== 'NT' && isRed(setup.strain);
+  const numbers: [string, string][] = [
+    // declarer's tricks, the score from North-South's side, and the running totals, as a score card shows them
+    ['Tricks', String(final.declarerTricks)],
+    ...(p.showScore ? ([['Score NS', signed(score)], ['Total NS', String(session.we)], ['Total EW', String(session.they)]] as [string, string][]) : []),
+  ];
   return (
-    <Card style={{ marginTop: 14 }} pad={20}>
-      <Text style={{ fontFamily: font.display, fontSize: size.title, color: made ? c.good : c.ink }}>
-        {made ? (final.declarerTricks > need ? `Made, plus ${final.declarerTricks - need}` : 'Contract made') : `Down ${need - final.declarerTricks}`}
-      </Text>
-      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>
-        {final.declarerTricks} tricks {'·'} score {score > 0 ? '+' : ''}
-        {score} ({setup.vul ? 'vulnerable' : 'not vulnerable'})
-      </Text>
-      {ch ? (
-        <View style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.small, padding: 12, marginTop: 12 }}>
-          <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink }}>
-            {ch.name ?? 'Your friend'} took {ch.tricks}. You took {final.declarerTricks}.{' '}
-            {final.declarerTricks > ch.tricks ? 'You win this deal!' : final.declarerTricks === ch.tricks ? 'A tie.' : `${ch.name ?? 'They'} win${ch.name ? 's' : ''} this one.`}
+    <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
+      <View style={{ flex: 1, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
+        <Pressable onPress={onExit} accessibilityLabel="Close" style={{ padding: 12, marginLeft: -10, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
+          <IconClose color={c.ink} />
+        </Pressable>
+        <View style={{ flex: 1, justifyContent: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>
+            {setup.board ? `Board ${setup.board}` : setup.daily ? "Today's hand" : 'Result'}
           </Text>
-        </View>
-      ) : null}
-      <View style={{ gap: 10, marginTop: 16 }}>
-        <Btn title="Debrief with the coach" onPress={onDebrief} />
-        {ch ? <Btn title="Send your result back" kind="secondary" onPress={() => share(true)} /> : <Btn title="Challenge a friend" kind="secondary" onPress={() => share(false)} />}
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Btn title="Play it again" kind="ghost" small onPress={onReplay} style={{ flex: 1 }} />
-          <Btn title="New deal" kind="ghost" small onPress={onNew} style={{ flex: 1 }} />
+          <Text style={{ fontFamily: font.display, fontSize: 44, color: c.ink, textAlign: 'center', marginTop: 6 }}>
+            {setup.level}
+            <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
+            {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
+          </Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center' }}>by {SEAT_NAME[setup.turned ? 'N' : setup.declarer ?? 'S']}</Text>
+          <Text style={{ fontFamily: font.display, fontSize: size.title + 4, color: good ? c.primary : c.ink, textAlign: 'center', marginTop: 14 }}>
+            {/* standard result notation: = made exactly, +1 an overtrick, \u22122 down two */}
+            {made ? (final.declarerTricks > need ? `+${final.declarerTricks - need}` : '=') : `\u2212${need - final.declarerTricks}`}
+          </Text>
+
+          <View style={{ flexDirection: 'row', marginTop: 26, borderWidth: 1, borderColor: c.line, borderRadius: radius.card, backgroundColor: c.surface }}>
+            {numbers.map(([label, v], i) => (
+              <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 14, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
+                <Text style={{ fontFamily: font.number, fontSize: size.title, color: c.ink }}>{v}</Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{label}</Text>
+              </View>
+            ))}
+          </View>
+          {ch ? (
+            <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textAlign: 'center', marginTop: 14 }}>
+              {ch.name ?? 'Friend'}: {ch.tricks} tricks. You: {final.declarerTricks} tricks. {final.declarerTricks > ch.tricks ? 'Won.' : final.declarerTricks === ch.tricks ? 'Tied.' : 'Lost.'}
+            </Text>
+          ) : null}
+
+          <View style={{ gap: 10, marginTop: 28 }}>
+            <Btn title="Next board" onPress={onNew} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Btn title="Play it again" kind="ghost" onPress={onReplay} style={{ flex: 1 }} />
+              {onDebrief ? <Btn title="Debrief" kind="ghost" onPress={onDebrief} style={{ flex: 1 }} /> : null}
+            </View>
+            {!defending ? (
+              <Pressable onPress={() => share(!!ch)} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.primary }}>{note || (ch ? 'Send your result back' : 'Challenge a friend with this deal')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {chooseRobots ? (
+            <View style={{ marginTop: 18, gap: 6 }}>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>Opponents</Text>
+              <Seg options={LEVELS.map((l) => ({ label: l.title, value: l.id }))} value={p.robots} onChange={(v) => update((x) => ({ ...x, robots: v }))} />
+            </View>
+          ) : null}
         </View>
       </View>
-    </Card>
+    </FadeIn>
   );
 }
-
-
