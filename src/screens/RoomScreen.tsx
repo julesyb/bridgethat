@@ -199,7 +199,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   const holding = st.trick.length === 0 && st.tricks.length > 0 && (pause || st.tricks.length > shown.current);
   const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
   const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
-  const nameOf = (seat: Seat) => (seats?.[seat] ? (seats[seat]!.id === me.id ? 'You' : seats[seat]!.name) : seat === 'N' ? 'Dummy' : `${SEAT_NAME[seat]} (robot)`);
+  const nameOf = (seat: Seat) => (seats?.[seat] ? `${seat} \u00b7 ${seats[seat]!.name}` : SEAT_NAME[seat]);
   const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
   const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((s) => [toScreen(s, viewer), rec[s]])) as Record<Seat, T>;
@@ -207,16 +207,16 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   const done = isOver(st);
   const need = setup.level + 6;
   return (
-    <RoomTable setup={setup} by={nameOf('S') === 'You' ? 'you' : nameOf('S')} code={code} onExit={onExit}>
+    <RoomTable setup={setup} by="South" code={code} tricks={p.showScore ? `NS ${st.declarerTricks}  \u00b7  EW ${st.defenderTricks}` : undefined} onExit={onExit}>
       <GameTable
         trump={setup.strain}
         hands={screen(st.hands)}
         faceUp={faceUp}
         seats={screen({
-          N: { name: nameOf('N'), avatar: avatarOf('N'), tricks: p.showScore ? st.declarerTricks : undefined },
-          S: { name: nameOf('S'), avatar: avatarOf('S'), tricks: p.showScore ? st.declarerTricks : undefined },
-          E: { name: nameOf('E'), avatar: avatarOf('E'), tricks: p.showScore ? st.defenderTricks : undefined },
-          W: { name: nameOf('W'), avatar: avatarOf('W'), tricks: p.showScore ? st.defenderTricks : undefined },
+          N: { name: nameOf('N'), avatar: avatarOf('N') },
+          S: { name: nameOf('S'), avatar: avatarOf('S') },
+          E: { name: nameOf('E'), avatar: avatarOf('E') },
+          W: { name: nameOf('W'), avatar: avatarOf('W') },
         })}
         trick={showTrick.map((t) => ({ seat: toScreen(t.seat, viewer), card: t.card }))}
         turn={!done && !pause ? toScreen(st.turn, viewer) : null}
@@ -245,12 +245,12 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   );
 }
 
-function RoomTable({ setup, by, code, onExit, children }: { setup: { level: number; strain: Strain }; by: string; code: string; onExit: () => void; children: React.ReactNode }) {
+function RoomTable({ setup, by, code, tricks, onExit, children }: { setup: { level: number; strain: Strain }; by: string; code: string; tricks?: string; onExit: () => void; children: React.ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
-      <TableHeader level={setup.level} strain={setup.strain} by={by} onExit={onExit} exitLabel="Leave the table" chips={[{ text: `Table ${code}` }]} />
+      <TableHeader level={setup.level} strain={setup.strain} by={by} onExit={onExit} exitLabel="Leave the table" chips={[{ text: `Table ${code}` }, ...(tricks ? [{ text: tricks }] : [])]} />
       <View style={{ flex: 1, paddingBottom: insets.bottom }}>{children}</View>
     </View>
   );

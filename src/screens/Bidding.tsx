@@ -12,14 +12,13 @@ import { FadeIn, SlideUp } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
 import { IconClose } from '../ui/icons';
 import { font, radius, size, space, useTheme } from '../ui/theme';
-import { SEAT_NAME, SUIT_SYMBOL, hcp, isRed, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
+import { SEAT_NAME, SUIT_SYMBOL, hcp, isRed, sideOf, suitCards, type Card } from '../engine/cards';
 import { auctionOver, contractOf, parseBid, robotCall, seatAt, toCall, type Auction } from '../engine/auction';
 import { openingBid, respondTo1NT, respondToMajor, directAction } from '../engine/bidding';
 import { dealerFor, setupFromAuction, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { useProgress } from '../progress';
 import { cue } from '../ui/feedback';
 
-const who = (s: Seat) => (s === 'S' ? 'You' : s === 'N' ? 'Partner' : SEAT_NAME[s]);
 
 /** The coach's suggestion for your call, with the reason when it's a standard situation. */
 function hintFor(hand: Card[], a: Auction): { call: string; why: string } {
@@ -86,7 +85,7 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
   };
 
   const v = vulnerability(fresh.board);
-  const vulText = v === 'None' ? 'Nobody vulnerable' : v === 'Both' ? 'Both sides vulnerable' : v === 'NS' ? 'Your side vulnerable' : 'They are vulnerable';
+  const vulText = `Vul: ${{ None: 'None', NS: 'N-S', EW: 'E-W', Both: 'Both' }[v]}`;
   const contract = over ? contractOf(a) : null;
   const setup = over ? setupFromAuction(fresh, a) : null;
 
@@ -99,7 +98,7 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Bidding</Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
-            Board {fresh.board} {'·'} {who(a.dealer)} {a.dealer === 'S' ? 'deal' : 'deals'} {'·'} {vulText}
+            Board {fresh.board} {'·'} Dlr: {a.dealer} {'·'} {vulText}
           </Text>
         </View>
         <View style={{ minWidth: 48, alignItems: 'flex-end' }}>
@@ -116,7 +115,7 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
         <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 12 }}>
           <AuctionView large a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
           <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center', minHeight: size.body * 1.4 }}>
-            {over ? '' : myTurn ? 'Your call' : `${who(turn)} is thinking...`}
+            {over ? '' : myTurn ? 'Your call' : ''}
           </Text>
           {showHint ? (
             <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
@@ -143,16 +142,11 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
                 <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
                   {contract.level}
                   <Text style={{ color: contract.strain !== 'NT' && isRed(contract.strain) ? c.heart : c.ink }}>{contract.strain === 'NT' ? 'NT' : SUIT_SYMBOL[contract.strain]}</Text>
-                  {contract.doubled === 2 ? ' redoubled' : contract.doubled === 1 ? ' doubled' : ''} by {contract.declarer === 'S' ? 'you' : contract.declarer === 'N' ? 'partner' : SEAT_NAME[contract.declarer]}
+                  {contract.doubled === 2 ? 'XX' : contract.doubled === 1 ? 'X' : ''} by {SEAT_NAME[contract.declarer]}
                 </Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, lineHeight: size.body * 1.4 }}>
-                  {contract.declarer === 'S'
-                    ? 'You declare. West leads.'
-                    : contract.declarer === 'N'
-                      ? "Partner declares. You play from partner's seat; your cards are dummy. The opponent on your left leads."
-                      : contract.declarer === 'E'
-                        ? 'East declares. You lead.'
-                        : 'West declares. Partner leads.'}
+                  {`Declarer: ${SEAT_NAME[contract.declarer]}. Opening lead: ${SEAT_NAME[({ N: 'E', E: 'S', S: 'W', W: 'N' } as const)[contract.declarer]]}.`}
+                  {contract.declarer === 'N' ? ' You play both North-South hands.' : ''}
                 </Text>
                 <View style={{ marginTop: 16 }}>
                   <Btn title={sideOf(contract.declarer) === 'NS' ? 'Play the hand' : 'Defend'} onPress={() => onDone(setup)} />
@@ -161,7 +155,7 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
             ) : (
               <>
                 <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>Passed out</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6 }}>All four passed.</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6 }}>Four passes.</Text>
                 <View style={{ marginTop: 16 }}>
                   <Btn title="Next board" onPress={() => onDone(null)} />
                 </View>

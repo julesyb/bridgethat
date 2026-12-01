@@ -73,7 +73,7 @@ export function AuctionView({ a, large }: { a: AuctionDisplay; large?: boolean }
       <View style={{ flexDirection: 'row' }}>
         {['West', 'North', 'East', 'South'].map((h) => (
           <Text key={h} style={{ flex: 1, textAlign: 'center', fontFamily: font.medium, fontSize: large ? size.small : size.tiny, color: h === 'South' ? c.primary : c.inkSoft }}>
-            {h === 'North' ? 'Partner' : h === 'South' ? 'You' : h}
+            {h}
           </Text>
         ))}
       </View>
@@ -155,8 +155,8 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 17, color: c.ink }}>Pass</Text>, true, { flex: 2 })}
-        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 17, color: c.ink }}>Double</Text>, st.canDouble)}
-        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 17, color: c.ink }}>Redouble</Text>, st.canRedouble)}
+        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 17, color: c.ink }}>Dbl</Text>, st.canDouble)}
+        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? 19 : 17, color: c.ink }}>Rdbl</Text>, st.canRedouble)}
       </View>
     </View>
   );

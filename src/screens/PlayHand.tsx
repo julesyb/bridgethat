@@ -18,7 +18,7 @@ import { LEVELS, robotCard, type Level } from '../engine/robots';
 import { duplicateScore, contractLabel } from '../engine/scoring';
 import { liveCount, tipFor, canClaimAll, playOutPerfectly, type Decision, type LiveCount } from '../engine/coach';
 import { challengeUrl } from '../engine/challenge';
-import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { freshDeal, randomSetup, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
 import { addXp, recordResult, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
@@ -169,15 +169,16 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
 
   if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
 
-  const nameOf = (seat: Seat): string =>
-    seat === 'S' ? 'You' : seat === 'N' ? 'Partner' : people.includes(seat) ? `${SEAT_NAME[seat]} (friend)` : SEAT_NAME[seat];
+  // when partner declared, the table was turned so declarer sits at the bottom; seats keep their true compass names
+  const trueSeat = (seat: Seat): Seat => (setup.turned ? ({ N: 'S', S: 'N', E: 'W', W: 'E' } as const)[seat] : seat);
+  const nameOf = (seat: Seat): string => SEAT_NAME[trueSeat(seat)];
+  const avatarFor = (seat: Seat) => (trueSeat(seat) === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[trueSeat(seat)]);
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((seat) => [toScreen(seat, viewer), rec[seat]])) as Record<Seat, T>;
-  const won = (n: number) => (p.showScore ? n : undefined);
   const seats = screen({
-    N: { name: nameOf('N'), avatar: ROBOT_AVATAR.N, tricks: won(defending ? st.defenderTricks : st.declarerTricks) },
-    S: { name: nameOf('S'), avatar: p.avatar || ROBOT_AVATAR.S, tricks: won(defending ? st.defenderTricks : st.declarerTricks) },
-    E: { name: nameOf('E'), avatar: ROBOT_AVATAR.E, tricks: won(defending ? st.declarerTricks : st.defenderTricks) },
-    W: { name: nameOf('W'), avatar: ROBOT_AVATAR.W, tricks: won(defending ? st.declarerTricks : st.defenderTricks) },
+    N: { name: nameOf('N'), avatar: avatarFor('N') },
+    S: { name: nameOf('S'), avatar: avatarFor('S') },
+    E: { name: nameOf('E'), avatar: avatarFor('E') },
+    W: { name: nameOf('W'), avatar: avatarFor('W') },
   });
   // your own hand, plus dummy once the opening lead is made
   const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen(dummy, viewer)]: true } : {}) };
@@ -190,16 +191,16 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
           level={setup.level}
           strain={setup.strain}
           doubled={setup.doubled ?? 0}
-          by={defending ? SEAT_NAME[declarer] : setup.turned ? "you, from partner's seat" : 'you'}
+          by={nameOf(declarer)}
           onExit={onExit}
           score={p.showScore ? { we: session.we, they: session.they } : undefined}
           chips={[
             ...(setup.board ? [{ text: `Board ${setup.board}` }] : setup.daily ? [{ text: "Today's hand" }] : []),
-            { text: defending ? (setup.vul ? 'They are vulnerable' : 'They are not vulnerable') : setup.vul ? 'Vulnerable' : 'Not vulnerable' },
+            { text: `Vul: ${vulLabel(setup)}` },
             ...(setup.challenge ? [{ text: `Challenge from ${setup.challenge.name ?? 'a friend'}` }] : []),
             ...(p.showScore && phase === 'play'
               ? [
-                  { text: `Tricks: us ${defending ? st.defenderTricks : st.declarerTricks}, them ${defending ? st.declarerTricks : st.defenderTricks}` },
+                  { text: `NS ${defending ? st.defenderTricks : st.declarerTricks}  \u00b7  EW ${defending ? st.declarerTricks : st.defenderTricks}` },
                 ]
               : []),
           ]}
@@ -243,7 +244,7 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
           onCard={(seat, cd) => play(fromScreen(seat, viewer), cd)}
           center={
             <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, opacity: 0.9, textAlign: 'center' }}>
-              {over ? '' : pause ? `${nameOf(lastWinner ?? 'S')} won the trick` : myTurn ? (st.turn === 'N' ? "Your turn: play from partner's hand" : 'Your turn') : `${nameOf(st.turn)} is thinking...`}
+              {''}
             </Text>
           }
         />
@@ -366,6 +367,12 @@ interface Session {
   hands: number;
 }
 
+/** Vulnerability as a score card writes it: None, N-S, E-W or Both. */
+function vulLabel(setup: PlaySetup): string {
+  if (setup.board) return { None: 'None', NS: 'N-S', EW: 'E-W', Both: 'Both' }[vulnerability(setup.board)];
+  return setup.vul ? (sideOf(setup.declarer ?? 'S') === 'NS' ? 'N-S' : 'E-W') : 'None';
+}
+
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 /** Points for your side on a finished hand (negative when the other side scores). */
@@ -386,7 +393,6 @@ function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, on
   const score = ourScore(setup, final.declarerTricks);
   const good = defending ? !made : made;
   const ch = setup.challenge;
-  const ourTricks = defending ? 13 - final.declarerTricks : final.declarerTricks;
   const share = async (reply: boolean) => {
     const url = challengeUrl(
       reply && ch
@@ -401,8 +407,9 @@ function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, on
   };
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   const numbers: [string, string][] = [
-    ['Tricks', String(ourTricks)],
-    ...(p.showScore ? ([['This hand', signed(score)], ['We', String(session.we)], ['They', String(session.they)]] as [string, string][]) : []),
+    // declarer's tricks, the score from North-South's side, and the running totals, as a score card shows them
+    ['Tricks', String(final.declarerTricks)],
+    ...(p.showScore ? ([['Score NS', signed(score)], ['Total NS', String(session.we)], ['Total EW', String(session.they)]] as [string, string][]) : []),
   ];
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
@@ -419,9 +426,10 @@ function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, on
             <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
             {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
           </Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center' }}>by {defending ? SEAT_NAME[setup.declarer!] : 'you'}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center' }}>by {SEAT_NAME[setup.turned ? 'N' : setup.declarer ?? 'S']}</Text>
           <Text style={{ fontFamily: font.display, fontSize: size.title + 4, color: good ? c.primary : c.ink, textAlign: 'center', marginTop: 14 }}>
-            {made ? (final.declarerTricks > need ? `Made +${final.declarerTricks - need}` : 'Made') : `Down ${need - final.declarerTricks}`}
+            {/* standard result notation: = made exactly, +1 an overtrick, \u22122 down two */}
+            {made ? (final.declarerTricks > need ? `+${final.declarerTricks - need}` : '=') : `\u2212${need - final.declarerTricks}`}
           </Text>
 
           <View style={{ flexDirection: 'row', marginTop: 26, borderWidth: 1, borderColor: c.line, borderRadius: radius.card, backgroundColor: c.surface }}>
@@ -439,7 +447,7 @@ function ResultScreen({ setup, final, name, session, chooseRobots, onDebrief, on
           ) : null}
 
           <View style={{ gap: 10, marginTop: 28 }}>
-            <Btn title="Next deal" onPress={onNew} />
+            <Btn title="Next board" onPress={onNew} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Btn title="Play it again" kind="ghost" onPress={onReplay} style={{ flex: 1 }} />
               {onDebrief ? <Btn title="Debrief" kind="ghost" onPress={onDebrief} style={{ flex: 1 }} /> : null}
