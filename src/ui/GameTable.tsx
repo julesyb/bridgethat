@@ -183,20 +183,6 @@ function TrickCard({ card, from, to, seat, w, h, sweep, ring }: { card: Card; fr
   );
 }
 
-/** A face-up hand on the side of the table (dummy, seen by a defender): suit rows on a small card. */
-function SideHand({ cards }: { cards: Card[] }) {
-  const c = useTheme();
-  return (
-    <View style={{ backgroundColor: c.cardFace, borderRadius: radius.card, paddingVertical: 10, paddingHorizontal: 12, gap: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
-      {(['S', 'H', 'C', 'D'] as const).map((s) => (
-        <Text key={s} style={{ fontFamily: font.number, fontSize: size.body + 2, letterSpacing: 1, color: isRed(s) ? c.cardRed : c.cardInk }}>
-          {SUIT_SYMBOL[s]} {suitCards(cards, s).map((x) => rankLabel(x.rank)).join(' ') || '–'}
-        </Text>
-      ))}
-    </View>
-  );
-}
-
 function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
   const c = useTheme();
   return (
@@ -304,6 +290,30 @@ export function GameTable(p: GameTableProps) {
       </View>
     );
   };
+  /** A side hand face up (dummy at East or West): a column of real cards, overlapping, gaps between suits. */
+  const sideCw = Math.min(72, Math.max(46, small.w * 1.25));
+  const sideCh = sideCw * 1.4;
+  const sideFan = (seat: Seat, cs: Card[], left: number, top: number, maxH: number) => {
+    const list = sorted(cs);
+    const n = list.length;
+    const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
+    const gap = sideCh * 0.12;
+    const step = n > 1 ? Math.max(sideCh * 0.2, Math.min(sideCh * 0.36, (maxH - sideCh - breaks * gap) / (n - 1))) : 0;
+    const ys: number[] = [];
+    list.forEach((cd, i) => ys.push(i === 0 ? 0 : ys[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
+    const mine = p.onCard && p.active === seat;
+    return (
+      <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">
+        {list.map((cd, i) => {
+          seen.set(cardId(cd), { x: left, y: top + ys[i], w: sideCw });
+          const legal = p.isLegal ? p.isLegal(seat, cd) : true;
+          return (
+            <FanCard key={cardId(cd)} card={cd} x={left} y={top + ys[i]} rot={0} w={sideCw} h={sideCh} z={i} inline dim={!!mine && !legal} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} />
+          );
+        })}
+      </View>
+    );
+  };
   const backsRow = (n: number, cw: number, ch: number, maxW: number) => {
     const step = n > 1 ? Math.min(cw * 0.45, (maxW - cw) / (n - 1)) : 0;
     return (
@@ -336,8 +346,7 @@ export function GameTable(p: GameTableProps) {
   // so the trick shifts and tightens to keep clear of it
   const sideWidth = (seat: Seat) => {
     if (!p.faceUp[seat]) return small.h * 0.75 + 24;
-    const longest = Math.max(1, ...(['S', 'H', 'D', 'C'] as const).map((st) => suitCards(p.hands[seat], st).length));
-    return (size.body + 2) * 0.62 * (2 * longest + 1) + 24 + 24;
+    return sideCw + 24;
   };
   const leftEdge = sideWidth('W');
   const rightEdge = W - sideWidth('E');
@@ -368,14 +377,17 @@ export function GameTable(p: GameTableProps) {
       </View>
 
       {/* West and East: card backs down the sides */}
+      {/* a side dummy uses the full height beside the table, from under the header to just above the seat chip */}
+      {p.faceUp.W ? sideFan('W', p.hands.W, 12, H * 0.1, H * 0.24 + sideH + 4 - H * 0.1) : null}
+      {p.faceUp.E ? sideFan('E', p.hands.E, W - 12 - sideCw, H * 0.1, H * 0.24 + sideH + 4 - H * 0.1) : null}
       <View style={{ position: 'absolute', left: 12, top: H * 0.24, alignItems: 'flex-start', gap: 8 }}>
-        {p.faceUp.W ? <SideHand cards={p.hands.W} /> : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
+        {p.faceUp.W ? null : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
       <View style={{ position: 'absolute', left: 12, top: H * 0.24 + sideH + 14 }}>
         <SeatChip info={p.seats.W} turn={p.turn === 'W'} />
       </View>
       <View style={{ position: 'absolute', right: 12, top: H * 0.24, alignItems: 'flex-end' }}>
-        {p.faceUp.E ? <SideHand cards={p.hands.E} /> : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
+        {p.faceUp.E ? null : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
       <View style={{ position: 'absolute', right: 12, top: H * 0.24 + sideH + 14 }}>
         <SeatChip info={p.seats.E} turn={p.turn === 'E'} />
