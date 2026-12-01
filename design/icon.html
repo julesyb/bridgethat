@@ -1,34 +1,49 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
+<!--
+  Bridge That app icon: "Fan Arch" in the That family style (own colour tile, near-black glyph).
+  Tile #5B8CFF, glyph #0B0B0D. Five cards fanned so their top edge makes a bridge arch; spade on the centre card.
+  Render modes (?mode=): icon (full tile), fg (glyph only, transparent, for Android adaptive foreground),
+  bg (tile colour only), mono (white glyph for Android themed icons). ?scale= shrinks the glyph for safe zones.
+-->
 <style>
-@font-face { font-family: LB; src: url('../node_modules/@expo-google-fonts/libre-baskerville/700Bold/LibreBaskerville_700Bold.ttf'); }
-@font-face { font-family: LBI; src: url('../node_modules/@expo-google-fonts/libre-baskerville/400Regular_Italic/LibreBaskerville_400Regular_Italic.ttf'); }
-html,body{margin:0;padding:0}
-.stage{width:1024px;height:1024px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
-.bg{background:radial-gradient(120% 120% at 30% 20%, #2a2933 0%, #1C1B22 60%, #141319 100%)}
-.clear{background:transparent}
-.card{position:absolute;width:420px;height:580px;border-radius:44px}
-.back{background:linear-gradient(160deg,#F2C964,#E8B84B 55%,#C9962F);transform:translate(70px,-14px) rotate(12deg);box-shadow:0 30px 60px rgba(0,0,0,.35)}
-.front{background:#F7F2E9;transform:translate(-50px,14px) rotate(-7deg);box-shadow:0 40px 80px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
-.front .pip{font-family:LB,serif;font-size:360px;line-height:1;color:#1C1B22;margin-top:-20px}
-.front .c1,.front .c2{position:absolute;font-family:LB,serif;font-size:64px;color:#1C1B22;line-height:1}
-.front .c1{top:34px;left:38px}
-.front .c2{bottom:34px;right:38px;transform:rotate(180deg)}
-.mono .back{background:#fff;opacity:.55;box-shadow:none}
-.mono .front{background:#fff;box-shadow:none}
-.mono .front *{color:#000 !important}
-.small .card{transform-origin:center}
+html,body{margin:0;padding:0;background:transparent}
+#s{width:1024px;height:1024px;display:block}
 </style></head>
 <body>
-<div id="s" class="stage bg">
-  <div class="card back"></div>
-  <div class="card front"><span class="c1">A</span><span class="pip">&#9824;</span><span class="c2">A</span></div>
-</div>
+<svg id="s" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <rect id="tile" width="1024" height="1024" fill="#5B8CFF"/>
+  <g id="glyph"></g>
+</svg>
 <script>
-const q=new URLSearchParams(location.search);const mode=q.get('mode')||'icon';const s=document.getElementById('s');
-if(mode!=='icon'&&mode!=='bg'){s.classList.remove('bg');s.classList.add('clear')}
-if(mode==='mono'){s.classList.add('mono')}
-if(mode==='bg'){s.innerHTML=''}
-const scale=Number(q.get('scale')||1);document.querySelectorAll('.card').forEach(c=>c.style.scale=scale);
+const q = new URLSearchParams(location.search);
+const mode = q.get('mode') || 'icon';
+const scale = Number(q.get('scale') || 1);
+const ink = mode === 'mono' ? '#FFFFFF' : '#0B0B0D';
+const tileColor = '#5B8CFF';
+if (mode === 'fg' || mode === 'mono') document.getElementById('tile').remove();
+const g = document.getElementById('glyph');
+if (mode !== 'bg') {
+  // fan geometry: cards rotate around a pivot below the tile centre
+  const cx = 512, pivotY = 900, R = 360, W = 146, H = 222, r = 20;
+  const angles = [-48, -24, 0, 24, 48];
+  let svg = '';
+  angles.forEach((a, i) => {
+    // a tile-coloured edge separates overlapping cards, like the white edge of real cards in a fanned hand
+    const edge = mode === 'mono' ? '' : `stroke="${tileColor}" stroke-width="16"`;
+    svg += `<g transform="rotate(${a} ${cx} ${pivotY})"><rect x="${cx - W / 2}" y="${pivotY - R - H / 2}" width="${W}" height="${H}" rx="${r}" fill="${ink}" ${edge}/>`;
+    if (i === 2) {
+      // spade pip cut out of the centre card in the tile colour (transparent-looking on fg/mono)
+      const px = cx, py = pivotY - R - 40, k = 0.62;
+      const pip = `M ${px} ${py - 44 * k} C ${px + 30 * k} ${py - 14 * k}, ${px + 52 * k} ${py + 6 * k}, ${px + 40 * k} ${py + 30 * k} C ${px + 30 * k} ${py + 48 * k}, ${px + 10 * k} ${py + 44 * k}, ${px + 4 * k} ${py + 32 * k} L ${px + 12 * k} ${py + 58 * k} L ${px - 12 * k} ${py + 58 * k} L ${px - 4 * k} ${py + 32 * k} C ${px - 10 * k} ${py + 44 * k}, ${px - 30 * k} ${py + 48 * k}, ${px - 40 * k} ${py + 30 * k} C ${px - 52 * k} ${py + 6 * k}, ${px - 30 * k} ${py - 14 * k}, ${px} ${py - 44 * k} Z`;
+      svg += `<path d="${pip}" fill="${mode === 'icon' ? tileColor : mode === 'mono' ? '#000000' : tileColor}"/>`;
+    }
+    svg += '</g>';
+  });
+  // centre the fan vertically: its visual middle sits around y=470 at scale 1
+  // the fan's visual centre is about y=575 before shifting; move it to the tile centre
+  g.setAttribute('transform', `translate(512 512) scale(${scale}) translate(-512 -585)`);
+  g.innerHTML = svg;
+}
 </script>
 </body></html>
