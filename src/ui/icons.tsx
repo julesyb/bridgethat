@@ -107,3 +107,23 @@ export const IconCalendar = ({ size = 24, color }: P) => (
     <Path d="M3.5 10h17M8 3v4M16 3v4" strokeLinecap="round" />
   </Svg>
 );
+
+/* Solid glyphs in the That family style: flat, chunky shapes on a 100 grid. */
+export const GlyphLearn = ({ size = 30, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 100 100" fill={color}>
+    <Path d="M50 18 6 37l44 19 34-14.7V62h8V37z" />
+    <Path d="M24 52v15c0 7 11 13 26 13s26-6 26-13V52L50 63z" />
+  </Svg>
+);
+export const GlyphComputer = ({ size = 30, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 100 100" fill={color}>
+    <Path d="M20 16h60a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8V24a8 8 0 0 1 8-8zm30 13c-5 6-14 10-14 18 0 6 6 9 11 5l-3 9h12l-3-9c5 4 11 1 11-5 0-8-9-12-14-18z" fillRule="evenodd" />
+    <Path d="M38 76h24v6H38zM28 84h44a3 3 0 0 1 0 6H28a3 3 0 0 1 0-6z" />
+  </Svg>
+);
+export const GlyphFriends = ({ size = 30, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 100 100" fill={color}>
+    <Path d="M36 18a15 15 0 1 1 0 30 15 15 0 0 1 0-30zM68 24a12 12 0 1 1 0 24 12 12 0 0 1 0-24z" />
+    <Path d="M8 84c0-17 12.5-29 28-29s28 12 28 29zM60 84c0-10-3-18-9-24 4.5-2.5 10-4 17-4 13 0 24 10 24 28z" />
+  </Svg>
+);

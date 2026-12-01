@@ -133,6 +133,9 @@ export const space = {
   section: 24,
 };
 
+/** The app icon's tile colour, the same in light and dark. */
+export const TILE = '#5B8CFF';
+
 /** Motion: short and calm. */
 export const motion = { fast: 150, base: 200, card: 280 };
 

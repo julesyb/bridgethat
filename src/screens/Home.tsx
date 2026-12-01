@@ -1,42 +1,52 @@
-/** The opening screen: three clear choices. Learn, Play with computer, Play with friends. */
+/**
+ * The opening screen, big and simple: the Hand mark in the family's corner brackets, the wordmark,
+ * and three large buttons. Learn shows your next lesson; a streak pill and Today's hand sit quietly underneath.
+ */
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Wordmark } from '../ui/Wordmark';
-import { font, radius, size, useTheme } from '../ui/theme';
-import { IconCards, IconFriends, IconLearn, IconPerson } from '../ui/icons';
-import { useProgress } from '../progress';
-import { nextUp } from '../content/curriculum';
-import { useLayout } from '../ui/layout';
+import { HandMark } from '../ui/HandMark';
+import { Brackets } from '../ui/Brackets';
+import { font, radius, size, TILE, useTheme } from '../ui/theme';
+import { GlyphComputer, GlyphFriends, GlyphLearn, IconPerson } from '../ui/icons';
+import { liveStreak, useProgress } from '../progress';
+import { lessonDone, nextUp, pathUnits } from '../content/curriculum';
 import type { NavIntent } from '../nav';
 
-function BigChoice({ icon, title, sub, onPress, primary }: { icon: ReactNode; title: string; sub: string; onPress: () => void; primary?: boolean }) {
+function BigButton({ glyph, title, sub, onPress, primary, progress }: { glyph: ReactNode; title: string; sub: string; onPress: () => void; primary?: boolean; progress?: number }) {
   const c = useTheme();
-  const { wide } = useLayout();
+  const fg = primary ? c.onPrimary : c.ink;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={title}
-      style={({ pressed }) => ({
-        flex: wide ? 1 : undefined,
-        flexDirection: wide ? 'column' : 'row',
-        alignItems: wide ? 'flex-start' : 'center',
-        gap: 18,
-        backgroundColor: primary ? c.primary : c.surface,
+      accessibilityLabel={`${title}. ${sub}`}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 16,
+        paddingVertical: 18,
+        paddingHorizontal: 20,
+        minHeight: 84,
         borderRadius: radius.card + 4,
-        padding: 22,
-        minHeight: wide ? 220 : 112,
-        borderWidth: primary ? 0 : 1,
-        borderColor: c.line,
-        opacity: pressed ? 0.9 : 1,
-        transform: [{ scale: pressed ? 0.99 : 1 }],
+        backgroundColor: primary ? c.primary : hovered ? c.surfaceAlt : c.surface,
+        borderWidth: primary ? 0 : 1.5,
+        borderColor: c.lineControl,
+        transform: [{ scale: pressed ? 0.985 : 1 }],
       })}
     >
-      <View style={{ width: 60, height: 60, borderRadius: 18, backgroundColor: primary ? c.onPrimarySoft : c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      <View style={{ width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? c.onPrimarySoft : c.primarySoft }}>{glyph}</View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.title, color: primary ? c.onPrimary : c.ink }}>{title}</Text>
-        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: primary ? c.onPrimary : c.inkSoft, opacity: primary ? 0.9 : 1, marginTop: 2, lineHeight: size.small * 1.35 }}>{sub}</Text>
+        <Text style={{ fontFamily: font.display, fontSize: size.title - 3, color: fg }}>{title}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: size.small, color: fg, opacity: primary ? 0.85 : 0.7, marginTop: 1 }}>
+          {sub}
+        </Text>
+        {progress !== undefined ? (
+          <View style={{ height: 5, borderRadius: 3, backgroundColor: c.onPrimarySoft, marginTop: 8, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.max(4, progress * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: c.onPrimary }} />
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -45,23 +55,49 @@ function BigChoice({ icon, title, sub, onPress, primary }: { icon: ReactNode; ti
 export function Home({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
   const { p } = useProgress();
-  const { wide } = useLayout();
   const up = nextUp(p);
-  const learnSub = up.type === 'lesson' ? (up.unit.number === 1 && !Object.keys(p.lessons).length ? 'Start with your first lesson at the table.' : `Next: ${up.lesson.title}`) : up.type === 'test' ? `Next: Module ${up.unit.number} test` : 'Every module done. Keep sharp with practice.';
+  const unitLessons = up.type === 'done' ? [] : (pathUnits(p.path).find((u) => u.unit.id === up.unit.id)?.lessons ?? []);
+  const unitShare = unitLessons.length ? unitLessons.filter((l) => lessonDone(p, l.id)).length / unitLessons.length : 1;
+  const fresh = up.type === 'lesson' && up.unit.number === 1 && !Object.keys(p.lessons).length;
+  const learnSub = fresh ? 'Start with your first lesson' : up.type === 'lesson' ? `Next: ${up.lesson.title}` : up.type === 'test' ? `Next: the module ${up.unit.number} test` : 'Every module done. Keep sharp.';
+  const streak = liveStreak(p);
+
   return (
-    <Screen tabs={false} wideContent>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Wordmark />
-        <Pressable onPress={() => go({ type: 'me' })} accessibilityLabel="Your progress and settings" style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' }}>
+    <Screen tabs={false}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <Pressable onPress={() => go({ type: 'me' })} accessibilityLabel="Your progress and settings" style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
           <IconPerson color={c.ink} />
         </Pressable>
       </View>
-      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 8, marginBottom: 28 }}>What would you like to do?</Text>
-      {/* side by side on iPad landscape and desktop, stacked on phones */}
-      <View style={{ gap: 14, flexDirection: wide ? 'row' : 'column', alignItems: 'stretch' }}>
-        <BigChoice primary icon={<IconLearn color={c.onPrimary} size={30} />} title="Learn" sub={learnSub} onPress={() => go({ type: 'learn' })} />
-        <BigChoice icon={<IconCards color={c.primary} size={30} />} title="Play with computer" sub="A real hand at the table. Choose your level." onPress={() => go({ type: 'computer' })} />
-        <BigChoice icon={<IconFriends color={c.primary} size={30} />} title="Play with friends" sub="One device at the table, or send a deal by link." onPress={() => go({ type: 'friends' })} />
+
+      <View style={{ alignItems: 'center', marginTop: 4 }}>
+        <Brackets color={c.primary} arm={26} weight={3.5} pad={16}>
+          <HandMark size={104} tile={TILE} />
+        </Brackets>
+        <View style={{ marginTop: 18 }}>
+          <Wordmark size={36} />
+        </View>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>Learn bridge. Play bridge.</Text>
+      </View>
+
+      <View style={{ gap: 12, marginTop: 30 }}>
+        <BigButton primary glyph={<GlyphLearn color={c.onPrimary} />} title="Learn" sub={learnSub} progress={fresh ? undefined : unitShare} onPress={() => go({ type: 'learn' })} />
+        <BigButton glyph={<GlyphComputer color={c.primary} />} title="Play with computer" sub="Bid and play a full hand" onPress={() => go({ type: 'computer' })} />
+        <BigButton glyph={<GlyphFriends color={c.primary} />} title="Play with friends" sub="Share a game PIN" onPress={() => go({ type: 'friends' })} />
+      </View>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 26 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: c.line, borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 14 }}>
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: streak ? c.primary : c.track }} />
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>{streak ? `${streak} ${streak === 1 ? 'day' : 'days'} in a row` : 'Start a streak today'}</Text>
+        </View>
+        <Pressable
+          onPress={() => go({ type: 'play', level: 'intermediate', daily: true, coached: true })}
+          accessibilityRole="button"
+          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ borderWidth: 1, borderColor: c.line, borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
+        >
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Today's hand {'›'}</Text>
+        </Pressable>
       </View>
     </Screen>
   );
