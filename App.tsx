@@ -17,7 +17,8 @@ import { Settings } from './src/screens/Settings';
 import { Onboarding } from './src/screens/Onboarding';
 import { Player, type SessionResult } from './src/screens/Player';
 import { Results } from './src/screens/Results';
-import { PlayHand, vulFor, type PlaySetup } from './src/screens/PlayHand';
+import { PlayHand } from './src/screens/PlayHand';
+import { challengeSetup, type PlaySetup } from './src/engine/setup';
 import { parseChallenge, type Challenge } from './src/engine/challenge';
 import type { Seat } from './src/engine/cards';
 import { IconCards, IconHome, IconLearn, IconModes, IconPerson } from './src/ui/icons';
@@ -114,7 +115,7 @@ function Main() {
     }
   };
 
-  const openChallenge = useCallback((ch: Challenge) => setOverlay({ type: 'play', setup: { deal: ch.deal, level: ch.level, strain: ch.strain, vul: vulFor(ch.deal), challenge: ch } }), []);
+  const openChallenge = useCallback((ch: Challenge) => setOverlay({ type: 'play', setup: challengeSetup(ch) }), []);
 
   // Challenge links: bridgethat.app/c/... opens the app (or the web app) straight into that deal.
   useEffect(() => {

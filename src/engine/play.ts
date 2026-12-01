@@ -1,5 +1,5 @@
 /** Card-play engine: tricks, legality, and simple but sensible defender/declarer bots. */
-import { type Card, type Hand, type Seat, type Suit, type Strain, type Deal, nextSeat, partnerOf, sideOf, suitCards, sameCard, SUITS, lengths } from './cards';
+import { type Card, type Hand, type Seat, type Suit, type Strain, type Deal, nextSeat, partnerOf, sideOf, suitCards, sameCard, SUITS, lengths, suitHcp, JACK, QUEEN, KING, ACE } from './cards';
 import { leadCardFromHolding } from './leads';
 
 export interface PlayedCard {
@@ -109,14 +109,13 @@ function discard(s: PlayState, hand: Hand): Card {
   const p2 = nonMasters.length ? nonMasters : pool;
   const L = lengths(hand);
   // weakest suit first: no honors, then shortest
-  const strength = (suit: Suit) => suitCards(hand, suit).reduce((t, c) => t + (c.rank >= 11 ? c.rank - 10 : 0), 0);
-  const bySuit = [...new Set(p2.map((c) => c.suit))].sort((a, b) => strength(a) - strength(b) || L[a] - L[b]);
+  const bySuit = [...new Set(p2.map((c) => c.suit))].sort((a, b) => suitHcp(hand, a) - suitHcp(hand, b) || L[a] - L[b]);
   return lowest(p2.filter((c) => c.suit === bySuit[0]));
 }
 
 /** Standard attitude signal when following partner's lead without trying to win: high spot encourages. */
 function attitudeCard(follow: Card[]): Card {
-  const likeIt = follow.some((c) => c.rank >= 12);
+  const likeIt = follow.some((c) => c.rank >= QUEEN);
   const spots = follow.filter((c) => c.rank <= 9);
   if (likeIt && spots.length) return highest(spots);
   return lowest(follow);
@@ -140,20 +139,23 @@ export function botCard(s: PlayState): Card {
   const position = s.trick.length + 1; // 2nd, 3rd or 4th to play
   const defending = sideOf(seat) !== sideOf(s.declarer);
   const partnerLed = s.trick[0].seat === partner;
+  // partner's card can't be beaten: we are last to play, or it's the highest card left
+  const trickSafe = partnerWinning && (position === 4 || isMaster(s, win.card, [...hand, win.card]));
+  // following without trying to win: signal attitude to partner's lead, otherwise just play low
+  const followLow = () => (defending && partnerLed ? attitudeCard(legal) : lowest(legal));
 
   if (following) {
+    if (trickSafe) return followLow();
     if (partnerWinning) {
-      // 4th hand, or partner's card can't be beaten: play low (signal if partner led)
-      if (position === 4 || isMaster(s, win.card, [...hand, win.card])) return defending && partnerLed ? attitudeCard(legal) : lowest(legal);
       // third hand high: partner's low card can still be beaten by 4th hand, so put up our best (cheapest of equals)
       const above = legal.filter((c) => c.rank > win.card.rank);
-      if (position === 3 && above.length && win.card.rank < 11) return cheapestOfTop(above);
-      return defending && partnerLed ? attitudeCard(legal) : lowest(legal);
+      if (position === 3 && above.length && win.card.rank < JACK) return cheapestOfTop(above);
+      return followLow();
     }
-    if (winners.length === 0) return defending && partnerLed ? attitudeCard(legal) : lowest(legal);
+    if (winners.length === 0) return followLow();
     if (position === 2) {
       // second hand low, but cover an honor with an honor, and take a sure trick when it's a master
-      if (win.card.rank >= 11) return lowest(winners);
+      if (win.card.rank >= JACK) return lowest(winners);
       const master = winners.find((c) => isMaster(s, c, hand));
       if (master && (led === s.trump || s.tricks.length > 0)) return lowest(winners.filter((c) => isMaster(s, c, hand)));
       return lowest(legal);
@@ -162,7 +164,7 @@ export function botCard(s: PlayState): Card {
     return lowest(winners); // fourth hand: win as cheaply as possible
   }
   // void in the led suit
-  if (partnerWinning && (position === 4 || isMaster(s, win.card, [...hand, win.card]))) return discard(s, hand);
+  if (trickSafe) return discard(s, hand);
   const trumps = s.trump ? legal.filter((c) => c.suit === s.trump) : [];
   const ruffWinners = trumps.filter((c) => beats(c, win.card, led, s.trump));
   if (ruffWinners.length && !(partnerWinning && position === 2)) return lowest(ruffWinners);
@@ -189,7 +191,7 @@ function botLead(s: PlayState, seat: Seat, hand: Hand): Card {
       const t = s.tricks[i];
       if (t.cards[0].seat !== p || t.cards[0].card.suit === s.trump) continue;
       const mine = suitCards(hand, t.cards[0].card.suit);
-      if (mine.length) return mine.length === 2 || mine[0].rank >= 12 ? mine[0] : mine[mine.length - 1];
+      if (mine.length) return mine.length === 2 || mine[0].rank >= QUEEN ? mine[0] : mine[mine.length - 1];
       break;
     }
     // cash a side master from a short suit (it can't set up declarer's honors), or any master near the end
@@ -214,22 +216,21 @@ function botLead(s: PlayState, seat: Seat, hand: Hand): Card {
 /** Opening lead: longest-and-strongest against notrump; safe or sequence leads against a suit. */
 function openingLead(s: PlayState, hand: Hand): Card {
   const L = lengths(hand);
-  const hcpIn = (x: Suit) => suitCards(hand, x).reduce((t, c) => t + (c.rank >= 11 ? c.rank - 10 : 0), 0);
   const suits = SUITS.filter((x) => L[x] > 0 && x !== s.trump);
   if (!suits.length) return leadCardFromHolding(suitCards(hand, s.trump!), s.trump === null).card;
   if (s.trump === null) {
-    const best = [...suits].sort((a, b) => L[b] - L[a] || hcpIn(b) - hcpIn(a))[0];
+    const best = [...suits].sort((a, b) => L[b] - L[a] || suitHcp(hand, b) - suitHcp(hand, a))[0];
     return leadCardFromHolding(suitCards(hand, best), true).card;
   }
   const scored = suits.map((x) => {
     const r = suitCards(hand, x).map((c) => c.rank);
     let score = 0;
-    if (r[0] === 14 && r[1] === 13) score += 10; // AK
-    else if (r.length >= 2 && r[0] >= 11 && r[1] === r[0] - 1) score += 8; // KQ, QJ, JT: touching honors
+    if (r[0] === ACE && r[1] === KING) score += 10; // AK
+    else if (r.length >= 2 && r[0] >= JACK && r[1] === r[0] - 1) score += 8; // KQ, QJ, JT: touching honors
     if (r.length === 1 && L[s.trump!] > 0) score += 6; // singleton, hoping to ruff
-    if (r[0] === 14 && r[1] !== 13) score -= 6; // don't lead away from an ace
-    if (r[0] === 13 && r[1] !== 12) score -= 4; // or from an unsupported king
-    if (r[0] === 12 && r[1] !== 11) score -= 2;
+    if (r[0] === ACE && r[1] !== KING) score -= 6; // don't lead away from an ace
+    if (r[0] === KING && r[1] !== QUEEN) score -= 4; // or from an unsupported king
+    if (r[0] === QUEEN && r[1] !== JACK) score -= 2;
     if (r[0] <= 10) score += 2; // safe, passive
     return { x, score };
   });

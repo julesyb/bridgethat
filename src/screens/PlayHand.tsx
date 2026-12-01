@@ -11,48 +11,18 @@ import { Table } from '../ui/Table';
 import { CallText, FanHand } from '../ui/bridge';
 import { Header } from '../ui/Header';
 import { Coach } from '../ui/Coach';
-import { dealUntil, hcp, SEAT_NAME, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, type Deal, type Strain, sameCard } from '../engine/cards';
-import { chooseContract } from '../engine/bidding';
+import { SEAT_NAME, losersBySuit, sideOf, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, botCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { duplicateScore, contractLabel } from '../engine/scoring';
-import { liveCount, tipFor, canClaimAll, playOutPerfectly, losersBySuit, type Decision, type LiveCount } from '../engine/coach';
-import { challengeUrl, type Challenge } from '../engine/challenge';
+import { liveCount, tipFor, canClaimAll, playOutPerfectly, type Decision, type LiveCount } from '../engine/coach';
+import { challengeUrl } from '../engine/challenge';
+import { randomSetup, type PlaySetup } from '../engine/setup';
 import { addXp, useProgress } from '../progress';
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 
-export interface PlaySetup {
-  deal: Deal;
-  level: number;
-  strain: Strain;
-  /** whether declarer's side is vulnerable (changes the bonuses and penalties) */
-  vul: boolean;
-  /** set when this deal came from a friend's challenge link */
-  challenge?: Challenge;
-}
-
-/** Vulnerability derived from the cards, so a shared challenge deal is played at the same vulnerability. */
-export function vulFor(deal: Deal): boolean {
-  return deal.S.reduce((t, c) => t + c.rank, 0) % 2 === 0;
-}
-
-/** Turn the table halfway round so the declaring hand is South (you always sit South). */
-function rotate(d: Deal): Deal {
-  return { N: d.S, E: d.W, S: d.N, W: d.E };
-}
-
-export function setupFor(raw: Deal): PlaySetup {
-  const c = chooseContract(raw.N, raw.S);
-  const deal = c.declarer === 'N' ? rotate(raw) : raw;
-  return { deal, level: c.level, strain: c.strain, vul: vulFor(deal) };
-}
-
-export function randomSetup(): PlaySetup {
-  return setupFor(dealUntil(Math.random, (d) => hcp(d.N) + hcp(d.S) >= 22)!);
-}
-
 /** Which person controls a seat. Declarer runs South and dummy. */
-const personOf = (s: Seat) => (s === 'N' || s === 'S' ? 'S' : s);
+const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
 
 /** Holds the deal; each new or replayed deal remounts a fresh Game, so no state needs resetting by hand. */
 export function PlayHand({ onExit, initial, people = [] }: { onExit: () => void; initial?: PlaySetup; people?: Seat[] }) {
@@ -120,12 +90,12 @@ function Game({ setup, people, onExit, onRestart }: { setup: PlaySetup; people: 
   const play = (seat: Seat, card: C) => {
     if (!myTurn || seat !== st.turn || !isLegal(card)) return;
     cue('card', p);
-    if (seat === 'S' || seat === 'N') decisions.current.push({ before: st, card });
+    if (sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
     lastPerson.current = personOf(seat);
     setSt((s) => playCard(s, card));
   };
 
-  const declarerTurn = st.turn === 'S' || st.turn === 'N';
+  const declarerTurn = sideOf(st.turn) === 'NS';
   const tip = useMemo(() => (myTurn && p.tips && declarerTurn ? tipFor(st) : null), [myTurn, p.tips, declarerTurn, st]);
   const showTrick = st.trick.length ? st.trick : pause && st.tricks.length ? st.tricks[st.tricks.length - 1].cards : [];
   const lastWinner = pause && st.tricks.length ? st.tricks[st.tricks.length - 1].winner : null;
@@ -303,4 +273,5 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
     </Card>
   );
 }
+
 

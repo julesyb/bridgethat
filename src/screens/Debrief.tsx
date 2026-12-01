@@ -13,7 +13,7 @@ import { Coach } from '../ui/Coach';
 import { SEAT_NAME, sameCard, sideOf, cardLabel, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import { reviewDecision, explainReview, type Decision, type DecisionReview } from '../engine/coach';
-import type { PlaySetup } from './PlayHand';
+import type { PlaySetup } from '../engine/setup';
 
 /** undefined = not studied yet, null = too big to solve on a phone */
 export type Review = DecisionReview | null | undefined;

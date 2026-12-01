@@ -2,7 +2,7 @@
  * The coach for Play the computer: live counts, in-play tips, and the after-hand debrief.
  */
 import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, cardLabel, tricksNeeded } from './cards';
-import { type PlayState, currentWinner, legalCards, playCard, playedCards, isMaster } from './play';
+import { type PlayState, currentWinner, legalCards, playCard, playedCards, isMaster, isOver } from './play';
 import { ddTricks } from './dds';
 
 const sym = (s: Suit) => SUIT_SYMBOL[s];
@@ -68,18 +68,6 @@ export function tipFor(s: PlayState): string | null {
   return null;
 }
 
-/** Losers per suit from declarer's side, counting the first three cards of the longer holding against our top honors. */
-export function losersBySuit(n: Card[], s: Card[]): Record<Suit, number> {
-  const out = { S: 0, H: 0, D: 0, C: 0 } as Record<Suit, number>;
-  for (const suit of SUITS) {
-    const len = Math.max(suitCards(n, suit).length, suitCards(s, suit).length);
-    const tops = [14, 13, 12].slice(0, Math.min(3, len));
-    const ours = [...suitCards(n, suit), ...suitCards(s, suit)].map((c) => c.rank);
-    out[suit] = tops.filter((r) => !ours.includes(r)).length;
-  }
-  return out;
-}
-
 /** A decision the human made during the hand. */
 export interface Decision {
   /** position just before the card was played */
@@ -100,6 +88,16 @@ export interface DecisionReview {
 
 const TOTAL = (s: PlayState, fromHere: number) => s.declarerTricks + fromHere;
 
+/** Node budget for instant checks (claims). Endings this small solve in milliseconds. */
+const CLAIM_BUDGET = 200_000;
+
+/** Declarer's final trick total if `card` is played now and everyone plays perfectly afterwards. */
+function valueAfter(s: PlayState, card: Card, budget: number): number | null {
+  const next = playCard(s, card);
+  const v = ddTricks(next, budget);
+  return v === null ? null : TOTAL(next, v);
+}
+
 /** Positions bigger than this (cards left in the hand on turn) are too slow to solve on a phone. */
 export const MAX_STUDY_CARDS = 9;
 
@@ -112,18 +110,13 @@ export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | 
   if (s.hands[s.turn].length > MAX_STUDY_CARDS) return null;
   const best = ddTricks(s, budget);
   if (best === null) return null;
-  const valueAfter = (card: Card): number | null => {
-    const next = playCard(s, card);
-    const v = ddTricks(next, budget);
-    return v === null ? null : TOTAL(next, v);
-  };
-  const after = valueAfter(d.card);
+  const after = valueAfter(s, d.card, budget);
   if (after === null) return null;
   const review: DecisionReview = { trickIndex: s.tricks.length, seat: s.turn, card: d.card, bestTotal: TOTAL(s, best), afterTotal: after };
   if (after < review.bestTotal) {
     for (const c of legalCards(s.hands[s.turn], s.trick)) {
       if (sameCard(c, d.card)) continue;
-      if (valueAfter(c) === review.bestTotal) {
+      if (valueAfter(s, c, budget) === review.bestTotal) {
         review.better = c;
         break;
       }
@@ -145,23 +138,22 @@ export function explainReview(r: DecisionReview, need: number): string {
  * whatever the defenders do. Only checked for endings small enough to solve instantly.
  */
 export function canClaimAll(s: PlayState): boolean {
-  if (s.trick.length || (s.turn !== 'N' && s.turn !== 'S')) return false;
+  if (s.trick.length || sideOf(s.turn) !== sideOf(s.declarer)) return false;
   const left = s.hands[s.turn].length;
   if (left === 0 || left > MAX_STUDY_CARDS) return false;
-  return ddTricks(s, 200_000) === left;
+  return ddTricks(s, CLAIM_BUDGET) === left;
 }
 
 /** Finish the hand with perfect play by everyone (used when declarer claims). */
 export function playOutPerfectly(s: PlayState): PlayState {
   let st = s;
-  while (st.tricks.length < 13) {
+  while (!isOver(st)) {
     const legal = legalCards(st.hands[st.turn], st.trick);
     const declSide = sideOf(st.turn) === sideOf(st.declarer);
     let best = legal[0];
     let bestV = declSide ? -1 : 99;
     for (const c of legal) {
-      const next = playCard(st, c);
-      const v = next.declarerTricks + (ddTricks(next, 200_000) ?? 0);
+      const v = valueAfter(st, c, CLAIM_BUDGET) ?? 0;
       if (declSide ? v > bestV : v < bestV) {
         bestV = v;
         best = c;
