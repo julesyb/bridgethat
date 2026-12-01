@@ -1,7 +1,7 @@
 /**
  * The coach for Play the computer: live counts, in-play tips, and the after-hand debrief.
  */
-import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, cardLabel, tricksNeeded, JACK } from './cards';
+import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, cardLabel, tricksNeeded, JACK, SEAT_NAME } from './cards';
 import { type PlayState, beats, currentWinner, legalCards, playCard, playedCards, isMaster, isOver } from './play';
 import { ddTricks } from './dds';
 
@@ -40,7 +40,10 @@ export function tipFor(s: PlayState): string | null {
       const ourTrumps = suitCards(ours, s.trump);
       const onlyTheirMasterLeft = trumpsOut === 1 && !ourTrumps.some((c) => isMaster(s, c, ours));
       // dummy short in a side suit where declarer has losers: those ruffs need dummy's trumps
-      const ruffsNeeded = SUITS.some((x) => x !== s.trump && suitCards(s.hands.N, x).length <= 1 && suitCards(s.hands.S, x).filter((c) => !isMaster(s, c, ours)).length >= 2);
+      // declarer may be North or South; dummy is declarer's partner
+      const decl = s.declarer;
+      const dum = partnerOf(decl);
+      const ruffsNeeded = SUITS.some((x) => x !== s.trump && suitCards(s.hands[dum], x).length <= 1 && suitCards(s.hands[decl], x).filter((c) => !isMaster(s, c, ours)).length >= 2);
       if (!onlyTheirMasterLeft && !ruffsNeeded && ourTrumps.length > trumpsOut)
         return `The defenders still hold ${trumpsOut} trump${trumpsOut > 1 ? 's' : ''}. Drawing them now stops them ruffing your winners later.`;
       if (ruffsNeeded) return 'Dummy is short in a suit where you have losers. Ruff those losers in dummy before you draw all the trumps.';
@@ -134,7 +137,7 @@ export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | 
 
 /** Plain-English coaching for a mistake. */
 export function explainReview(r: DecisionReview, need: number): string {
-  const who = r.seat === 'N' ? 'from dummy' : 'from your hand';
+  const who = `from ${SEAT_NAME[r.seat]}`;
   const lost = r.bestTotal - r.afterTotal;
   const contractNote = r.bestTotal >= need && r.afterTotal < need ? ' That was the difference between making and going down.' : '';
   return `Trick ${r.trickIndex + 1}: you played ${cardLabel(r.card)} ${who}.${r.better ? ` ${cardLabel(r.better)} would have kept ${r.bestTotal} tricks within reach` : ` A different card would have kept ${r.bestTotal} tricks within reach`}, and this one cost ${lost === 1 ? 'a trick' : `${lost} tricks`} with all four hands visible.${contractNote}`;

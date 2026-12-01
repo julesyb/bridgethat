@@ -10,6 +10,7 @@ import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
 import { FadeIn, SlideUp } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
+import { useLayout } from '../ui/layout';
 import { IconClose } from '../ui/icons';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { SEAT_NAME, SUIT_SYMBOL, hcp, isRed, sideOf, suitCards, type Card } from '../engine/cards';
@@ -43,10 +44,10 @@ function hintFor(hand: Card[], a: Auction): { call: string; why: string } {
 }
 
 /** Your thirteen cards in one row, sized to the screen. */
-function HandRow({ cards }: { cards: Card[] }) {
+function HandRow({ cards, maxCard = 104 }: { cards: Card[]; maxCard?: number }) {
   const [w, setW] = useState(360);
   const list = (['S', 'H', 'C', 'D'] as const).flatMap((s) => suitCards(cards, s));
-  const cw = Math.min(78, w / 5.2);
+  const cw = Math.min(maxCard, w / 5.2);
   const step = list.length > 1 ? Math.min(cw * 0.75, (w - cw) / (list.length - 1)) : 0;
   return (
     <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ height: cw * 1.4, width: '100%' }}>
@@ -62,6 +63,7 @@ function HandRow({ cards }: { cards: Card[] }) {
 export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; coached: boolean; onExit: () => void; onDone: (s: PlaySetup | null) => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  const { short, big, huge, height } = useLayout();
   const { p } = useProgress();
   const [a, setA] = useState<Auction>({ dealer: dealerFor(fresh.board), calls: [] });
   const [hintOpen, setHintOpen] = useState(false);
@@ -110,27 +112,32 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
         </View>
       </View>
 
-      {/* the auction is the moment: everything sits together in one focused column in the middle */}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page, paddingTop: 8, paddingBottom: 16 + insets.bottom }}>
-        <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 12 }}>
-          <AuctionView large a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center', minHeight: size.body * 1.4 }}>
-            {over ? '' : myTurn ? 'Your call' : ''}
-          </Text>
-          {showHint ? (
-            <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Coach would bid {hint!.call === 'P' ? 'Pass' : hint!.call === 'X' ? 'Double' : hint!.call.replace(/[CDHS]$/, (m) => SUIT_SYMBOL[m as 'S'])}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{hint!.why}</Text>
-            </FadeIn>
-          ) : null}
-          {/* the box stays in place while the others bid (dimmed), so nothing jumps; brackets frame it when it's your turn */}
-          <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={12}>
-            <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
-              <BidBox large key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
-            </View>
-          </Brackets>
-          {coached ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{hcp(fresh.deal.S)} high-card points</Text> : null}
-          <HandRow cards={fresh.deal.S} />
+      {/* the auction is the moment: everything sits together in one focused block in the middle.
+          A phone held sideways splits it into two columns (auction left, bid box and hand right) so nothing falls below the fold. */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page, paddingTop: short ? 2 : 8, paddingBottom: (short ? 4 : 16) + insets.bottom }}>
+        <View style={{ width: '100%', maxWidth: short ? 980 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 12, flexDirection: short ? 'row' : 'column', alignItems: short ? 'center' : 'stretch' }}>
+          <View style={{ gap: 12, flex: short ? 1 : undefined }}>
+            <AuctionView large a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center', minHeight: size.body * 1.4 }}>
+              {over ? '' : myTurn ? 'Your call' : ''}
+            </Text>
+            {showHint ? (
+              <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Coach would bid {hint!.call === 'P' ? 'Pass' : hint!.call === 'X' ? 'Dbl' : hint!.call.replace(/[CDHS]$/, (m) => SUIT_SYMBOL[m as 'S'])}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{hint!.why}</Text>
+              </FadeIn>
+            ) : null}
+          </View>
+          <View style={{ gap: 12, flex: short ? 1.2 : undefined }}>
+            {/* the box stays in place while the others bid (dimmed), so nothing jumps; brackets frame it when it's your turn */}
+            <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12}>
+              <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
+                <BidBox large key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
+              </View>
+            </Brackets>
+            {coached ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{hcp(fresh.deal.S)} high-card points</Text> : null}
+            <HandRow cards={fresh.deal.S} maxCard={short ? height * 0.14 : 104} />
+          </View>
         </View>
       </ScrollView>
 

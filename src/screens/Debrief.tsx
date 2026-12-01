@@ -148,7 +148,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
 }
 
 function who(seat: Seat) {
-  return seat === 'S' ? 'You' : seat === 'N' ? 'Dummy' : SEAT_NAME[seat];
+  return SEAT_NAME[seat];
 }
 
 /** "West led ♦5. You won it with the ♦A." */
