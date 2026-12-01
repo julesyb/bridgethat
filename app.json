@@ -1,6 +1,86 @@
 {
-  "plugins": [
-    "expo-font",
-    "expo-splash-screen"
-  ]
+  "expo": {
+    "name": "Bridge That",
+    "slug": "bridgethat",
+    "scheme": "bridgethat",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F4EFE6",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jbi.bridgethat",
+      "associatedDomains": ["applinks:bridgethat.app"],
+      "infoPlist": {
+        "CFBundleDisplayName": "Bridge That",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": ["C617.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": ["E174.1"]
+          }
+        ]
+      }
+    },
+    "android": {
+      "package": "com.jbi.bridgethat",
+      "adaptiveIcon": {
+        "backgroundColor": "#1C1B22",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "bridgethat.app" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Bridge That",
+      "shortName": "Bridge That",
+      "description": "Learn bridge one trick at a time. Free forever: no ads, no paywall.",
+      "themeColor": "#1C1B22",
+      "backgroundColor": "#F4EFE6"
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F4EFE6",
+          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#1C1B22" }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {}
+    }
+  }
 }

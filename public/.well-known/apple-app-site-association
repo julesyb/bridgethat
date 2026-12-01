@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["3F3D6DY5HC.com.jbi.bridgethat"],
+        "components": [{ "/": "/*", "comment": "Open bridgethat.app links in the app" }]
+      }
+    ]
+  },
+  "webcredentials": { "apps": ["3F3D6DY5HC.com.jbi.bridgethat"] }
+}
