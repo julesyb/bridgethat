@@ -103,14 +103,14 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'A three-card ending',
-          body: "South leads the ♣7, a winner. West holds the only guards in hearts (♥K 5 against dummy's ♥A J) and in diamonds (♦K against dummy's ♦Q). West must throw one of his three cards.",
-          diagram: { N: '-.AJ.Q.-', W: '-.K5.K.-', E: '-.T9.J.-', S: '-.4.3.7', lead: 'South leads ♣7' },
+          body: "South leads the ♣7, a winner. West holds the only guards in hearts (♥K Q against dummy's ♥A J) and in diamonds (♦K against dummy's ♦Q). No finesse can help: you have only two sure tricks. But West must throw one of his three cards.",
+          diagram: { N: '-.AJ.Q.-', W: '-.KQ.K.-', E: '-.T9.J.-', S: '-.4.3.7', lead: 'South leads ♣7' },
         },
         {
           kind: 'pickcard',
           prompt: "Three cards left and you're on lead. West is guarding both red suits. Which card do you lead?",
           hand: '-.4.3.7',
-          diagram: { N: '-.AJ.Q.-', W: '-.K5.K.-', E: '-.T9.J.-' },
+          diagram: { N: '-.AJ.Q.-', W: '-.KQ.K.-', E: '-.T9.J.-' },
           answer: 'C7',
           explain: 'The ♣7, the squeeze card. West has to throw before dummy, and whatever he lets go sets up a trick for you. Leading a red card first lets West keep both guards and you lose a trick.',
         },
@@ -131,11 +131,11 @@ export const unit: Unit = {
         },
         {
           kind: 'mcq',
-          prompt: "Three cards left. You lead the ♣7, a winner. West holds ♥K 5 and ♦K against dummy's ♥A J and ♦Q. What can West discard?",
-          diagram: { N: '-.AJ.Q.-', W: '-.K5.K.-', E: '-.T9.J.-', S: '-.4.3.7' },
-          choices: ['Throw the ♦K safely', 'Throw the ♥5 safely', 'Nothing works: either discard gives you a trick'],
+          prompt: "Three cards left. You lead the ♣7, a winner. West holds ♥K Q and ♦K against dummy's ♥A J and ♦Q. What can West discard?",
+          diagram: { N: '-.AJ.Q.-', W: '-.KQ.K.-', E: '-.T9.J.-', S: '-.4.3.7' },
+          choices: ['Throw the ♦K safely', 'Throw a heart safely', 'Nothing works: either discard gives you a trick'],
           answer: 2,
-          explain: "Throw the ♦K and dummy's ♦Q is good. Throw the ♥5 and his ♥K falls under the ace, so the jack wins. Dummy discards after West, keeping whichever threat is now live.",
+          explain: "Nothing works. If West throws the ♦K, dummy lets go the ♥J and the ♦Q is now a winner. If he throws a heart, dummy lets go the ♦Q, and the ♥A drops his bare ♥K so the ♥J wins. Either way you take all three tricks, though you started with only two sure ones. Dummy discards after West, so it always keeps the threat that has just come alive.",
         },
         {
           kind: 'mcq',

@@ -86,7 +86,7 @@ export const unit: Unit = {
       id: 'u06-rebid-notrump',
       title: 'Rebidding Notrump',
       summary: '1NT rebid = 12-14 balanced. Jump to 2NT = 18-19.',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',
@@ -268,7 +268,7 @@ export const unit: Unit = {
       id: 'u06-own-suit',
       title: 'Rebidding Your Own Suit',
       summary: 'Six-card suits rebid. Jumps show extras. A lower second suit stays cheap.',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',
@@ -530,8 +530,8 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Three zones',
-          body: "Opposite a minimum opener (12-15):\n- **6-10**: sign off (no game)\n- **11-12**: invite\n- **13+**: force to game\nYour strength zone decides the kind of bid you make.",
-          tip: 'Six to ten: stop. Eleven, twelve: invite. Thirteen-plus: game.',
+          body: "Opposite a minimum opener (12-15):\n- **6-9**: sign off (no game)\n- **10-12**: invite\n- **13+**: force to game\nYour strength zone decides the kind of bid you make.",
+          tip: 'Six to nine: stop. Ten to twelve: invite. Thirteen-plus: game.',
         },
         {
           kind: 'teach',
@@ -562,7 +562,7 @@ export const unit: Unit = {
         },
         {
           kind: 'teach',
-          title: 'Invitations: 11-12',
+          title: 'Invitations: 10-12',
           body: "To invite:\n- 2NT (balanced)\n- Raise opener's suit to 3\n- Jump rebid a good 6-card suit (1♦-1♠-2♦-3♠)\nOpener bids game with the top of a minimum and passes with the bottom.",
         },
         {
@@ -584,7 +584,7 @@ export const unit: Unit = {
           hand: 'AQ75.K84.Q83.K63',
           auction: { dealer: 'N', calls: ['1C', 'P', '1S', 'P', '1NT', 'P', '?'] },
           answer: '3NT',
-          explain: "3NT. 14 HCP plus 12-14 is 26+, and opener didn't raise spades, so there's no 4-4 spade fit. 2NT would only invite with game values in hand.",
+          explain: "3NT. 14 HCP plus 12-14 is 26+, and opener didn't raise spades, so there's no 4-4 spade fit. 2NT would only invite, and you already know game is on.",
         },
         {
           kind: 'truefalse',
@@ -670,7 +670,7 @@ export const unit: Unit = {
           hand: 'QJ85.J742.K63.74',
           auction: { dealer: 'N', calls: ['1C', 'P', '1H', 'P', '2NT', 'P', '?'] },
           answer: '3NT',
-          explain: "3NT. Partner shows 18-19 balanced; 18 + 7 = 25. No 4-4 spade fit is possible: with 4 spades partner would have bid 1♠ rather than 2NT. Passing is the trap: you'd play in 2NT with game values.",
+          explain: "3NT. Partner shows 18-19 balanced; 18 + 7 = 25. Partner may still hold four spades, but 3NT is the practical bid. Passing is the trap: you'd play in 2NT with game values.",
         },
         {
           kind: 'teach',
@@ -709,7 +709,7 @@ export const unit: Unit = {
           auction: { dealer: 'N', calls: ['1C', 'P', '1H', 'P', '1NT', 'P', '?'] },
           choices: ['2NT', '3NT', 'Pass', '2♥'],
           answer: 1,
-          explain: "3NT. Partner's 1NT shows 12-14 balanced, and your 13 HCP make 25-27: game. Partner would have bid 1♠ with four spades, and 2♥ would show six hearts and a weak hand. 2NT only invites when you know game is there.",
+          explain: "3NT. Partner's 1NT shows 12-14 balanced, and your 13 HCP make 25-27: game. Partner would have bid 1♠ with four spades, and 2♥ would show six hearts and a weak hand. 2NT would only invite, and you already know game is on.",
         },
         {
           kind: 'truefalse',

@@ -48,9 +48,9 @@ export const unit: Unit = {
         },
         {
           kind: 'teach',
-          title: "The Rule of 20 for 11s",
-          body: "With **11 HCP**, use the Rule of 20: add your HCP to the lengths of your two longest suits. If that's 20 or more, open; long suits make up for the missing point. If it's less, pass.",
-          tip: "11 HCP + two longest suits ≥ 20 → open.",
+          title: "The Rule of 20 for 10s and 11s",
+          body: "With **10 or 11 HCP**, use the Rule of 20: add your HCP to the lengths of your two longest suits. If that's 20 or more, open; long suits make up for the missing point. If it's less, pass.",
+          tip: "10 or 11 HCP + two longest suits ≥ 20 → open.",
         },
         {
           kind: 'mcq',
@@ -90,7 +90,7 @@ export const unit: Unit = {
             "9 HCP, 5-5-2-1",
           ],
           answer: 2,
-          explain: "11 + 5 + 4 = 20, just enough. The 4-4-3-2 eleven gets only 19, and the 9-count with 5-5 also makes 19. In this course the Rule of 20 rescues 11-counts, not 9s or 10s.",
+          explain: "11 + 5 + 4 = 20, just enough. The 4-4-3-2 eleven gets only 19, the flat 10-count only 17, and the 9-count with 5-5 also makes 19. In this course the Rule of 20 rescues 10- and 11-counts with shape, never 9s.",
         },
       ],
     },
@@ -501,7 +501,7 @@ export const unit: Unit = {
       id: 'u04-weak-twos',
       title: "Weak Two Bids",
       summary: "Opening 2♦, 2♥ or 2♠ on a weak hand with a good six-card suit.",
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',
@@ -591,7 +591,7 @@ export const unit: Unit = {
           kind: 'number',
           prompt: "Partner opens a weak 2♥ and you hold 14 HCP. What's the most HCP your side can have?",
           answer: 24,
-          explain: "A weak two is at most 10, and 10 + 14 = 24: short of the 25 or so for game even at best. That's why a weak two opposite an ordinary opening hand usually stays low. Adding 14 to an opening bid's 12+ is the slip: weak twos are weak.",
+          explain: "A weak two is at most 10, and 10 + 14 = 24. On HCP alone, that's short of the 25 or so for game. But HCP aren't the whole story: with a fit, partner's long suit and your aces and kings (controls) can still produce ten tricks. That's why responder has 2NT to ask about opener's hand (unit 5). Adding 14 to an opening bid's 12+ is the slip: weak twos are weak.",
         },
       ],
     },
@@ -600,7 +600,7 @@ export const unit: Unit = {
       id: 'u04-preempts',
       title: "Preempts: Three and Four Level",
       summary: "Long suit, weak hand, jump high. Plus the Rule of 2-3-4.",
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',
@@ -643,7 +643,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The Rule of 2-3-4",
-          body: "A guide to how much you can overbid by. A side is **vulnerable** when penalties for going down are bigger (unit 11 explains). You can expect to go down by at most:\n- 2 tricks if you're vulnerable and they're not\n- 3 tricks at equal vulnerability\n- 4 tricks if you're not vulnerable and they are",
+          body: "A conservative starting guide to how much you can overbid by. A side is **vulnerable** when penalties for going down are bigger (you met this in unit 3). You can expect to go down by at most:\n- 2 tricks if you're vulnerable and they're not\n- 3 tricks at equal vulnerability\n- 4 tricks if you're not vulnerable and they are",
           tip: "Less risk, more nerve: 2 bad, 3 equal, 4 good.",
         },
         {
@@ -653,6 +653,12 @@ export const unit: Unit = {
           choices: ["Yes: 3♠ needs 9, so you'd be down 3 at most", "No: you'd be down 4", "No: you need 9 playing tricks"],
           answer: 0,
           explain: "9 tricks needed, 6 in hand: down 3, which the rule allows at equal vulnerability. Needing all 9 tricks yourself misses the point: preempts are meant to be overbids.",
+        },
+        {
+          kind: 'teach',
+          title: "Seat and vulnerability",
+          body: "Where you sit and who is vulnerable change how bold to be:\n- **Favorable** (you not vulnerable, they are): preempt more freely, even a bit light. A small minus beats their vulnerable game.\n- **Third seat**, after partner passed: go lighter still. Partner can't have much, so the opponents probably own the hand.\n- **Fourth seat**: rarely preempt. Nobody is left to annoy, so with a weak hand just pass the deal out.",
+          tip: "Favorable or third seat: push. Fourth seat: pass the weak ones.",
         },
         {
           kind: 'teach',
@@ -681,12 +687,13 @@ export const unit: Unit = {
           explain: "13 HCP: an opening hand, so 1♠. 3♠ is tempting with seven solid spades, but partner would treat you as weak and could miss game or slam.",
         },
         {
-          kind: 'mcq',
+          kind: 'bid',
           prompt: "You're vulnerable and the opponents are not. You're the dealer with this hand, worth about 5 playing tricks. What do you open?",
           hand: "7.K52.84.QJT9763",
-          choices: ["3♣", "Pass", "2♣"],
-          answer: 1,
-          explain: "Pass. 3♣ needs 9 tricks and you have about 5, so you'd expect to go down 4, and the Rule of 2-3-4 allows only 2 when you're vulnerable against not. At the other vulnerabilities 3♣ is fine. 2♣ isn't an option: it's the strong opening.",
+          auction: { dealer: 'S', calls: ['?'] },
+          answer: 'P',
+          accept: ['3C'],
+          explain: "Pass is the cautious choice: 3♣ needs 9 tricks and you have about 5, and the Rule of 2-3-4 allows going down only 2 at this vulnerability. But the rule is conservative, and many good players would open 3♣ anyway with a suit this solid, so 3♣ is accepted too. 2♣ isn't an option: it's the strong opening.",
         },
         {
           kind: 'mcq',
@@ -708,7 +715,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The checklist",
-          body: "Run through this in order every time you're first to speak:\n- 22+ HCP: 2♣\n- 20-21 balanced: 2NT\n- 15-17 balanced: 1NT\n- 12-21 (or 11 with the Rule of 20): one of a suit, a five-card major first, otherwise the longer minor\n- Weak with a good 6-card suit: weak two; 7 cards: 3 level; 8 cards: 4 level\n- Otherwise: pass",
+          body: "Run through this in order every time you're first to speak:\n- 22+ HCP: 2♣\n- 20-21 balanced: 2NT\n- 15-17 balanced: 1NT\n- 12-21 (or 10-11 with the Rule of 20): one of a suit, a five-card major first, otherwise the longer minor\n- Weak with a good 6-card suit: weak two; 7 cards: 3 level; 8 cards: 4 level\n- Otherwise: pass",
         },
         {
           kind: 'bid',

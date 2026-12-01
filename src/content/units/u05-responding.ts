@@ -248,7 +248,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Over 1♠, 1NT is a catch-all',
-          body: "Over 1♠ there's no room to show hearts at the 1 level, and a new suit at the 2 level needs 10+ points (next lesson). So with 6-9 points and no spade fit, you respond 1NT even with a long suit or an unbalanced hand. You can show the suit later.",
+          body: "Over 1♠ there's no room to show hearts at the 1 level, and a new suit at the 2 level needs 10+ points (next lesson). So with 6-10 points and no spade fit, 1NT is usually your response, even with a long suit or an unbalanced hand. You can show the suit later.",
         },
         {
           kind: 'bid',
@@ -298,7 +298,7 @@ export const unit: Unit = {
       id: 'u05-two-over-one',
       title: 'Two-Over-One and the Jump Shift',
       summary: 'A new suit at the 2 level shows 10+. A jump in a new suit shows a powerhouse.',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',
@@ -330,7 +330,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Too weak for the 2 level?',
-          body: "With 6-9 points and a long minor over 1♠, you can't bid 2♣ or 2♦. Respond 1NT instead. It feels odd to hide a 6-card suit, but showing it at the 2 level would promise strength you don't have.",
+          body: "Holding a long minor over 1♠ but fewer than 10 points? You can't bid 2♣ or 2♦. Respond 1NT (6-10) instead. It feels odd to hide a 6-card suit, but showing it at the 2 level would promise strength you don't have.",
         },
         {
           kind: 'mcq',
@@ -386,7 +386,7 @@ export const unit: Unit = {
       id: 'u05-jacoby-2nt',
       title: 'Jacoby 2NT',
       summary: 'The forcing major raise for 13+ points with 4-card support.',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',
@@ -595,7 +595,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "The easiest opening to answer",
-          body: "Partner's 1NT says 15-17 and balanced, so you know their strength within 2 points. Usually you can tell at once how high to go. The real question is **where**: a 4-4 major fit, or notrump?",
+          body: "Partner's 1NT says 15-17 and balanced, so you know their strength within a 3-point range. Usually you can tell at once how high to go. The real question is **where**: a 4-4 major fit, or notrump?",
         },
         {
           kind: 'teach',
@@ -624,7 +624,7 @@ export const unit: Unit = {
         {
           kind: 'bid',
           prompt: 'Partner opens 1NT. Your call?',
-          hand: 'KJ84.Q72.A93.853',
+          hand: 'KJ84.Q72.A932.85',
           auction: { dealer: 'N', calls: ['1NT', 'P', '?'] },
           answer: '2C',
           explain: "2♣, Stayman. 10 HCP and 4 spades. If partner has 4 spades too, 4♠ is often better than 3NT. Jumping straight to 3NT is the tempting shortcut, but it skips the search for the major fit.",
@@ -637,7 +637,7 @@ export const unit: Unit = {
         {
           kind: 'bid',
           prompt: 'You used Stayman and partner showed 4 spades. Your call?',
-          hand: 'KJ84.Q72.A93.853',
+          hand: 'KJ84.Q72.A932.85',
           auction: { dealer: 'N', calls: ['1NT', 'P', '2C', 'P', '2S', 'P', '?'] },
           answer: '4S',
           explain: "4♠. You've found a 4-4 spade fit and you have 10 points, enough for game. 3♠ would only invite, and 3NT throws away the fit you just found.",
@@ -645,7 +645,7 @@ export const unit: Unit = {
         {
           kind: 'bid',
           prompt: 'Same hand, but partner answered 2♥. Your call?',
-          hand: 'KJ84.Q72.A93.853',
+          hand: 'KJ84.Q72.A932.85',
           auction: { dealer: 'N', calls: ['1NT', 'P', '2C', 'P', '2H', 'P', '?'] },
           answer: '3NT',
           explain: "3NT. No heart fit (you have 3), but game values. Opener may still have 4 spades too: since you used Stayman and didn't raise hearts, you must hold 4 spades, so opener with both majors corrects to 4♠. 4♥ is out: you hold only 3 hearts.",
@@ -764,7 +764,7 @@ export const unit: Unit = {
           hand: 'K73.Q82.KJ64.Q93',
           auction: { dealer: 'N', calls: ['1NT', 'P', '?'] },
           answer: '3NT',
-          explain: "3NT. 11 HCP, balanced, no 4-card major: 15 + 11 = 26 at least. Stayman isn't needed (no 4-card major), and 2NT only invites when you know game is there.",
+          explain: "3NT. 11 HCP, balanced, no 4-card major: 15 + 11 = 26 at least. Stayman isn't needed (no 4-card major), and 2NT would only invite, and you already know game is on.",
         },
         {
           kind: 'bid',

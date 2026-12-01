@@ -117,7 +117,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'When NOT to use Blackwood',
-          body: "- **With a void**: partner's ace in that suit is wasted, but the answer counts it anyway\n- **With two fast losers in a suit** (like 2 small cards in an unbid suit): Blackwood can't tell you if partner has that suit covered\n- **With clubs as trumps**: a 5♥ answer goes past 5♣, so you can't stop safely",
+          body: "- **With a void**: partner's ace in that suit is wasted, but the answer counts it anyway\n- **With two fast losers in a suit** (like 2 small cards in an unbid suit): Blackwood can't tell you if partner has that suit covered\n- **With clubs as trumps**: a 5♦ or 5♥ answer goes past 5♣, so you can't stop safely",
         },
         {
           kind: 'bid',
@@ -192,7 +192,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The 1430 responses',
-          body: 'To 4NT:\n- 5♣: 1 or 4 key cards\n- 5♦: 3 or 0 key cards\n- 5♥: 2 key cards, **without** the trump queen\n- 5♠: 2 key cards, **with** the trump queen\nThe name "1430" comes from the first two answers.',
+          body: 'To 4NT:\n- 5♣: 1 or 4 key cards\n- 5♦: 3 or 0 key cards\n- 5♥: 2 key cards, **without** the trump queen\n- 5♠: 2 key cards, **with** the trump queen\nThe name "1430" comes from the first two answers. **3014**, with the first two answers swapped (5♣ = 3 or 0, 5♦ = 1 or 4), is a common alternative: agree which one you play.',
           tip: '14-30: clubs one or four, diamonds three or zero.',
         },
         {
@@ -206,7 +206,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Asking for the queen',
-          body: "After a 5♣ or 5♦ answer, the asker can bid the **next step that isn't the trump suit** to ask about the trump queen. Without it, responder signs off in 5 of trumps. With it, responder bids 6 of trumps (some partnerships show a side king instead).",
+          body: "After a 5♣ or 5♦ answer, the asker can bid the **next step that isn't the trump suit** to ask about the trump queen. Without it, responder signs off in 5 of trumps. With it, the simple answer is 6 of trumps. Many pairs instead bid their **cheapest side king** (which shows the queen and that king), so the asker can look for a grand. Agree which you play; this course uses the simple 6 of trumps.",
         },
         {
           kind: 'teach',
@@ -236,7 +236,7 @@ export const unit: Unit = {
           auction: { dealer: 'N', calls: ['1S', 'P', '3S', 'P', '4NT', 'P', '5C', 'P', '5D', 'P', '?'] },
           choices: ['Pass', '5♠', '6♠', '5NT'],
           answer: 2,
-          explain: "6♠. 5♦ is the queen ask (the next step that isn't trumps), and you hold the ♠Q, so you bid the slam. 5♠ would deny the queen. Passing leaves partner playing in diamonds, a suit nobody bid.",
+          explain: "6♠. 5♦ is the queen ask (the next step that isn't trumps), and you hold the ♠Q, so you bid the slam. 5♠ would deny the queen. Passing leaves partner playing in diamonds, a suit nobody bid. (If your partnership shows the cheapest side king with the queen, you'd bid 6♣ here instead: queen plus the ♣K.)",
         },
         {
           kind: 'mcq',

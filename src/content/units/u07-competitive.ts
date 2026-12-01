@@ -114,7 +114,7 @@ export const unit: Unit = {
       id: 'u07-1nt-overcall',
       title: 'The 1NT Overcall',
       summary: '15-18 balanced with a stopper in their suit.',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',
@@ -393,7 +393,7 @@ export const unit: Unit = {
       id: 'u07-negative-doubles',
       title: 'Negative Doubles',
       summary: 'Partner opens, RHO overcalls: double shows the unbid major.',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',

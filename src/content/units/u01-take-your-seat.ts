@@ -37,7 +37,7 @@ export const takeYourSeat: Lesson = {
     },
     {
       kind: 'table',
-      coach: 'Your cards are grouped by suit: spades ♠, hearts ♥, clubs ♣ and diamonds ♦. Within each suit the **ace is highest**, then king, queen, jack, 10, and down to the 2.\n\nTap your highest spade.',
+      coach: 'Your cards are grouped by suit: spades ♠, hearts ♥, diamonds ♦ and clubs ♣. Within each suit the **ace is highest**, then king, queen, jack, 10, and down to the 2.\n\nTap your highest spade.',
       hands: { S: 'AK74.Q93.K82.J65' },
       hidden: { N: 13, E: 13, W: 13 },
       expect: { type: 'card', cards: ['SA'] },
@@ -53,7 +53,7 @@ export const takeYourSeat: Lesson = {
     },
     {
       kind: 'table',
-      coach: 'Your partner played the ♠8 and East the ♠J. Now it’s your turn.\n\nThe golden rule: you must **follow suit**. A spade was led, so you must play a spade if you have one. Play a spade that wins the trick.',
+      coach: 'Your partner played the ♠8 and East the ♠J. Now it’s your turn.\n\nThe golden rule: you must **follow suit**. A spade was led, so you must play a spade if you have one. Play your **highest** spade to win the trick.',
       hands: { S: 'AK74.Q93.K82.J65' },
       hidden: { N: 12, E: 12, W: 12 },
       trick: [
@@ -61,9 +61,9 @@ export const takeYourSeat: Lesson = {
         { seat: 'N', card: 'S8' },
         { seat: 'E', card: 'SJ' },
       ],
-      expect: { type: 'card', cards: ['SA', 'SK'] },
-      hint: 'East’s ♠J is winning. You need a higher spade: the ace or the king.',
-      after: 'Your spade beats East’s jack, so **you win the trick** for North-South. One down, twelve to go.',
+      expect: { type: 'card', cards: ['SA'] },
+      hint: 'East’s ♠J is winning. Play your top spade, the ♠A.',
+      after: 'Your ♠A beats East’s jack, so **you win the trick** for North-South. One down, twelve to go.',
     },
     {
       kind: 'table',
