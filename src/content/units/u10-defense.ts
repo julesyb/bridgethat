@@ -683,7 +683,7 @@ export const unit: Unit = {
       id: 'u10-attitude',
       title: 'Attitude Signals',
       summary: 'High says "I like it", low says "try something else".',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',
@@ -1292,8 +1292,8 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Dummy comes down',
-          body: "Dummy plays low, partner plays the ♥J and declarer wins the ♥K. Partner opened 1♥, so he has five hearts. Every heart you lead from now on goes through declarer toward partner's honors.",
-          diagram: { W: 'KJ63.T6.Q982.A7', S: 'T972.5.A63.T864', contract: '3NT by East' },
+          body: "Dummy plays low, partner plays the ♥J and declarer wins the ♥K. Partner opened 1♥, so he has at least five hearts. He plays before declarer, so he couldn't trap the king. But once declarer's ♥K is gone, partner's ♥A Q sit on top of the suit. All you need is one more chance to lead a heart.",
+          diagram: { W: '8653.T.Q982.AK5', S: 'T972.5.A63.T864', contract: '3NT by East' },
         },
         {
           kind: 'teach',
@@ -1304,9 +1304,22 @@ export const unit: Unit = {
           kind: 'pickcard',
           prompt: "You've won the ♦A. What do you lead?",
           hand: 'T972.5.63.T864',
-          diagram: { W: 'KJ63.T6.Q98.A7', contract: '3NT by East' },
+          diagram: { W: '8653.T.Q98.AK5', contract: '3NT by East' },
           answer: 'H5',
-          explain: "Your last heart, back through declarer to partner. Partner's hearts run, and with your ♦A that beats 3NT. A spade or a club looks safe, but it gives declarer time to set up diamonds and take nine tricks, and partner never gets in to cash his hearts.",
+          explain: "Your last heart. Declarer's king is gone, so partner wins and runs his hearts, and with your ♦A that beats 3NT. A spade or a club looks safe, but declarer then has nine tricks and more in spades, diamonds and clubs, and partner never gets in to cash his hearts.",
+        },
+        {
+          kind: 'teach',
+          title: 'The whole deal',
+          body: "Here are all four hands. Partner had seven hearts to the A Q J, and declarer's ♥K was his only stopper. Lead hearts at both chances and 3NT goes down three. Switch suits when you win the ♦A and declarer makes eleven tricks.",
+          diagram: {
+            N: 'K4.AQJ8432.54.Q3',
+            E: 'AQJ.K7.KJT7.J972',
+            S: 'T972.95.A63.T864',
+            W: '8653.T6.Q982.AK5',
+            contract: '3NT by East',
+            lead: 'You lead ♥9',
+          },
         },
         {
           kind: 'pickcard',
@@ -1329,12 +1342,21 @@ export const unit: Unit = {
           hand: '-.A96.JT8.T983',
           diagram: { W: '87.Q74.K9.Q76', contract: '4♠ by East' },
           answer: 'H6',
-          explain: "Second hand low. Your ace is waiting for declarer's king. Grab it now and you capture only a small card, and declarer later makes both his ♥K and dummy's ♥Q. Even the 9 is too high: it lets dummy's queen win and spends a card your side needs later in the suit.",
+          accept: ['H9'],
+          explain: "Second hand low. Your ace is waiting for declarer's king. Grab it now and you capture only a small card, and declarer later makes both his ♥K and dummy's ♥Q. (The ♥9 does no harm on this deal, but the habit to build is your lowest card.)",
         },
         {
           kind: 'teach',
           title: 'Why it works',
-          body: "Dummy's queen wins this trick, but declarer still has two more hearts to lose, because your ace is still waiting for his king. With partner's clubs to come as well, 4♠ goes down.",
+          body: "Here's the whole deal. Dummy's queen wins this trick, but declarer still has two hearts to lose: his king runs into your ace, and his last heart loses to partner's jack. With partner's ♣A K as well, 4♠ goes down one. Grab the ace at once and his ♥K and ♥Q both score: he loses only three tricks and makes it.",
+          diagram: {
+            N: 'T2.JT82.7543.AK4',
+            E: 'AKQJ5.K53.A6.J52',
+            S: '63.A96.QJT8.T983',
+            W: '9874.Q74.K92.Q76',
+            contract: '4♠ by East',
+            lead: 'You lead ♦Q',
+          },
         },
         {
           kind: 'pickcard',
@@ -1367,6 +1389,19 @@ export const unit: Unit = {
           explain: "A club, right now. Partner's ♣A K are the setting tricks. Wait one more trick and declarer draws trumps and throws his clubs on dummy's diamonds. When dummy has a long suit, take your tricks before they disappear.",
         },
         {
+          kind: 'teach',
+          title: 'The whole deal',
+          body: "Partner held the ♣A K doubleton. Your club switch lets him cash both: four tricks for your side, down one. Anything else and declarer draws trumps, then throws his clubs on dummy's diamonds and makes his game.",
+          diagram: {
+            N: 'QJT942.J3.832.AK',
+            E: '83.AKQ54.7.QJ652',
+            S: 'AK5.87.T964.T943',
+            W: '76.T962.AKQJ5.87',
+            contract: '4♥ by East',
+            lead: 'You lead ♠A',
+          },
+        },
+        {
           kind: 'mcq',
           prompt: 'Partner opened 1♥ and the opponents reached 3NT. You hold ♥9 5 and a weak four-card spade suit. What do you lead?',
           choices: ['♥5', 'A spade', '♥9'],
@@ -1376,9 +1411,9 @@ export const unit: Unit = {
         {
           kind: 'mcq',
           prompt: "Declarer leads the ♥3 from his hand toward dummy's ♥Q 7 4. You hold ♥A 9 6. Which card do you play?",
-          choices: ['♥A', '♥6', '♥9'],
+          choices: ["♥A, so dummy's queen can't win", '♥6', 'Wait to see what dummy plays, then decide'],
           answer: 1,
-          explain: "The ♥6, second hand low. Your ace should capture declarer's king, not a small card. Rising sets up both the K and Q for him.",
+          explain: "The ♥6, second hand low. Your ace should capture declarer's king, not a small card: rising sets up both the K and Q for him. Waiting isn't an option, because you play before dummy on this trick.",
         },
         {
           kind: 'truefalse',

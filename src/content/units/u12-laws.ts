@@ -98,7 +98,7 @@ export const unit: Unit = {
       id: 'u12-alerts',
       title: 'Alerts and Full Disclosure',
       summary: 'Alerts, announcements, explaining agreements and convention cards.',
-      core: false,
+      core: true,
       steps: [
         {
           kind: 'teach',

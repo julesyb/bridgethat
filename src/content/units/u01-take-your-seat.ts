@@ -53,7 +53,7 @@ export const takeYourSeat: Lesson = {
     },
     {
       kind: 'table',
-      coach: 'Your partner played the ♠8 and East the ♠J. Now it’s your turn.\n\nThe golden rule: you must **follow suit**. A spade was led, so you must play a spade if you have one. Play your **highest** spade to win the trick.',
+      coach: 'Your partner played the ♠8 and East the ♠J. Now it’s your turn.\n\nThe golden rule: you must **follow suit**. A spade was led, so you must play a spade if you have one. Play a spade **high enough to win** the trick.',
       hands: { S: 'AK74.Q93.K82.J65' },
       hidden: { N: 12, E: 12, W: 12 },
       trick: [
@@ -61,13 +61,13 @@ export const takeYourSeat: Lesson = {
         { seat: 'N', card: 'S8' },
         { seat: 'E', card: 'SJ' },
       ],
-      expect: { type: 'card', cards: ['SA'] },
-      hint: 'East’s ♠J is winning. Play your top spade, the ♠A.',
-      after: 'Your ♠A beats East’s jack, so **you win the trick** for North-South. One down, twelve to go.',
+      expect: { type: 'card', cards: ['SA', 'SK'] },
+      hint: 'East’s ♠J is winning. Your ♠A or ♠K beats it.',
+      after: 'Your spade beats East’s jack, so **you win the trick** for North-South. One down, twelve to go.',
     },
     {
       kind: 'table',
-      coach: 'Whoever wins a trick leads to the next one. So now it’s your lead, and you can play any card you like.\n\nThis time, lead a heart.',
+      coach: 'Whoever wins a trick leads to the next one. Say you won with the ♠A: here’s what you have left. It’s your lead, and you can play any card you like.\n\nThis time, lead a heart.',
       hands: { S: 'K74.Q93.K82.J65' },
       hidden: { N: 12, E: 12, W: 12 },
       expect: { type: 'card', cards: ['HQ', 'H9', 'H3'] },
