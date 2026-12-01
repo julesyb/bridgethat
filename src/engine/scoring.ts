@@ -1,5 +1,5 @@
 /** Duplicate bridge scoring (Laws of Duplicate Bridge, Law 77). */
-import type { Strain } from './cards';
+import { STRAIN_SYMBOL, type Strain } from './cards';
 
 export interface ContractSpec {
   level: number;
@@ -42,8 +42,7 @@ export function duplicateScore(c: ContractSpec, tricksTaken: number, vulnerable:
 }
 
 export function contractLabel(c: ContractSpec): string {
-  const sym: Record<string, string> = { C: '♣', D: '♦', H: '♥', S: '♠', NT: 'NT' };
-  return `${c.level}${sym[c.strain]}${c.doubled === 2 ? 'XX' : c.doubled === 1 ? 'X' : ''}`;
+  return `${c.level}${STRAIN_SYMBOL[c.strain]}${c.doubled === 2 ? 'XX' : c.doubled === 1 ? 'X' : ''}`;
 }
 
 /** Convert a duplicate score difference to IMPs. */

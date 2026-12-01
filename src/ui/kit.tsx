@@ -1,54 +1,46 @@
-/** Shared UI primitives in the Bridge That look: cream cards, navy ink, chunky gold buttons. */
+/** UI primitives. Every color, font, size and radius comes from theme.ts. */
 import type { ReactNode } from 'react';
 import { Pressable, StyleProp, Text, TextStyle, View, ViewStyle, StyleSheet } from 'react-native';
-import { font, useTheme } from './theme';
+import { font, radius, size, space, useTheme } from './theme';
 
 export function T({ style, children, ...rest }: { style?: StyleProp<TextStyle>; children: ReactNode; numberOfLines?: number }) {
   const c = useTheme();
   return (
-    <Text style={[{ color: c.ink, fontFamily: font.regular, fontSize: 17, lineHeight: 24 }, style]} {...rest}>
+    <Text style={[{ color: c.ink, fontFamily: font.regular, fontSize: size.body, lineHeight: size.body * 1.45 }, style]} {...rest}>
       {children}
     </Text>
   );
 }
 
-/** "Bridge That" style title: plain serif word(s) then gold italic word(s). */
-export function Title({ plain, gold, size = 28, after, style }: { plain?: string; gold?: string; size?: number; after?: string; style?: StyleProp<TextStyle> }) {
+/** Heading. `em` text is drawn in the primary color for a little emphasis. */
+export function Title({ plain, em, size: s = size.display, style }: { plain?: string; em?: string; size?: number; style?: StyleProp<TextStyle> }) {
   const c = useTheme();
+  const emph = em;
   return (
-    <Text style={[{ fontFamily: font.serif, fontSize: size, color: c.ink, lineHeight: size * 1.25 }, style]}>
+    <Text style={[{ fontFamily: font.display, fontSize: s, color: c.ink, lineHeight: s * 1.22, letterSpacing: -0.3 }, style]}>
       {plain}
-      {gold ? <Text style={{ fontFamily: font.serifItalic, color: c.goldText }}>{plain ? ' ' : ''}{gold}</Text> : null}
-      {after ? ` ${after}` : ''}
+      {emph ? <Text style={{ color: c.primary }}>{plain ? ' ' : ''}{emph}</Text> : null}
     </Text>
   );
 }
 
-export function Eyebrow({ children, gold, style }: { children: ReactNode; gold?: boolean; style?: StyleProp<TextStyle> }) {
+/** Section label: small, sentence case. */
+export function Eyebrow({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   const c = useTheme();
-  return (
-    <Text style={[{ fontFamily: font.semibold, fontSize: 13, letterSpacing: 1.6, textTransform: 'uppercase', color: gold ? c.goldText : c.muted, marginTop: 22, marginBottom: 8, marginHorizontal: 2 }, style]}>
-      {children}
-    </Text>
-  );
+  return <Text style={[{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: space.section, marginBottom: 10, marginHorizontal: 4 }, style]}>{children}</Text>;
 }
 
-export function Card({ children, style, pad = 16 }: { children: ReactNode; style?: StyleProp<ViewStyle>; pad?: number }) {
+export function Card({ children, style, pad = 18 }: { children: ReactNode; style?: StyleProp<ViewStyle>; pad?: number }) {
   const c = useTheme();
-  return <View style={[{ backgroundColor: c.surface, borderRadius: 14, padding: pad }, shadow(c.dark), style]}>{children}</View>;
+  return <View style={[{ backgroundColor: c.surface, borderRadius: radius.card, padding: pad, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.line }, style]}>{children}</View>;
 }
 
-export function shadow(dark: boolean): ViewStyle {
-  return dark
-    ? {}
-    : { shadowColor: '#1C1B22', shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 };
-}
+export type BtnKind = 'primary' | 'secondary' | 'ghost' | 'green';
 
-export function Btn({ title, onPress, kind = 'gold', disabled, small, style }: { title: string; onPress: () => void; kind?: 'gold' | 'ghost' | 'green' | 'dark'; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Btn({ title, onPress, kind = 'primary', disabled, small, style }: { title: string; onPress: () => void; kind?: BtnKind; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
-  const bg = disabled ? '#77737F' : kind === 'gold' ? c.gold : kind === 'green' ? c.good : kind === 'dark' ? c.ink : c.surface;
-  const edge = disabled ? '#4B2E0A' : kind === 'gold' ? c.goldDeep : kind === 'green' ? '#1D5C32' : kind === 'dark' ? '#000' : c.line;
-  const fg = kind === 'ghost' ? c.ink : kind === 'green' ? '#fff' : kind === 'dark' ? c.bg : '#1C1B22';
+  const bg = kind === 'primary' ? c.primary : kind === 'green' ? c.good : kind === 'secondary' ? c.surfaceAlt : 'transparent';
+  const fg = kind === 'primary' || kind === 'green' ? c.onPrimary : c.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -56,11 +48,11 @@ export function Btn({ title, onPress, kind = 'gold', disabled, small, style }: {
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: 14, paddingVertical: small ? 10 : 15, paddingHorizontal: 18, alignItems: 'center', borderBottomWidth: pressed ? 1 : 4, borderBottomColor: edge, marginTop: pressed ? 3 : 0, opacity: disabled ? 0.8 : 1 },
+        { backgroundColor: bg, borderRadius: radius.button, paddingVertical: small ? 11 : 16, paddingHorizontal: 22, alignItems: 'center', borderWidth: kind === 'ghost' ? 1.5 : 0, borderColor: c.line, opacity: disabled ? 0.4 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
         style,
       ]}
     >
-      <Text style={{ color: fg, fontFamily: font.bold, fontSize: small ? 15 : 19, letterSpacing: 1.4, textTransform: 'uppercase' }}>{title}</Text>
+      <Text style={{ color: fg, fontFamily: font.semibold, fontSize: small ? size.small : size.body }}>{title}</Text>
     </Pressable>
   );
 }
@@ -70,32 +62,32 @@ export type ChoiceState = 'idle' | 'right' | 'wrong' | 'dim';
 export function Choice({ label, onPress, state = 'idle', style, children }: { label?: string; onPress?: () => void; state?: ChoiceState; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const c = useTheme();
   const bg = state === 'right' ? c.goodSoft : state === 'wrong' ? c.badSoft : c.surface;
-  const border = state === 'right' ? c.good : state === 'wrong' ? c.bad : 'transparent';
+  const border = state === 'right' ? c.good : state === 'wrong' ? c.bad : c.line;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={!onPress}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderWidth: 2, borderColor: pressed && state === 'idle' ? c.gold : border, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: 'center', opacity: state === 'dim' ? 0.55 : 1 },
-        shadow(c.dark),
+        { backgroundColor: bg, borderWidth: 1.5, borderColor: pressed && state === 'idle' ? c.primary : border, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 16, alignItems: 'center', opacity: state === 'dim' ? 0.5 : 1 },
         style,
       ]}
     >
-      {children ?? <Rich text={label ?? ''} style={{ fontFamily: font.medium, fontSize: 18, textAlign: 'center' }} />}
+      {children ?? <Rich text={label ?? ''} style={{ fontFamily: font.medium, fontSize: size.body, textAlign: 'center' }} />}
     </Pressable>
   );
 }
 
+/** Segmented control: a soft track with the selected option raised in white. */
 export function Seg<V extends string | number>({ options, value, onChange }: { options: { label: string; value: V }[]; value: V; onChange: (v: V) => void }) {
   const c = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 6, flexShrink: 1 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: radius.chip, padding: 3, flexShrink: 1 }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} style={{ flex: 1, backgroundColor: on ? c.gold : c.surface2, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 6, alignItems: 'center', minWidth: 44 }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 15, color: on ? '#1C1B22' : c.muted }}>{o.label}</Text>
+          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.surface : 'transparent', borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', minWidth: 44 }}>
+            <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.ink : c.inkSoft }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -103,62 +95,52 @@ export function Seg<V extends string | number>({ options, value, onChange }: { o
   );
 }
 
-export function Progress({ value, gold, height = 5 }: { value: number; gold?: boolean; height?: number }) {
+export function Progress({ value, height = 6 }: { value: number; height?: number }) {
   const c = useTheme();
   return (
-    <View style={{ height, backgroundColor: c.line, borderRadius: height, overflow: 'hidden' }}>
-      <View style={{ height, width: `${Math.max(0, Math.min(1, value)) * 100}%`, backgroundColor: gold ? c.gold : c.ink }} />
+    <View style={{ height, backgroundColor: c.primarySoft, borderRadius: height, overflow: 'hidden' }}>
+      <View style={{ height, width: `${Math.max(0, Math.min(1, value)) * 100}%`, backgroundColor: c.primary, borderRadius: height }} />
     </View>
   );
 }
 
-export function Badge({ label, gold }: { label: string; gold?: boolean }) {
+/** Small pill label. `accent` draws it in the coach/highlight color. */
+export function Badge({ label, accent }: { label: string; accent?: boolean }) {
   const c = useTheme();
   return (
-    <View style={{ backgroundColor: gold ? c.gold : c.surface2, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, alignSelf: 'flex-start' }}>
-      <Text style={{ fontFamily: font.bold, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: gold ? '#1C1B22' : c.muted }}>{label}</Text>
+    <View style={{ backgroundColor: accent ? c.accentSoft : c.surfaceAlt, borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' }}>
+      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: accent ? c.accent : c.inkSoft }}>{label}</Text>
     </View>
   );
 }
 
-/**
- * Renders lesson text: paragraphs split on newlines, "- " bullets, **bold**, and red ♥ ♦.
- */
+/** Lesson text: newlines, "- " bullets, **bold**, colored suit symbols. */
 export function Rich({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
   const c = useTheme();
-  const base: TextStyle = { color: c.ink, fontFamily: font.regular, fontSize: 18, lineHeight: 26 };
+  const base: TextStyle = { color: c.ink, fontFamily: font.regular, fontSize: size.body, lineHeight: size.body * 1.5 };
   const flat = StyleSheet.flatten([base, style]);
   const lines = text.split('\n').filter((l, i, a) => !(l.trim() === '' && a[i - 1]?.trim() === ''));
-  const inline = (s: string, key: string) => {
-    const parts = s.split(/(\*\*[^*]+\*\*)/g);
-    return parts.map((p, i) => {
+  const inline = (s: string, key: string) =>
+    s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => {
       const bold = p.startsWith('**') && p.endsWith('**');
       const body = bold ? p.slice(2, -2) : p;
-      const segs = body.split(/([♥♦♠♣])/g);
       return (
-        <Text key={`${key}-${i}`} style={bold ? { fontFamily: font.bold } : undefined}>
-          {segs.map((g, j) =>
-            g === '♥' || g === '♦' ? (
-              <Text key={j} style={{ color: c.redSuit }}>{g}</Text>
-            ) : g === '♠' || g === '♣' ? (
-              <Text key={j} style={{ color: c.blackSuit }}>{g}</Text>
-            ) : (
-              g
-            ),
+        <Text key={`${key}-${i}`} style={bold ? { fontFamily: font.semibold } : undefined}>
+          {body.split(/([♥♦♠♣])/g).map((g, j) =>
+            g === '♥' || g === '♦' ? <Text key={j} style={{ color: c.heart }}>{g}</Text> : g === '♠' || g === '♣' ? <Text key={j} style={{ color: c.spade }}>{g}</Text> : g,
           )}
         </Text>
       );
     });
-  };
   if (lines.length <= 1) return <Text style={flat}>{inline(text, 'r')}</Text>;
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       {lines.map((l, i) => {
         if (l.trim() === '') return <View key={i} style={{ height: 2 }} />;
         if (l.trimStart().startsWith('- '))
           return (
-            <View key={i} style={{ flexDirection: 'row', gap: 8, paddingLeft: 4 }}>
-              <Text style={flat}>{'•'}</Text>
+            <View key={i} style={{ flexDirection: 'row', gap: 10, paddingLeft: 2 }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent, marginTop: ((flat?.lineHeight as number) ?? 24) / 2 - 3 }} />
               <Text style={[flat, { flex: 1 }]}>{inline(l.trimStart().slice(2), `l${i}`)}</Text>
             </View>
           );
@@ -174,5 +156,5 @@ export function Row({ children, style, gap = 10 }: { children: ReactNode; style?
 
 export function Divider() {
   const c = useTheme();
-  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.line, marginVertical: 2 }} />;
+  return <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: c.line }} />;
 }

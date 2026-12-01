@@ -43,9 +43,9 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
       firstTime = passed && !old?.passed;
       xp = r.correct * 4 + (firstTime ? 50 : passed ? 10 : 0);
       p = { ...p, unitTests: { ...p.unitTests, [id]: { passed: !!old?.passed || passed, best: Math.max(old?.best ?? 0, pct), attempts: (old?.attempts ?? 0) + 1 } } };
-      headline = passed ? 'Unit passed' : 'Not yet';
+      headline = passed ? 'Module passed' : 'Not yet';
       sub = passed
-        ? `${Math.round(pct * 100)}%. The next unit is open.`
+        ? `${Math.round(pct * 100)}%. The next module is open.`
         : `${Math.round(pct * 100)}%. You need ${Math.round((s.passMark ?? PASS_MARK) * 100)}%. The questions you missed are now in Review. Brush up and try again.`;
       break;
     }
@@ -57,7 +57,7 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
       const u = findUnit(id);
       headline = passed ? 'Tested out' : 'Not this time';
       sub = passed
-        ? `${Math.round(pct * 100)}%. Unit ${u?.number} is marked complete and the next unit is open.`
+        ? `${Math.round(pct * 100)}%. Module ${u?.number} is marked complete and the next module is open.`
         : `${Math.round(pct * 100)}%. No harm done: work through the lessons and you'll fly through them.`;
       break;
     }
@@ -79,7 +79,7 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
       xp = 10 + r.correct * 2;
       headline = known.length ? 'You placed' : 'Fresh start';
       sub = known.length
-        ? `You already know Units 1 to ${known.length}. You'll start at Unit ${start?.number ?? known.length}: ${start?.title ?? 'the advanced material'}. Earlier units stay open for review.`
+        ? `You already know Modules 1 to ${known.length}. You will start at Module ${start?.number ?? known.length}: ${start?.title ?? "the advanced material"}. Earlier modules stay open for review.`
         : "You'll start at the very beginning, which is the best place to build strong habits. It moves quickly.";
       break;
     }

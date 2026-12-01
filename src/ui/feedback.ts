@@ -1,0 +1,54 @@
+/** Sound effects and haptics. Both can be switched off in Settings. */
+import { Platform } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+
+export type Cue = 'right' | 'wrong' | 'card' | 'tap' | 'complete';
+
+const SOURCES: Record<Cue, number> = {
+  right: require('../../assets/sounds/right.wav'),
+  wrong: require('../../assets/sounds/wrong.wav'),
+  card: require('../../assets/sounds/card.wav'),
+  tap: require('../../assets/sounds/tap.wav'),
+  complete: require('../../assets/sounds/complete.wav'),
+};
+
+const players: Partial<Record<Cue, AudioPlayer>> = {};
+let modeSet = false;
+
+function player(cue: Cue): AudioPlayer | null {
+  try {
+    if (!modeSet) {
+      modeSet = true;
+      // respect the silent switch and never interrupt the learner's music
+      setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' } as never).catch(() => {});
+    }
+    if (!players[cue]) {
+      const p = createAudioPlayer(SOURCES[cue]);
+      p.volume = cue === 'tap' || cue === 'card' ? 0.45 : 0.6;
+      players[cue] = p;
+    }
+    return players[cue]!;
+  } catch {
+    return null;
+  }
+}
+
+export function cue(kind: Cue, prefs: { sounds: boolean; haptics: boolean }) {
+  if (prefs.sounds) {
+    const p = player(kind);
+    if (p) {
+      p.seekTo(0).catch(() => {});
+      p.play();
+    }
+  }
+  if (prefs.haptics && Platform.OS !== 'web') {
+    try {
+      if (kind === 'right' || kind === 'complete') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      else if (kind === 'wrong') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {
+      /* unsupported */
+    }
+  }
+}

@@ -1,5 +1,5 @@
 /** Card-play engine: tricks, legality, and simple but sensible defender/declarer bots. */
-import { type Card, type Hand, type Seat, type Suit, type Strain, type Deal, nextSeat, partnerOf, sideOf, suitCards, sameCard, SUITS, lengths } from './cards';
+import { type Card, type Hand, type Seat, type Suit, type Strain, type Deal, nextSeat, partnerOf, sideOf, suitCards, sameCard, SUITS, lengths, suitHcp, JACK, QUEEN, KING, ACE } from './cards';
 import { leadCardFromHolding } from './leads';
 
 export interface PlayedCard {
@@ -81,12 +81,12 @@ export function isOver(s: PlayState): boolean {
 }
 
 /** Cards already played (for bots that "remember"). */
-function playedCards(s: PlayState): Card[] {
+export function playedCards(s: PlayState): Card[] {
   return [...s.tricks.flatMap((t) => t.cards.map((p) => p.card)), ...s.trick.map((p) => p.card)];
 }
 
 /** Is `card` the highest unplayed card of its suit, excluding cards in `own`? */
-function isMaster(s: PlayState, card: Card, own: Hand): boolean {
+export function isMaster(s: PlayState, card: Card, own: Hand): boolean {
   const gone = playedCards(s);
   for (let r = card.rank + 1; r <= 14; r++) {
     const higher = { suit: card.suit, rank: r };
@@ -98,18 +98,30 @@ function isMaster(s: PlayState, card: Card, own: Hand): boolean {
 const lowest = (cs: Card[]) => cs.reduce((a, b) => (b.rank < a.rank ? b : a));
 const highest = (cs: Card[]) => cs.reduce((a, b) => (b.rank > a.rank ? b : a));
 
-/** Choose a discard: lowest card from the longest side suit that isn't trumps, avoiding masters. */
+/**
+ * Choose a discard: keep length in suits that can win tricks; throw from the weakest side suit,
+ * never a master and never a trump if anything else will do.
+ */
 function discard(s: PlayState, hand: Hand): Card {
   const nonTrump = hand.filter((c) => c.suit !== s.trump);
   const pool = nonTrump.length ? nonTrump : hand;
   const nonMasters = pool.filter((c) => !isMaster(s, c, hand));
   const p2 = nonMasters.length ? nonMasters : pool;
   const L = lengths(hand);
-  const bySuit = [...new Set(p2.map((c) => c.suit))].sort((a, b) => L[b] - L[a]);
+  // weakest suit first: no honors, then shortest
+  const bySuit = [...new Set(p2.map((c) => c.suit))].sort((a, b) => suitHcp(hand, a) - suitHcp(hand, b) || L[a] - L[b]);
   return lowest(p2.filter((c) => c.suit === bySuit[0]));
 }
 
-/** Bot choice for whoever is on turn. */
+/** Standard attitude signal when following partner's lead without trying to win: high spot encourages. */
+function attitudeCard(follow: Card[]): Card {
+  const likeIt = follow.some((c) => c.rank >= QUEEN);
+  const spots = follow.filter((c) => c.rank <= 9);
+  if (likeIt && spots.length) return highest(spots);
+  return lowest(follow);
+}
+
+/** Bot choice for whoever is on turn. Plays sound standard bridge without peeking at hidden hands. */
 export function botCard(s: PlayState): Card {
   const seat = s.turn;
   const hand = s.hands[seat];
@@ -120,94 +132,124 @@ export function botCard(s: PlayState): Card {
 
   const led = s.trick[0].card.suit;
   const win = currentWinner(s.trick, s.trump);
-  const partnerWinning = win.seat === partnerOf(seat);
+  const partner = partnerOf(seat);
+  const partnerWinning = win.seat === partner;
   const following = legal[0].suit === led;
   const winners = legal.filter((c) => beats(c, win.card, led, s.trump));
-  const last = s.trick.length === 3;
+  const position = s.trick.length + 1; // 2nd, 3rd or 4th to play
+  const defending = sideOf(seat) !== sideOf(s.declarer);
+  const partnerLed = s.trick[0].seat === partner;
+  // partner's card can't be beaten: we are last to play, or it's the highest card left
+  const trickSafe = partnerWinning && (position === 4 || isMaster(s, win.card, [...hand, win.card]));
+  // following without trying to win: signal attitude to partner's lead, otherwise just play low
+  const followLow = () => (defending && partnerLed ? attitudeCard(legal) : lowest(legal));
 
   if (following) {
+    if (trickSafe) return followLow();
     if (partnerWinning) {
-      // partner's card wins already: play low unless 4th seat and it doesn't matter
-      return lowest(legal);
+      // third hand high: partner's low card can still be beaten by 4th hand, so put up our best (cheapest of equals)
+      const above = legal.filter((c) => c.rank > win.card.rank);
+      if (position === 3 && above.length && win.card.rank < JACK) return cheapestOfTop(above);
+      return followLow();
     }
-    if (winners.length === 0) return lowest(legal);
-    if (s.trick.length === 1) {
-      // second hand low, unless we hold a master or can split... keep it simple
+    if (winners.length === 0) return followLow();
+    const dummy = partnerOf(s.declarer);
+    const dummyHolds = (rank: number) => s.hands[dummy].some((c) => c.suit === led && c.rank === rank);
+    if (position === 2) {
+      // second hand low, but cover an honor with an honor (only the last of touching honors from dummy),
+      // and take a sure trick when it's a master
+      const fromDummySequence = s.trick[0].seat === dummy && dummyHolds(win.card.rank - 1);
+      if (win.card.rank >= JACK && !fromDummySequence) return lowest(winners);
       const master = winners.find((c) => isMaster(s, c, hand));
-      if (master && (led === s.trump || s.tricks.length > 0 || win.card.rank >= 11)) return lowestWinnerAbove(winners);
-      if (win.card.rank >= 11) return lowestWinnerAbove(winners); // cover an honor with an honor
+      if (master && (led === s.trump || s.tricks.length > 0)) return lowest(winners.filter((c) => isMaster(s, c, hand)));
       return lowest(legal);
     }
-    // third or fourth hand: win as cheaply as possible
-    if (last) return lowestWinnerAbove(winners);
-    // third hand high (but only as high as needed)
-    return lowestWinnerAbove(winners);
+    if (position === 3) return cheapestOfTop(winners); // third hand high, only as high as needed
+    // fourth hand in notrump: hold up the ace once against dummy's long running suit, to cut declarer off from it
+    const dummyLength = s.hands[dummy].filter((c) => c.suit === led).length;
+    const firstRound = !s.tricks.some((t) => t.cards[0].card.suit === led);
+    if (defending && !s.trump && firstRound && win.seat === dummy && dummyLength >= 3 && winners.length === 1 && winners[0].rank === ACE && legal.length >= 2)
+      return lowest(legal);
+    return lowest(winners); // fourth hand: win as cheaply as possible
   }
-  // void in led suit
-  if (partnerWinning) return discard(s, hand);
+  // void in the led suit
+  if (trickSafe) return discard(s, hand);
   const trumps = s.trump ? legal.filter((c) => c.suit === s.trump) : [];
   const ruffWinners = trumps.filter((c) => beats(c, win.card, led, s.trump));
-  if (ruffWinners.length) return lowest(ruffWinners);
+  if (ruffWinners.length && !(partnerWinning && position === 2)) return lowest(ruffWinners);
   return discard(s, hand);
 }
 
-function lowestWinnerAbove(ws: Card[]): Card {
-  return lowest(ws);
+/** From cards that can win, play the lowest of the top sequence (the K from KQ, the ace from A-x). */
+function cheapestOfTop(cards: Card[]): Card {
+  const sorted = [...cards].sort((a, b) => b.rank - a.rank);
+  let pick = sorted[0];
+  for (let i = 1; i < sorted.length && sorted[i].rank === pick.rank - 1; i++) pick = sorted[i];
+  return pick;
 }
 
 function botLead(s: PlayState, seat: Seat, hand: Hand): Card {
   const defending = sideOf(seat) !== sideOf(s.declarer);
   const L = lengths(hand);
-  // cash a master in a side suit (not trumps when defending, to avoid helping declarer)
-  const masters = hand.filter((c) => isMaster(s, c, hand) && (c.suit !== s.trump || !defending));
-  if (s.tricks.length === 0 && defending) {
-    // opening lead
-    const suits = SUITS.filter((x) => L[x] > 0 && x !== s.trump);
-    if (s.trump === null) {
-      const longest = suits.sort((a, b) => L[b] - L[a])[0];
-      return leadCardFromHolding(suitCards(hand, longest), true).card;
-    }
-    // vs suit: prefer sequences/AK, then singleton, then partner-safe suits, avoid underleading an ace
-    const scored = suits.map((x) => {
-      const cs = suitCards(hand, x);
-      const r = cs.map((c) => c.rank);
-      let score = 0;
-      if (r[0] === 14 && r[1] === 13) score += 10;
-      else if (r.length >= 2 && r[0] >= 12 && r[1] === r[0] - 1) score += 8;
-      if (cs.length === 1 && s.trump && L[s.trump] > 0) score += 6;
-      if (r[0] === 14 && r[1] !== 13) score -= 6;
-      if (r[0] === 13 && r[1] !== 12) score -= 3;
-      if (r[0] <= 10) score += 2;
-      return { x, score };
-    });
-    scored.sort((a, b) => b.score - a.score);
-    const x = scored.length ? scored[0].x : (s.trump as Suit);
-    return leadCardFromHolding(suitCards(hand, x), false).card;
-  }
-  if (masters.length) {
-    // declarer side: draw trumps first if holding trump masters
-    const tm = masters.filter((c) => c.suit === s.trump);
-    if (!defending && tm.length) return tm[0];
-    const side = masters.filter((c) => c.suit !== s.trump);
-    if (side.length) return highest(side);
-  }
-  // continue partner's suit if known: the suit partner led most recently
+  if (s.tricks.length === 0 && defending) return openingLead(s, hand);
+
   if (defending) {
+    // return partner's suit first: the suit partner led most recently
     const p = partnerOf(seat);
     for (let i = s.tricks.length - 1; i >= 0; i--) {
       const t = s.tricks[i];
-      if (t.cards[0].seat === p) {
-        const ps = t.cards[0].card.suit;
-        const mine = suitCards(hand, ps);
-        if (mine.length && ps !== s.trump) return mine.length >= 3 ? mine[0].rank >= 12 ? mine[0] : mine[mine.length - 1] : mine[0];
-      }
+      if (t.cards[0].seat !== p || t.cards[0].card.suit === s.trump) continue;
+      const mine = suitCards(hand, t.cards[0].card.suit);
+      if (mine.length) return mine.length === 2 || mine[0].rank >= QUEEN ? mine[0] : mine[mine.length - 1];
+      break;
     }
+    // cash a side master from a short suit (it can't set up declarer's honors), or any master near the end
+    const sideMasters = hand.filter((c) => c.suit !== s.trump && isMaster(s, c, hand));
+    const shortMaster = sideMasters.find((c) => L[c.suit] <= 2);
+    if (shortMaster) return shortMaster;
+    if (sideMasters.length && s.tricks.length >= 8) return highest(sideMasters);
+  } else {
+    // declarer side: draw trumps with masters, then cash side masters
+    const masters = hand.filter((c) => isMaster(s, c, hand));
+    const tm = masters.filter((c) => c.suit === s.trump);
+    if (tm.length) return tm[0];
+    if (masters.length) return highest(masters);
   }
-  // otherwise lead low from the longest non-trump suit
+  // otherwise lead from the longest non-trump suit: top of a sequence, else low
   const pool = hand.filter((c) => c.suit !== s.trump);
   const src = pool.length ? pool : hand;
   const byLen = [...new Set(src.map((c) => c.suit))].sort((a, b) => L[b] - L[a]);
-  return lowest(src.filter((c) => c.suit === byLen[0]));
+  return leadCardFromHolding(suitCards(hand, byLen[0]), s.trump === null).card;
+}
+
+/** Opening lead: longest-and-strongest against notrump; safe or sequence leads against a suit. */
+function openingLead(s: PlayState, hand: Hand): Card {
+  const L = lengths(hand);
+  const suits = SUITS.filter((x) => L[x] > 0 && x !== s.trump);
+  if (!suits.length) return leadCardFromHolding(suitCards(hand, s.trump!), s.trump === null).card;
+  if (s.trump === null) {
+    const best = [...suits].sort((a, b) => L[b] - L[a] || suitHcp(hand, b) - suitHcp(hand, a))[0];
+    return leadCardFromHolding(suitCards(hand, best), true).card;
+  }
+  const scored = suits.map((x) => {
+    const r = suitCards(hand, x).map((c) => c.rank);
+    let score = 0;
+    if (r[0] === ACE && r[1] === KING) score += 10; // AK
+    else if (r.length >= 2 && r[0] >= JACK && r[1] === r[0] - 1) score += 8; // KQ, QJ, JT: touching honors
+    if (r.length === 1 && r[0] < JACK && L[s.trump!] > 0) score += 6; // low singleton, hoping to ruff
+    if (r.length === 1 && r[0] === ACE) score -= 3; // a singleton ace is better kept as an entry
+    if (r.length === 2 && r[0] === QUEEN) score -= 4; // Qx: likely to cost the queen
+    if (r[0] === ACE && r[1] !== KING) score -= 6; // don't lead away from an ace
+    if (r[0] === KING && r[1] !== QUEEN) score -= 4; // or from an unsupported king
+    if (r[0] === QUEEN && r[1] !== JACK) score -= 2;
+    if (r[0] <= 10) score += 2; // safe, passive
+    return { x, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  // when every side suit is unattractive, a trump lead is the quiet choice
+  const trumps = suitCards(hand, s.trump!);
+  if (scored[0].score < 0 && trumps.length >= 2 && trumps.length <= 3 && trumps[0].rank < QUEEN) return trumps[trumps.length - 1];
+  return leadCardFromHolding(suitCards(hand, scored[0].x), false).card;
 }
 
 export function playAllBots(s: PlayState, humanSeats: Seat[]): PlayState {

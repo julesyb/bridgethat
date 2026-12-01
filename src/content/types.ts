@@ -129,8 +129,36 @@ export const DRILL_IDS = [
 ] as const;
 export type DrillId = (typeof DRILL_IDS)[number];
 
+/**
+ * A scripted moment at the card table. The coach says something; optionally the learner must DO something
+ * (tap a seat, play a card, make a call) before moving on. Wrong taps get the hint, never a penalty.
+ */
+export interface TableStep {
+  kind: 'table';
+  /** What the coach says. */
+  coach: string;
+  /** Face-up hands. South is always the learner. */
+  hands?: Partial<Record<Seat, string>>;
+  /** Face-down hands: number of cards to show as backs. */
+  hidden?: Partial<Record<Seat, number>>;
+  /** Cards already on the table this trick, in play order. */
+  trick?: { seat: Seat; card: string }[];
+  /** Speech-bubble calls next to each seat (latest call). */
+  bids?: Partial<Record<Seat, string>>;
+  contract?: string;
+  /** Seats to glow. */
+  highlight?: Seat[];
+  /** What the learner must do. Omit for a simple Continue. */
+  expect?: { type: 'seat'; seats: Seat[] } | { type: 'card'; cards: string[] } | { type: 'bid'; calls: string[] };
+  /** Shown (with the right answer glowing) after a wrong try. */
+  hint?: string;
+  /** Shown after the right action. */
+  after?: string;
+}
+
 export type Step =
   | TeachStep
+  | TableStep
   | McqStep
   | TrueFalseStep
   | NumberStep

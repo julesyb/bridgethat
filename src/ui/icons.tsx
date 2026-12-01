@@ -67,3 +67,43 @@ export const IconStar = ({ size = 20, color }: P) => (
     <Path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill={color} />
   </Svg>
 );
+
+export const IconCards = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinejoin="round">
+    <Rect x={3} y={5} width={11} height={15} rx={2} transform="rotate(-8 8.5 12.5)" />
+    <Rect x={10} y={4} width={11} height={15} rx={2} transform="rotate(8 15.5 11.5)" />
+  </Svg>
+);
+export const IconPerson = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round">
+    <Circle cx={12} cy={8} r={4} />
+    <Path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+  </Svg>
+);
+export const IconFriends = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round">
+    <Circle cx={9} cy={8} r={3.5} />
+    <Circle cx={17} cy={9} r={2.8} />
+    <Path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+    <Path d="M15.5 14.2c3.3-.4 6 1.7 6 5" />
+  </Svg>
+);
+export const IconChevron = ({ size = 20, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M9 5l7 7-7 7" />
+  </Svg>
+);
+export const IconRepeat = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5" />
+    <Path d="M20 4v4.5h-4.5" />
+    <Path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5" />
+    <Path d="M4 20v-4.5h4.5" />
+  </Svg>
+);
+export const IconCalendar = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8}>
+    <Rect x={3.5} y={5} width={17} height={15} rx={3} />
+    <Path d="M3.5 10h17M8 3v4M16 3v4" strokeLinecap="round" />
+  </Svg>
+);

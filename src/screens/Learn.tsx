@@ -1,112 +1,106 @@
-import { Pressable, Text, View, Alert, Platform } from 'react-native';
+import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
-import { Rich, Row, Seg, Title, shadow } from '../ui/kit';
-import { font, useTheme } from '../ui/theme';
+import { Card, Progress as Bar, Rich, Seg, Title } from '../ui/kit';
+import { font, radius, size, useTheme } from '../ui/theme';
 import { IconCheck, IconLock, IconStar } from '../ui/icons';
-import { useProgress, type PathMode } from '../progress';
-import { lessonDone, lessonUnlocked, lessonKeys, pathUnits, unitTestPassed, unitTestUnlocked, unitUnlocked } from '../content/curriculum';
+import { useProgress, PATH_OPTIONS } from '../progress';
+import { PASS_MARK, pct, nextUp, lessonDone, lessonUnlocked, lessonKeys, pathUnits, unitTestPassed, unitTestUnlocked, unitUnlocked } from '../content/curriculum';
 import { mastery } from '../srs';
-import type { HomeAction } from './Home';
+import type { NavIntent } from '../nav';
 
 function notify(msg: string) {
   if (Platform.OS === 'web') window.alert(msg);
-  else Alert.alert('Locked', msg);
+  else Alert.alert('Not yet', msg);
 }
 
-export function Learn({ go }: { go: (a: HomeAction) => void }) {
+export function Learn({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
   const units = pathUnits(p.path);
-  let currentMarked = false;
+  // the one row to highlight: the next lesson, or a module test that's ready
+  const up = nextUp(p);
+  const currentId = up.type === 'lesson' ? up.lesson.id : up.type === 'test' ? `test:${up.unit.id}` : null;
 
   return (
     <Screen>
-      <Title plain="Your" gold="path" size={30} />
-      <Text style={{ fontFamily: font.regular, color: c.muted, fontSize: 16, marginTop: 4, marginBottom: 12 }}>
-        Learn a skill, test it, keep going. Each unit ends with a Final Test that brings back earlier skills too.
+      <Title plain="Learn" />
+      <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.body, marginTop: 6, marginBottom: 14, lineHeight: size.body * 1.4 }}>
+        Each module is taught at the table, then checked with a short test that brings back what you learned before.
       </Text>
-      <Seg
-        options={[{ label: 'QUICK START', value: 'quick' as PathMode }, { label: 'DEEP DIVE', value: 'deep' as PathMode }]}
-        value={p.path}
-        onChange={(v) => update((x) => ({ ...x, path: v }))}
-      />
-      <Text style={{ fontFamily: font.regular, color: c.muted, fontSize: 14, marginTop: 8 }}>
-        {p.path === 'quick' ? 'The essentials to sit down and play a friendly game.' : 'Every lesson, from first trick to squeezes. The road to being genuinely strong.'}
-      </Text>
+      <Seg options={PATH_OPTIONS} value={p.path} onChange={(v) => update((x) => ({ ...x, path: v }))} />
 
       {units.map(({ unit, lessons }) => {
         const done = lessons.filter((l) => lessonDone(p, l.id)).length;
         const open = unitUnlocked(p, unit.id);
         const m = mastery(p, lessons.flatMap(lessonKeys));
+        const passed = unitTestPassed(p, unit.id);
         return (
-          <View key={unit.id} style={{ opacity: open ? 1 : 0.7 }}>
-            <View style={{ backgroundColor: unit.color, borderRadius: 16, padding: 16, marginTop: 22, marginBottom: 12 }}>
-              <Text style={{ fontFamily: font.bold, fontSize: 12, letterSpacing: 1.6, color: '#fff', opacity: 0.85, textTransform: 'uppercase' }}>Unit {unit.number}</Text>
-              <Text style={{ fontFamily: font.serif, fontSize: 21, color: '#fff', marginVertical: 2 }}>{unit.title}</Text>
-              <Rich text={unit.subtitle} style={{ fontSize: 15, color: '#fff', opacity: 0.92 }} />
-              <View style={{ height: 4, backgroundColor: 'rgba(255,255,255,.25)', borderRadius: 2, marginTop: 10 }}>
-                <View style={{ height: 4, width: `${(done / lessons.length) * 100}%`, backgroundColor: '#fff', borderRadius: 2 }} />
-              </View>
-              <Text style={{ fontFamily: font.medium, fontSize: 13, color: '#fff', opacity: 0.85, marginTop: 6 }}>
-                {done}/{lessons.length} lessons{m > 0 ? ` · ${Math.round(m * 100)}% mastered` : ''}
-                {unitTestPassed(p, unit.id) ? ' · Final Test passed' : ''}
+          <View key={unit.id} style={{ marginTop: 26 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
+              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: open ? c.primary : c.inkSoft }}>Module {unit.number}</Text>
+              <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
+                {done} of {lessons.length}
+                {m > 0 ? ` \u00b7 ${pct(m)} remembered` : ''}
               </Text>
-              {!open ? (
-                <Pressable onPress={() => go({ type: 'testOut', unitId: unit.id })} style={{ alignSelf: 'flex-start', marginTop: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 }}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 1, color: '#1C1B22' }}>ALREADY KNOW THIS? TEST OUT</Text>
-                </Pressable>
-              ) : null}
             </View>
-            {lessons.map((l, idx) => {
-              const isDone = lessonDone(p, l.id);
-              const unlocked = lessonUnlocked(p, l.id);
-              const current = !isDone && unlocked && !currentMarked;
-              if (current) currentMarked = true;
-              return (
-                <Pressable
-                  key={l.id}
-                  onPress={() => (unlocked ? go({ type: 'lesson', id: l.id }) : notify(open ? 'Finish the lesson before this one first.' : 'Pass the previous unit’s Final Test to open this unit.'))}
-                  style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 14, padding: 12, marginBottom: 10, opacity: unlocked ? 1 : 0.55, borderWidth: 2, borderColor: current ? c.gold : 'transparent' }, shadow(c.dark)]}
-                >
-                  <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: unlocked ? (isDone ? unit.color : c.gold) : c.line }}>
-                    {isDone ? <IconCheck color="#fff" /> : unlocked ? <Text style={{ fontFamily: font.bold, fontSize: 19, color: '#1C1B22' }}>{idx + 1}</Text> : <IconLock color={c.muted} />}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Rich text={l.title} style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 21 }} />
-                    <Rich text={l.summary} style={{ fontSize: 14, lineHeight: 19, color: c.muted, marginTop: 2 }} />
-                  </View>
-                </Pressable>
-              );
-            })}
-            {(() => {
-              const tOpen = unitTestUnlocked(p, unit.id);
-              const passed = unitTestPassed(p, unit.id);
-              const best = p.unitTests[unit.id]?.best;
-              const current = tOpen && !passed && !currentMarked;
-              if (current) currentMarked = true;
-              return (
-                <Pressable
-                  onPress={() => (tOpen ? go({ type: 'test', unitId: unit.id }) : notify('Finish every lesson in this unit to unlock its Final Test.'))}
-                  style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.ink, borderRadius: 14, padding: 14, opacity: tOpen ? 1 : 0.5, borderWidth: 2, borderColor: current ? c.gold : 'transparent' }, shadow(c.dark)]}
-                >
-                  <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: passed ? c.gold : 'rgba(255,255,255,0.12)' }}>
-                    <IconStar color={passed ? '#1C1B22' : c.gold} size={22} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: font.serif, fontSize: 17, color: c.bg }}>Unit {unit.number} Final Test</Text>
-                    <Text style={{ fontFamily: font.regular, fontSize: 14, color: c.bg, opacity: 0.75 }}>
-                      {passed ? `Passed · best ${Math.round((best ?? 0) * 100)}%` : best !== undefined ? `Best ${Math.round(best * 100)}% · need 80%` : 'Mixed review, 80% to pass'}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })()}
+            <Text style={{ fontFamily: font.display, fontSize: size.title, color: open ? c.ink : c.inkSoft }}>{unit.title}</Text>
+            <Rich text={unit.subtitle} style={{ fontSize: size.small, color: c.inkSoft, marginTop: 2 }} />
+            <View style={{ marginTop: 10, marginBottom: 12 }}>
+              <Bar value={done / lessons.length} />
+            </View>
+            {!open ? (
+              <Pressable onPress={() => go({ type: 'testOut', unitId: unit.id })} style={{ alignSelf: 'flex-start', marginBottom: 12, backgroundColor: c.accentSoft, borderRadius: radius.chip, paddingVertical: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent }}>Already know this? Test out</Text>
+              </Pressable>
+            ) : null}
+            <Card pad={4}>
+              {lessons.map((l, idx) => {
+                const isDone = lessonDone(p, l.id);
+                const unlocked = lessonUnlocked(p, l.id);
+                const current = l.id === currentId;
+                return (
+                  <Pressable
+                    key={l.id}
+                    onPress={() => (unlocked ? go({ type: 'lesson', id: l.id }) : notify(open ? 'Finish the lesson before this one first.' : 'Pass the previous module\u2019s test, or test out of this one.'))}
+                    accessibilityLabel={l.title}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 68, borderTopWidth: idx ? 1 : 0, borderTopColor: c.line, backgroundColor: current ? c.primarySoft : pressed ? c.surfaceAlt : 'transparent', borderRadius: current ? 16 : 0, opacity: unlocked ? 1 : 0.5 })}
+                  >
+                    <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: isDone ? c.primary : current ? c.surface : c.surfaceAlt, borderWidth: current ? 2 : 0, borderColor: c.primary }}>
+                      {isDone ? <IconCheck color={c.onPrimary} size={18} /> : unlocked ? <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.primary }}>{idx + 1}</Text> : <IconLock color={c.inkSoft} size={16} />}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Rich text={l.title} style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: size.body * 1.25 }} />
+                      {current ? <Rich text={l.summary} style={{ fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.35, marginTop: 2 }} /> : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+              {(() => {
+                const tOpen = unitTestUnlocked(p, unit.id);
+                const best = p.unitTests[unit.id]?.best;
+                const current = currentId === `test:${unit.id}`;
+                return (
+                  <Pressable
+                    onPress={() => (tOpen ? go({ type: 'test', unitId: unit.id }) : notify('Finish every lesson in this module to open its test.'))}
+                    accessibilityLabel={`Module ${unit.number} test`}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 68, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: current ? c.accentSoft : 'transparent', borderRadius: current ? 16 : 0, opacity: tOpen ? 1 : 0.5 }}
+                  >
+                    <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: passed ? c.accent : c.accentSoft }}>
+                      <IconStar color={passed ? c.onPrimary : c.accent} size={18} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Module test</Text>
+                      <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
+                        {passed ? `Passed \u00b7 best ${pct(best ?? 0)}` : best !== undefined ? `Best ${pct(best)}, need ${pct(PASS_MARK)}` : `Off the table. ${pct(PASS_MARK)} to pass.`}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })()}
+            </Card>
           </View>
         );
       })}
-      <Row style={{ marginTop: 24, justifyContent: 'center' }}>
-        <Text style={{ fontFamily: font.regular, color: c.muted, fontSize: 14, textAlign: 'center' }}>Already play? Settings has "Unlock everything".</Text>
-      </Row>
     </Screen>
   );
 }

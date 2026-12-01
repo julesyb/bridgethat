@@ -31,6 +31,8 @@ describe('bidding', () => {
     expect(openingBid(parseHand('KQJ432.84.932.83')).call).toBe('2S');
     expect(openingBid(parseHand('AKQ5432.84.93.83')).call).toBe('3S');
     expect(openingBid(parseHand('AQ432.AJ432.K4.3')).call).toBe('1S');
+    expect(openingBid(parseHand('KJ432.AQ987.32.4')).call).toBe('1S'); // 10 HCP, 5-5: Rule of 20
+    expect(openingBid(parseHand('AQ72.T642.KT4.A2')).call).toBe('1D'); // 4-4 majors, 3 diamonds 2 clubs
   });
   it('responds to 1NT', () => {
     expect(respondTo1NT(parseHand('KJ432.84.932.832')).call).toBe('2H');
@@ -55,9 +57,20 @@ describe('bidding', () => {
     expect(directAction(parseHand('AQ3.K84.KJ93.Q72'), 'H').call).toBe('1NT');
     expect(directAction(parseHand('743.84.Q932.K732'), 'H').call).toBe('P');
   });
+  it('never stops in three of a minor with game values, and checks key cards for slam', () => {
+    const rng = makeRng(21);
+    for (let i = 0; i < 500; i++) {
+      const d = dealHands(rng);
+      const c = chooseContract(d.N, d.S);
+      const pts = hcp(d.N) + hcp(d.S);
+      if (pts >= 25) expect(c.level >= 3 && !(c.level === 3 && c.strain !== 'NT' && (c.strain === 'C' || c.strain === 'D'))).toBe(true);
+      const aces = [...d.N, ...d.S].filter((x) => x.rank === 14).length;
+      if (c.level >= 6) expect(aces).toBeGreaterThanOrEqual(3);
+    }
+  });
   it('chooses contracts', () => {
     const c = chooseContract(parseHand('AK43.K4.Q932.K32'), parseHand('QJ52.A82.K4.A765'));
-    expect(c).toEqual({ level: 4, strain: 'S' });
+    expect(c).toMatchObject({ level: 4, strain: 'S' });
   });
 });
 
@@ -77,6 +90,22 @@ describe('scoring', () => {
     expect(duplicateScore({ level: 4, strain: 'S', doubled: 1 }, 7, true)).toBe(-800);
     expect(duplicateScore({ level: 3, strain: 'C', doubled: 2 }, 9, false)).toBe(640);
     expect(toImps(420 - 170)).toBe(6);
+  });
+});
+
+describe('robots', () => {
+  it("don't cover an honor led from dummy's sequence", () => {
+    // South declares; North (dummy) leads the ♠Q from QJT9; East holds K32
+    const deal = {
+      N: parseHand('QJT9.432.432.432'),
+      E: parseHand('K32.AKQ5.765.765'),
+      S: parseHand('A87.J987.AKQ.AKQ'),
+      W: parseHand('654.T6.JT98.JT98'),
+    };
+    let s = newPlay(deal, 'NT', 'S');
+    s = { ...s, turn: 'N', leader: 'N' };
+    s = playCard(s, parseCard('SQ'));
+    expect(botCard(s)).toEqual(parseCard('S2'));
   });
 });
 
@@ -111,5 +140,25 @@ describe('drills', () => {
   it('every drill generates 50 valid questions', () => {
     const rng = makeRng(42);
     for (const id of DRILL_IDS) for (let i = 0; i < 50; i++) expect(() => generate(id, rng)).not.toThrow();
+  });
+});
+
+import { challengeUrl, parseChallenge } from '../challenge';
+describe('challenge links', () => {
+  it('round-trips a deal, contract, score and reply', () => {
+    const deal = dealHands(makeRng(3));
+    const url = challengeUrl({ deal, level: 4, strain: 'S', tricks: 10, name: 'Jules', reply: { tricks: 9, name: 'Mum' } });
+    expect(url.length).toBeLessThan(70);
+    const c = parseChallenge(url)!;
+    expect(c.level).toBe(4);
+    expect(c.strain).toBe('S');
+    expect(c.tricks).toBe(10);
+    expect(c.name).toBe('Jules');
+    expect(c.reply).toEqual({ tricks: 9, name: 'Mum' });
+    expect(c.deal).toEqual(deal);
+  });
+  it('rejects junk', () => {
+    expect(parseChallenge('https://bridgethat.app/c/nonsense')).toBeNull();
+    expect(parseChallenge('')).toBeNull();
   });
 });

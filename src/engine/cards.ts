@@ -20,6 +20,11 @@ export const SEAT_NAME: Record<Seat, string> = { N: 'North', E: 'East', S: 'Sout
 
 const RANK_CHARS = '23456789TJQKA';
 
+export const JACK = 11;
+export const QUEEN = 12;
+export const KING = 13;
+export const ACE = 14;
+
 export function rankChar(rank: number): string {
   return RANK_CHARS[rank - 2];
 }
@@ -188,17 +193,6 @@ export function lengthPoints(hand: Hand): number {
   return Object.values(lengths(hand)).reduce((t, n) => t + Math.max(0, n - 4), 0);
 }
 
-/** Dummy (shortness) points when supporting partner: void 5, singleton 3, doubleton 1. */
-export function dummyPoints(hand: Hand, trump?: Suit): number {
-  let p = 0;
-  for (const s of SUITS) {
-    if (s === trump) continue;
-    const n = lengths(hand)[s];
-    p += n === 0 ? 5 : n === 1 ? 3 : n === 2 ? 1 : 0;
-  }
-  return p;
-}
-
 export function totalPoints(hand: Hand): number {
   return hcp(hand) + lengthPoints(hand);
 }
@@ -275,4 +269,42 @@ export function normCall(text: string): string {
 
 export function bidRank(level: number, strain: Strain): number {
   return (level - 1) * 5 + STRAINS.indexOf(strain);
+}
+
+export const isRed = (s: Strain) => s === 'H' || s === 'D';
+
+/** Tricks declarer needs: the "book" of six plus the level. */
+export const tricksNeeded = (level: number) => level + 6;
+
+/**
+ * Sure winners per suit for a partnership: unbroken top cards, never more than the longer hand holds.
+ * Ignores entries (a teaching count, as in the lessons).
+ */
+export function sureWinners(n: Hand, s: Hand): Record<Suit, number> {
+  const out = { S: 0, H: 0, D: 0, C: 0 } as Record<Suit, number>;
+  for (const suit of SUITS) {
+    const ours = [...suitCards(n, suit), ...suitCards(s, suit)].map((c) => c.rank);
+    let top = 0;
+    for (let r = 14; r >= 2 && ours.includes(r); r--) top++;
+    out[suit] = Math.min(top, Math.max(suitCards(n, suit).length, suitCards(s, suit).length));
+  }
+  return out;
+}
+
+/** Losers per suit for declarer's side: missing aces, kings and queens among the first three cards of the longer holding. */
+export function losersBySuit(n: Hand, s: Hand): Record<Suit, number> {
+  const out = { S: 0, H: 0, D: 0, C: 0 } as Record<Suit, number>;
+  for (const suit of SUITS) {
+    const ns = suitCards(n, suit);
+    const ss = suitCards(s, suit);
+    const ours = [...ns, ...ss].map((c) => c.rank);
+    out[suit] = [ACE, KING, QUEEN].slice(0, Math.max(ns.length, ss.length)).filter((r) => !ours.includes(r)).length;
+  }
+  return out;
+}
+
+/** Length of the shortest suit outside `trump`. */
+export function shortestOutside(hand: Hand, trump: Suit): number {
+  const L = lengths(hand);
+  return Math.min(...SUITS.filter((x) => x !== trump).map((x) => L[x]));
 }
