@@ -1,0 +1,149 @@
+/** Learner progress, saved on the device. No accounts, no server, no paywall. */
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+export type PathMode = 'deep' | 'quick';
+export type ThemePref = 'system' | 'light' | 'dark';
+
+/** Spaced-repetition record for one question (Leitner box). */
+export interface ItemRecord {
+  box: number; // 0..5
+  due: string; // YYYY-MM-DD
+  seen: number;
+  misses: number;
+}
+
+export interface Progress {
+  version: 1;
+  onboarded: boolean;
+  path: PathMode;
+  dailyGoal: number;
+  unlockAll: boolean;
+  theme: ThemePref;
+  haptics: boolean;
+  xp: number;
+  xpByDay: Record<string, number>;
+  streak: number;
+  bestStreak: number;
+  lastActiveDay: string | null;
+  lessons: Record<string, { done: boolean; best: number; attempts: number }>;
+  unitTests: Record<string, { passed: boolean; best: number; attempts: number }>;
+  items: Record<string, ItemRecord>;
+  answered: number;
+  correct: number;
+  drills: Record<string, { played: number; correct: number }>;
+  daily: Record<string, number>;
+  rounds: { played: number; best: number };
+  hands: { played: number; made: number };
+}
+
+const KEY = 'bridge-that-progress-v1';
+
+export const freshProgress = (): Progress => ({
+  version: 1,
+  onboarded: false,
+  path: 'quick',
+  dailyGoal: 50,
+  unlockAll: false,
+  theme: 'system',
+  haptics: true,
+  xp: 0,
+  xpByDay: {},
+  streak: 0,
+  bestStreak: 0,
+  lastActiveDay: null,
+  lessons: {},
+  unitTests: {},
+  items: {},
+  answered: 0,
+  correct: 0,
+  drills: {},
+  daily: {},
+  rounds: { played: 0, best: 0 },
+  hands: { played: 0, made: 0 },
+});
+
+export function today(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function dayOffset(n: number, from = new Date()): string {
+  const d = new Date(from);
+  d.setDate(d.getDate() + n);
+  return today(d);
+}
+
+/** Streak as shown now: it survives until the end of the day after your last active day. */
+export function liveStreak(p: Progress): number {
+  if (!p.lastActiveDay) return 0;
+  return p.lastActiveDay === today() || p.lastActiveDay === dayOffset(-1) ? p.streak : 0;
+}
+
+export function addXp(p: Progress, amount: number): Progress {
+  if (amount <= 0) return p;
+  const t = today();
+  let streak = p.streak;
+  if (p.lastActiveDay !== t) streak = p.lastActiveDay === dayOffset(-1) ? p.streak + 1 : 1;
+  return {
+    ...p,
+    xp: p.xp + amount,
+    xpByDay: { ...p.xpByDay, [t]: (p.xpByDay[t] ?? 0) + amount },
+    streak,
+    bestStreak: Math.max(p.bestStreak, streak),
+    lastActiveDay: t,
+  };
+}
+
+export function levelInfo(xp: number): { level: number; into: number; need: number } {
+  let lv = 1;
+  let need = 100;
+  let rest = xp;
+  while (rest >= need) {
+    rest -= need;
+    lv++;
+    need = Math.round(need * 1.15);
+  }
+  return { level: lv, into: rest, need };
+}
+
+interface Ctx {
+  p: Progress;
+  ready: boolean;
+  update: (fn: (p: Progress) => Progress) => void;
+  reset: () => void;
+}
+
+const ProgressContext = createContext<Ctx | null>(null);
+
+export function ProgressProvider({ children }: { children: ReactNode }) {
+  const [p, setP] = useState<Progress>(freshProgress);
+  const [ready, setReady] = useState(false);
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((raw) => {
+        if (raw) setP({ ...freshProgress(), ...JSON.parse(raw) });
+      })
+      .catch(() => {})
+      .finally(() => {
+        loaded.current = true;
+        setReady(true);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!loaded.current) return;
+    AsyncStorage.setItem(KEY, JSON.stringify(p)).catch(() => {});
+  }, [p]);
+
+  const update = useCallback((fn: (p: Progress) => Progress) => setP((old) => fn(old)), []);
+  const reset = useCallback(() => setP({ ...freshProgress(), onboarded: false }), []);
+  return <ProgressContext.Provider value={{ p, ready, update, reset }}>{children}</ProgressContext.Provider>;
+}
+
+export function useProgress(): Ctx {
+  const c = useContext(ProgressContext);
+  if (!c) throw new Error('useProgress outside provider');
+  return c;
+}

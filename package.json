@@ -1,29 +1,43 @@
 {
-  "name": "julesyb-bridge",
-  "private": true,
+  "name": "bridge-that",
   "version": "1.0.0",
-  "type": "module",
-  "description": "Julesy B Bridge: a free, bite-sized bridge trainer that goes deep on strategy and lets you play what you learn.",
+  "private": true,
+  "main": "index.ts",
+  "description": "Bridge That: learn bridge one trick at a time. Free forever, no ads, no paywall.",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "start": "expo start",
+    "ios": "expo start --ios",
+    "android": "expo start --android",
+    "web": "expo start --web",
+    "build:web": "expo export --platform web",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "validate": "tsx scripts/validate-content.ts",
-    "check": "tsc --noEmit && npm run validate && npm test"
+    "check": "tsc --noEmit && npm run validate && vitest run"
   },
   "dependencies": {
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "@expo-google-fonts/barlow": "^0.4.1",
+    "@expo-google-fonts/libre-baskerville": "^0.4.3",
+    "@expo/metro-runtime": "~58.0.17",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.0",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "~0.21.4"
   },
   "devDependencies": {
-    "@types/node": "^22.10.1",
-    "@types/react": "18.3.12",
-    "@types/react-dom": "18.3.1",
-    "@vitejs/plugin-react": "4.3.4",
-    "tsx": "4.19.2",
-    "typescript": "5.6.3",
-    "vite": "5.4.11",
-    "vitest": "2.1.8"
+    "@types/node": "^26.6.11",
+    "@types/react": "~19.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }
