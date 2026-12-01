@@ -1,3 +1,4 @@
+import type { Level } from './engine/robots';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -34,6 +35,8 @@ export interface Progress {
   tips: boolean;
   /** show tricks won on the table and points at the end */
   showScore: boolean;
+  /** how strong the computer opponents are */
+  robots: Level;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
   textScale: number;
   xp: number;
@@ -70,6 +73,7 @@ export const freshProgress = (): Progress => ({
   sounds: true,
   tips: true,
   showScore: true,
+  robots: 'intermediate',
   name: '',
   textScale: 1,
   xp: 0,

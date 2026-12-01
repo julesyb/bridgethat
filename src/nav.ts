@@ -3,7 +3,7 @@ import type { Difficulty } from './session';
 import type { Level } from './engine/robots';
 
 /** The app's pages. Home is the three-choice opening screen. */
-export type Page = 'home' | 'learn' | 'computer' | 'friends' | 'me';
+export type Page = 'home' | 'learn' | 'friends' | 'me';
 
 /** Everything a screen can ask the app to open. Screens emit these; App.tsx decides how. */
 export type NavIntent =

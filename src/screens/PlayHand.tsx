@@ -6,13 +6,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { shareOrCopy } from '../ui/share';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Rich } from '../ui/kit';
+import { Btn, Rich, Seg } from '../ui/kit';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { IconClose } from '../ui/icons';
 import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
-import { robotCard, type Level } from '../engine/robots';
+import { LEVELS, robotCard, type Level } from '../engine/robots';
 import { duplicateScore, contractLabel } from '../engine/scoring';
 import { liveCount, tipFor, canClaimAll, playOutPerfectly, type Decision, type LiveCount } from '../engine/coach';
 import { challengeUrl } from '../engine/challenge';
@@ -31,7 +31,8 @@ const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
  * `coached`: a practice hand from Learn, with tips, a plan before trick one, and a debrief.
  * Without it, Play with computer is plain bridge: just you, partner and the robots.
  */
-export function PlayHand({ onExit, initial, people = [], level = 'intermediate', coached = false }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
+/** `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings. */
+export function PlayHand({ onExit, initial, people = [], level, coached = false }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
   // a fixed deal (today's hand, a friend's challenge) or pass and play skips the bidding; everything else is bid first
   const bidFirst = !initial && people.length === 0;
   const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() => ({
@@ -60,10 +61,11 @@ const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
 export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
 export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
 
-function Game({ setup, people, level, coached, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level: Level; coached: boolean; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
+function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; coached: boolean; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
+  const level: Level = fixedLevel ?? p.robots;
   const declarer: Seat = setup.declarer ?? 'S';
   /** the opponents won the auction: you and partner defend */
   const defending = sideOf(declarer) === 'EW';
@@ -259,7 +261,7 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
       ) : null}
       {phase === 'done' ? (
         <Sheet bottom={insets.bottom}>
-          <DoneCard setup={setup} final={st} name={p.name} onDebrief={coached && !defending ? () => setPhase('debrief') : undefined} onReplay={() => onRestart(setup)} onNew={() => onRestart()} />
+          <DoneCard setup={setup} final={st} name={p.name} chooseRobots={!fixedLevel && !people.length} onDebrief={coached && !defending ? () => setPhase('debrief') : undefined} onReplay={() => onRestart(setup)} onNew={() => onRestart()} />
         </Sheet>
       ) : null}
     </View>
@@ -346,7 +348,7 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
   );
 }
 
-function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: PlaySetup; final: PlayState; name: string; onDebrief?: () => void; onReplay: () => void; onNew: () => void }) {
+function DoneCard({ setup, final, name, chooseRobots, onDebrief, onReplay, onNew }: { setup: PlaySetup; final: PlayState; name: string; chooseRobots?: boolean; onDebrief?: () => void; onReplay: () => void; onNew: () => void }) {
   const c = useTheme();
   const [note, setNote] = useState('');
   const need = tricksNeeded(setup.level);
@@ -356,7 +358,8 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
   const score = (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, final.declarerTricks, setup.vul);
   const good = defending ? !made : made;
   const ch = setup.challenge;
-  const showScore = useProgress().p.showScore;
+  const { p, update } = useProgress();
+  const showScore = p.showScore;
   const share = async (reply: boolean) => {
     const url = challengeUrl(
       reply && ch
@@ -402,6 +405,12 @@ function DoneCard({ setup, final, name, onDebrief, onReplay, onNew }: { setup: P
           <Btn title="Play it again" kind="ghost" small onPress={onReplay} style={{ flex: 1 }} />
           <Btn title="New deal" kind="ghost" small onPress={onNew} style={{ flex: 1 }} />
         </View>
+        {chooseRobots ? (
+          <View style={{ marginTop: 6, gap: 6 }}>
+            <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>Opponents for the next deal</Text>
+            <Seg options={LEVELS.map((l) => ({ label: l.title, value: l.id }))} value={p.robots} onChange={(v) => update((x) => ({ ...x, robots: v }))} />
+          </View>
+        ) : null}
       </View>
     </View>
   );

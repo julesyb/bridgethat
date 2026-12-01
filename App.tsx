@@ -11,7 +11,6 @@ import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
 import type { NavIntent, Page } from './src/nav';
 import { Learn } from './src/screens/Learn';
-import { ComputerSetup } from './src/screens/ComputerSetup';
 import { Friends } from './src/screens/Friends';
 import { RoomScreen } from './src/screens/RoomScreen';
 import { Stats } from './src/screens/Stats';
@@ -85,8 +84,10 @@ function Main() {
         return start(() => drillSession(a.drill));
       case 'play':
         return setOverlay({ type: 'play', level: a.level, coached: a.coached, setup: a.daily ? dailySetup(today()) : undefined });
-      case 'learn':
       case 'computer':
+        // straight to the table: the robots' strength is a setting, remembered between hands
+        return setOverlay({ type: 'play' });
+      case 'learn':
       case 'friends':
       case 'me':
         return setPage(a.type);
@@ -149,7 +150,6 @@ function Main() {
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
       {page === 'home' && <Home go={go} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
-      {page === 'computer' && <ComputerSetup go={go} onBack={home} />}
       {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
       {page === 'me' && <Stats onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
     </FadeIn>

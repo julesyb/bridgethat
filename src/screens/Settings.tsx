@@ -1,3 +1,4 @@
+import { LEVELS } from '../engine/robots';
 import type { ReactNode } from 'react';
 import { Alert, Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -55,6 +56,10 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <Card pad={16}>
         <Block label="Text size" sub="Makes every word in the app bigger.">
           <Seg options={[{ label: 'Standard', value: 1 }, { label: 'Large', value: 1.15 }, { label: 'Largest', value: 1.3 }]} value={p.textScale} onChange={(v) => set('textScale', v)} />
+        </Block>
+        <Divider />
+        <Block label="Computer opponents" sub="How strong the robots are when you play with the computer.">
+          <Seg options={LEVELS.map((l) => ({ label: l.title, value: l.id }))} value={p.robots} onChange={(v) => set('robots', v)} />
         </Block>
         <Divider />
         <Block label="Appearance">
