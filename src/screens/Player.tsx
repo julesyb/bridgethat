@@ -265,7 +265,7 @@ function FeedbackSheet({ fb, onNext, bottom }: { fb: Feedback | null; onNext: ()
       <ScrollView>
         <Coach
           tone={fb.correct ? 'good' : 'nudge'}
-          title={fb.correct ? 'Yes, well done' : "Let's look at this one"}
+          title={fb.correct ? 'Correct' : 'Not quite'}
           text={(fb.correct ? '' : `You chose **${fb.picked}**. Better: **${fb.answer}**.\n\n`) + fb.explain}
         />
       </ScrollView>

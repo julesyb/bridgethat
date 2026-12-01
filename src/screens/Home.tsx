@@ -59,7 +59,7 @@ export function Home({ go }: { go: (a: NavIntent) => void }) {
   const unitLessons = up.type === 'done' ? [] : (pathUnits(p.path).find((u) => u.unit.id === up.unit.id)?.lessons ?? []);
   const unitShare = unitLessons.length ? unitLessons.filter((l) => lessonDone(p, l.id)).length / unitLessons.length : 1;
   const fresh = up.type === 'lesson' && up.unit.number === 1 && !Object.keys(p.lessons).length;
-  const learnSub = fresh ? 'Start with your first lesson' : up.type === 'lesson' ? `Next: ${up.lesson.title}` : up.type === 'test' ? `Next: the module ${up.unit.number} test` : 'Every module done. Keep sharp.';
+  const learnSub = fresh ? 'Start with your first lesson' : up.type === 'lesson' ? `Next: ${up.lesson.title}` : up.type === 'test' ? `Next: the module ${up.unit.number} test` : 'All modules done';
   const rec = p.record;
   const played = rec.won + rec.lost + rec.tied;
 

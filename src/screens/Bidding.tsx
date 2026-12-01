@@ -38,7 +38,7 @@ function hintFor(hand: Card[], a: Auction): { call: string; why: string } {
     const o = parseBid(bids[0].c)!;
     if (o.level === 1 && o.strain !== 'NT') why = reasonIf(directAction(hand, o.strain));
   }
-  if (!why) why = call === 'P' ? 'Nothing useful to add from what partner has shown. Pass.' : 'From your points and what partner has shown, this is where the hand belongs.';
+  if (!why) why = call === 'P' ? 'Nothing more to show.' : 'Your points plus what partner has shown.';
   return { call, why };
 }
 
@@ -145,12 +145,12 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
                 </Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, lineHeight: size.body * 1.4 }}>
                   {contract.declarer === 'S'
-                    ? "You declare. West makes the opening lead, then partner's cards go down as dummy."
+                    ? 'You declare. West leads.'
                     : contract.declarer === 'N'
-                      ? "Partner bid it first, so partner is declarer. You play the hand from partner's seat, with your own cards as dummy. The opponent on your left leads."
+                      ? "Partner declares. You play from partner's seat; your cards are dummy. The opponent on your left leads."
                       : contract.declarer === 'E'
-                        ? 'The opponents won the auction, so you and partner defend. You make the opening lead.'
-                        : 'The opponents won the auction, so you and partner defend. Partner makes the opening lead.'}
+                        ? 'East declares. You lead.'
+                        : 'West declares. Partner leads.'}
                 </Text>
                 <View style={{ marginTop: 16 }}>
                   <Btn title={sideOf(contract.declarer) === 'NS' ? 'Play the hand' : 'Defend'} onPress={() => onDone(setup)} />
@@ -159,7 +159,7 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
             ) : (
               <>
                 <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>Passed out</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6 }}>Nobody had enough to open. On to the next board.</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6 }}>All four passed.</Text>
                 <View style={{ marginTop: 16 }}>
                   <Btn title="Next board" onPress={() => onDone(null)} />
                 </View>

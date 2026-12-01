@@ -110,7 +110,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
         </View>
         <Card pad={18} style={{ marginTop: 20 }}>
           <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>
-            {made ? 'You made it' : `Down ${need - final.declarerTricks}`} with {final.declarerTricks} tricks
+            {made ? 'Made' : `Down ${need - final.declarerTricks}`}, {final.declarerTricks} tricks
           </Text>
           {studied < decisions.length ? (
             <View style={{ marginTop: 10, gap: 6 }}>

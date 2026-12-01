@@ -191,7 +191,7 @@ function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: 
               {'  '}by {defending ? SEAT_NAME[declarer] : 'you'}
             </Text>
             <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.tableInk, opacity: 0.8 }}>
-              {defending ? 'You defend' + (setup.vul ? ' \u00b7 they are vulnerable' : '') : setup.turned ? "Partner bid it first, so you play from partner's seat" : setup.vul ? 'Vulnerable' : 'Not vulnerable'}
+              {defending ? 'Defending' + (setup.vul ? ' \u00b7 they are vulnerable' : '') : setup.turned ? "Played from partner's seat" : setup.vul ? 'Vulnerable' : 'Not vulnerable'}
               {setup.board ? ` \u00b7 board ${setup.board}` : ''}
               {setup.challenge ? ` \u00b7 challenge from ${setup.challenge.name ?? 'a friend'}` : ''}
             </Text>
@@ -375,25 +375,19 @@ function DoneCard({ setup, final, name, chooseRobots, onDebrief, onReplay, onNew
   return (
     <View>
       <Text style={{ fontFamily: font.display, fontSize: size.title, color: good ? c.good : c.ink }}>
-        {defending
-          ? made
-            ? `${SEAT_NAME[setup.declarer!]} made it`
-            : `You beat it by ${need - final.declarerTricks}`
-          : made
-            ? final.declarerTricks > need
-              ? `Made, plus ${final.declarerTricks - need}`
-              : 'Contract made'
-            : `Down ${need - final.declarerTricks}`}
+        {/* the result as a scorecard states it: contract, declarer, made or down */}
+        {contractLabel({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 })} by {defending ? SEAT_NAME[setup.declarer!] : 'you'},{' '}
+        {made ? (final.declarerTricks > need ? `made +${final.declarerTricks - need}` : 'made') : `down ${need - final.declarerTricks}`}
       </Text>
       <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>
-        {defending ? `Your side took ${13 - final.declarerTricks} tricks` : `${final.declarerTricks} tricks`}
-        {showScore ? ` \u00b7 ${score > 0 ? '+' : ''}${score} points (${setup.vul ? 'vulnerable' : 'not vulnerable'})` : ''}
+        {defending ? `Your side: ${13 - final.declarerTricks} tricks` : `${final.declarerTricks} tricks`}
+        {showScore ? ` \u00b7 ${score > 0 ? '+' : ''}${score}${setup.vul ? ' \u00b7 vulnerable' : ''}` : ''}
       </Text>
       {ch ? (
         <View style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.small, padding: 12, marginTop: 12 }}>
           <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink }}>
-            {ch.name ?? 'Your friend'} took {ch.tricks}. You took {final.declarerTricks}.{' '}
-            {final.declarerTricks > ch.tricks ? 'You win this deal!' : final.declarerTricks === ch.tricks ? 'A tie.' : `${ch.name ?? 'They'} win${ch.name ? 's' : ''} this one.`}
+            {ch.name ?? 'Friend'}: {ch.tricks} tricks. You: {final.declarerTricks} tricks.{' '}
+            {final.declarerTricks > ch.tricks ? 'Won.' : final.declarerTricks === ch.tricks ? 'Tied.' : 'Lost.'}
           </Text>
         </View>
       ) : null}

@@ -232,7 +232,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
       {done ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 22 }}>
           <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
-            {st.declarerTricks >= need ? 'Contract made' : `Down ${need - st.declarerTricks}`} {'·'} {st.declarerTricks} tricks
+            {setup.level}{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]} {st.declarerTricks >= need ? (st.declarerTricks > need ? `made +${st.declarerTricks - need}` : 'made') : `down ${need - st.declarerTricks}`} {'·'} {st.declarerTricks} tricks
           </Text>
           <Text style={{ display: p.showScore ? 'flex' : 'none', fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginVertical: 8 }}>
             Score {duplicateScore({ level: setup.level, strain: setup.strain, doubled: 0 }, st.declarerTricks, setup.vul)} for declarer's side.
