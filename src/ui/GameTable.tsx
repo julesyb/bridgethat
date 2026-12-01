@@ -205,19 +205,19 @@ function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        backgroundColor: turn ? c.primary : c.surface,
+        // on the blue felt: whoever's turn it is shows white, the others sit quietly
+        backgroundColor: turn ? '#FFFFFF' : 'rgba(0,0,0,0.28)',
         borderRadius: radius.chip,
-        borderWidth: 1,
-        borderColor: turn ? c.primary : c.line,
+        borderWidth: 0,
         paddingVertical: 5,
         paddingHorizontal: 12,
       }}
     >
-      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? c.onPrimary : c.ink }} numberOfLines={1}>
+      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? '#111114' : c.tableInk }} numberOfLines={1}>
         {info.name}
       </Text>
       {info.tricks !== undefined ? (
-        <Text style={{ fontFamily: font.number, fontSize: size.small, color: turn ? c.onPrimary : c.inkSoft }}>{info.tricks}</Text>
+        <Text style={{ fontFamily: font.number, fontSize: size.small, color: turn ? '#565962' : c.tableInk, opacity: turn ? 1 : 0.75 }}>{info.tricks}</Text>
       ) : null}
     </View>
   );

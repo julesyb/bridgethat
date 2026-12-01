@@ -32,14 +32,14 @@ const darkColors = {
   badSoft: '#2C1214',
   heart: '#FF7A8A', //       red suits in text on the page
   spade: '#F2F3F5',
-  table: '#0B0B0D', //       the table is the page; the cards are the colour
-  tableRim: 'rgba(255,255,255,0.08)',
+  table: '#1A3178', //       the card table: a deep royal blue felt
+  tableRim: 'rgba(255,255,255,0.10)',
   tableInk: '#F2F3F5',
   cardFace: '#F7F7F5',
   cardInk: '#111114',
   cardRed: '#C8243C', //     red suits on a card face
-  cardBack: '#5B8CFF',
-  cardBackPattern: '#2F5FD0',
+  cardBack: '#0F1B47', //    deep navy backs stand out on the blue table
+  cardBackPattern: '#5B8CFF',
   scrim: 'rgba(0,0,0,0.45)',
 };
 
@@ -71,14 +71,14 @@ const lightColors: Colors = {
   badSoft: '#FDEEEE',
   heart: '#C8243C',
   spade: '#111114',
-  table: '#F2F2F0',
-  tableRim: '#E6E6E3',
-  tableInk: '#111114',
+  table: '#2A55C4', //       royal blue felt
+  tableRim: 'rgba(255,255,255,0.14)',
+  tableInk: '#FFFFFF',
   cardFace: '#FFFFFF',
   cardInk: '#111114',
   cardRed: '#C8243C',
-  cardBack: '#5B8CFF',
-  cardBackPattern: '#2F5FD0',
+  cardBack: '#0F1B47', //    deep navy backs stand out on the blue table
+  cardBackPattern: '#5B8CFF',
   scrim: 'rgba(0,0,0,0.25)',
 };
 

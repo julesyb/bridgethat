@@ -18,7 +18,7 @@ export function PracticeHands({ go }: { go: (a: NavIntent) => void }) {
       <Card pad={20}>
         <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Today's hand</Text>
         <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, marginBottom: 14, lineHeight: size.small * 1.4 }}>
-          {todays !== undefined ? `You took ${todays} tricks today. A new deal arrives tomorrow.` : 'One deal a day, the same for every player, like the bridge column in the paper.'}
+          {todays !== undefined ? `You took ${todays} tricks today. A new deal arrives tomorrow.` : 'One deal a day, the same for every player.'}
         </Text>
         <Btn title={todays !== undefined ? 'Play it again' : "Play today's hand"} kind="ghost" onPress={() => go({ type: 'play', level: 'intermediate', daily: true, coached: true })} />
       </Card>

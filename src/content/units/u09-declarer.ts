@@ -312,7 +312,7 @@ export const unit: Unit = {
         },
         {
           kind: 'pickcard',
-          prompt: 'West led the ♠Q and you won with the ♠A. Time to start on the long suit. Which card do you play?',
+          prompt: 'West led the ♠Q and you won with the ♠A. Next, start on the long suit. Which card do you play?',
           hand: '84.KQ5.AJ63.K32',
           diagram: { N: 'K6.A73.87.A7654', contract: '3NT by South' },
           answer: 'CK',
@@ -1358,7 +1358,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Deal 1: 3NT',
-          body: "Time to put it all together on four complete deals. You opened 1NT and partner raised to 3NT. West leads the ♠K. Before you play a card from dummy, count your sure winners suit by suit.",
+          body: "Four complete deals. You opened 1NT and partner raised to 3NT. West leads the ♠K. Before you play a card from dummy, count your sure winners suit by suit.",
           diagram: { N: '852.K63.QJT94.A7', E: 'T4.QJT9.A65.6532', S: 'A73.A52.K82.KQJ4', W: 'KQJ96.874.73.T98', contract: '3NT by South', lead: 'West leads ♠K' },
           auction: { dealer: 'S', calls: ['1NT', 'P', '3NT', 'P', 'P', 'P'] },
         },

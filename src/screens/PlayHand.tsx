@@ -186,7 +186,7 @@ function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: 
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.tableInk }}>
               {setup.level}
-              <Text style={{ color: isRed(setup.strain === 'NT' ? 'S' : setup.strain) ? c.heart : c.tableInk }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
+              <Text style={{ color: isRed(setup.strain === 'NT' ? 'S' : setup.strain) ? '#FF9AA8' : c.tableInk }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
               {setup.doubled === 2 ? ' XX' : setup.doubled === 1 ? ' X' : ''}
               {'  '}by {defending ? SEAT_NAME[declarer] : 'you'}
             </Text>
@@ -201,9 +201,9 @@ function Game({ setup, people, level: fixedLevel, coached, onExit, onRestart }: 
               <Pressable
                 onPress={() => (tipShown ? setTipClosedAt(played) : (setTipOpenAt(played), setTipClosedAt(null)))}
                 accessibilityLabel={tipShown ? 'Hide tip' : 'Show tip'}
-                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: c.lineControl, backgroundColor: tipShown ? c.surfaceAlt : 'transparent', justifyContent: 'center' }}
+                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: c.tableInk, backgroundColor: tipShown ? 'rgba(255,255,255,0.18)' : 'transparent', justifyContent: 'center' }}
               >
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Tip</Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk }}>Tip</Text>
               </Pressable>
             ) : null}
           </View>

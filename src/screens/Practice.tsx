@@ -11,10 +11,10 @@ import { dueCount } from '../session';
 import type { NavIntent } from '../nav';
 
 const GROUPS: { title: string; help: string; drills: DrillId[] }[] = [
-  { title: 'Counting', help: 'The habits every good player has.', drills: ['hcp', 'balanced', 'tricksNeeded', 'winners'] },
-  { title: 'Bidding', help: 'Find the right call, fast.', drills: ['opening', 'respond1NT', 'respondMajor', 'overcall'] },
-  { title: 'Card play', help: 'What to lead and when.', drills: ['leadcard'] },
-  { title: 'Scoring', help: 'Know what a contract is worth.', drills: ['score'] },
+  { title: 'Counting', help: 'Card play habits.', drills: ['hcp', 'balanced', 'tricksNeeded', 'winners'] },
+  { title: 'Bidding', help: 'Choosing calls.', drills: ['opening', 'respond1NT', 'respondMajor', 'overcall'] },
+  { title: 'Card play', help: 'Opening leads.', drills: ['leadcard'] },
+  { title: 'Scoring', help: 'Contract scores.', drills: ['score'] },
 ];
 
 const GLYPH: Record<string, string> = { Counting: '#', Bidding: '1♣', 'Card play': '♠', Scoring: '+' };
@@ -25,7 +25,7 @@ export function PracticeBody({ go }: { go: (a: NavIntent) => void }) {
   const due = dueCount(p);
   return (
     <View>
-      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4, lineHeight: size.body * 1.4 }}>Fresh hands every time. Each skill opens once you've learned it.</Text>
+      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4, lineHeight: size.body * 1.4 }}>New hands each time. Each skill opens after its lesson.</Text>
       <View style={{ marginTop: 14 }}>
         <Btn title="Mixed practice: 10 hands" onPress={() => go({ type: 'round', count: 10, diff: 'medium' })} />
       </View>

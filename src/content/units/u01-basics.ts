@@ -17,7 +17,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "A game for two teams",
-          body: "Bridge is played by four people in two teams of two. You and your partner win or lose together, which makes it part card game, part conversation. Before anything clever, let's meet the cards and the seats.",
+          body: "Bridge is played by four people in two teams of two. You and your partner score together. This lesson covers the cards and the seats.",
         },
         {
           kind: 'teach',
@@ -421,7 +421,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Putting it all together",
-          body: "Let's follow one real hand all the way through: the deal, the auction, the play and the result. You're South.",
+          body: "One real hand from start to finish: the deal, the auction, the play and the result. You're South.",
         },
         {
           kind: 'teach',

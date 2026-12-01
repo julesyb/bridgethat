@@ -288,7 +288,7 @@ export const unit: Unit = {
           statement: "Partner has shown three spades. You hold this hand, so your side has a spade fit.",
           hand: "KJ753.A4.Q82.963",
           answer: true,
-          explain: "Your five spades plus partner's three make 8, the magic number for a fit. The opponents hold only 5 spades between them. Three-card support can feel thin, but it's the total that counts.",
+          explain: "Your five spades plus partner's three make 8, enough for a fit. The opponents hold only 5 spades between them. Three-card support can feel thin, but it's the total that counts.",
         },
         {
           kind: 'mcq',
@@ -362,7 +362,7 @@ export const unit: Unit = {
         },
         {
           kind: 'teach',
-          title: 'The magic number: 100',
+          title: 'Game: 100 points',
           body: 'A contract whose trick score reaches **100** or more is a **game**. Anything less is a **partscore**.\n- 3NT = 100\n- 4♥ or 4♠ = 120\n- 5♣ or 5♦ = 100',
           tip: 'The five game contracts to know cold: 3NT, 4♥, 4♠, 5♣, 5♦.',
         },

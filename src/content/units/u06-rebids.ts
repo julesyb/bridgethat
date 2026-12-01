@@ -632,7 +632,7 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: 'Now you know',
+          title: 'Summary',
           body: "Opener has shown a range. Add it to your own points and you know roughly where the partnership stands. Your second bid makes the call: **stop, invite, or force to game**.",
         },
         {
@@ -731,7 +731,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Whole auctions',
-          body: "You know the opening bids, the responses and the rebids. Now let's follow three auctions from start to finish. You're South each time. Watch how each bid narrows things down until someone can place the contract.",
+          body: "You know the opening bids, the responses and the rebids. Three auctions from start to finish. You're South each time. Watch how each bid narrows things down until someone can place the contract.",
         },
         {
           kind: 'bid',

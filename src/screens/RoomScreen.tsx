@@ -256,7 +256,7 @@ function RoomTable({ title, red, sub, onExit, children }: { title: string; red: 
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.tableInk }}>
             {title[0]}
-            <Text style={{ color: red ? c.heart : c.tableInk }}>{title.slice(1)}</Text>
+            <Text style={{ color: red ? '#FF9AA8' : c.tableInk }}>{title.slice(1)}</Text>
           </Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.tableInk, opacity: 0.8 }}>{sub}</Text>
         </View>

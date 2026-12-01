@@ -46,7 +46,7 @@ export function Onboarding() {
           <Title plain="Pick your" em="path" size={30} />
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginVertical: 12 }}>You can switch any time in Settings. Progress carries over.</Text>
           <Option title="Quick Start" sub="The essentials to sit down at a table and play a friendly game: rules, points, core bidding, simple play and scoring." on={path === 'quick'} onPress={() => setPath('quick')} />
-          <Option title="Deep Dive" sub="Every lesson, micro step by micro step. Bidding, conventions, declarer play, defense, laws and expert technique. Finish it and you'll be a strong player." on={path === 'deep'} onPress={() => setPath('deep')} />
+          <Option title="Deep Dive" sub="Every lesson, micro step by micro step. Bidding, conventions, declarer play, defense, laws and expert technique. Everything a strong player knows." on={path === 'deep'} onPress={() => setPath('deep')} />
           <Btn title="Next" onPress={() => setStep(2)} />
         </View>
       ) : step === 2 ? (
@@ -56,7 +56,7 @@ export function Onboarding() {
           <Option title="I'm brand new" sub="Start from what a trick is. Lessons unlock one by one." on={exp === 'new'} onPress={() => setExp('new')} />
           <Option title="I know a little" sub="Take a quick placement quiz and skip what you already know." on={exp === 'some'} onPress={() => setExp('some')} />
           <Option title="I already play" sub="Placement quiz first. You can also test out of any unit later." on={exp === 'plays'} onPress={() => setExp('plays')} />
-          <Btn title={exp === 'new' ? "Let's begin" : 'Start placement quiz'} onPress={finish} />
+          <Btn title={exp === 'new' ? 'Start' : 'Start placement quiz'} onPress={finish} />
         </View>
       ) : null}
     </Screen>

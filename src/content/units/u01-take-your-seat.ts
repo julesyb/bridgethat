@@ -12,7 +12,7 @@ export const takeYourSeat: Lesson = {
   steps: [
     {
       kind: 'table',
-      coach: 'Welcome to the table. Bridge is played by four people, sitting at the four sides like a compass: **North, East, South and West**.\n\nYou always sit at the bottom, in the **South** seat.',
+      coach: 'Bridge is played by four people, sitting at the four sides like a compass: **North, East, South and West**.\n\nYou always sit at the bottom, in the **South** seat.',
       highlight: ['S'],
     },
     {

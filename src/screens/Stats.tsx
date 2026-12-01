@@ -38,7 +38,7 @@ export function Stats({ openGlossary, openSettings, onBack }: { openGlossary: ()
         {p.record.tied ? <Stat v={`${p.record.tied}`} l="Tied with a friend" /> : null}
         <Stat v={p.hands.played ? `${p.hands.made} of ${p.hands.played}` : '0'} l="Contracts made" />
         <Stat v={p.answered ? pct(p.correct / p.answered) : '–'} l="Answers right" />
-        <Stat v={remembered} l="Ideas you know for good" />
+        <Stat v={remembered} l="Ideas learned" />
         <Stat v={week.filter((d) => d.on).length} l="Days practiced this week" />
       </View>
 
@@ -70,12 +70,12 @@ export function Stats({ openGlossary, openSettings, onBack }: { openGlossary: ()
             </View>
           );
         })}
-        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>An idea counts as known once you've answered it right again days later.</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>An idea counts as learned after a correct answer days later.</Text>
       </Card>
 
       <View style={{ marginTop: 22 }}>
         <Tile icon={<IconSettings color={c.primary} />} title="Settings" sub="Text size, sound, coach tips, path" onPress={openSettings} />
-        <Tile icon={<IconBrowse color={c.primary} />} title="Glossary and all lessons" sub="Every bridge term, in plain English" onPress={openGlossary} />
+        <Tile icon={<IconBrowse color={c.primary} />} title="Glossary and all lessons" sub="Bridge terms and every lesson" onPress={openGlossary} />
       </View>
     </Screen>
   );

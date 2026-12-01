@@ -54,7 +54,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
     <Screen title="Settings" onBack={onBack}>
       <Eyebrow>Comfort</Eyebrow>
       <Card pad={16}>
-        <Block label="Text size" sub="Makes every word in the app bigger.">
+        <Block label="Text size" sub="Size of all text.">
           <Seg options={[{ label: 'Standard', value: 1 }, { label: 'Large', value: 1.15 }, { label: 'Largest', value: 1.3 }]} value={p.textScale} onChange={(v) => set('textScale', v)} />
         </Block>
         <Divider />
@@ -66,16 +66,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <Seg options={[{ label: 'Auto', value: 'system' as ThemePref }, { label: 'Light', value: 'light' as ThemePref }, { label: 'Dark', value: 'dark' as ThemePref }]} value={p.theme} onChange={(v) => set('theme', v)} />
         </Block>
         <Divider />
-        <Toggle label="Sound effects" sub="Soft sounds for right answers and played cards." value={p.sounds} onChange={(v) => { set('sounds', v); if (v) cue('right', { sounds: true, haptics: false }); }} />
+        <Toggle label="Sound effects" sub="Sounds for answers and played cards." value={p.sounds} onChange={(v) => { set('sounds', v); if (v) cue('right', { sounds: true, haptics: false }); }} />
         {Platform.OS !== 'web' ? (
           <>
             <Divider />
-            <Toggle label="Haptics" sub="Gentle taps you can feel." value={p.haptics} onChange={(v) => set('haptics', v)} />
+            <Toggle label="Haptics" sub="Vibration for answers and played cards." value={p.haptics} onChange={(v) => set('haptics', v)} />
           </>
         ) : null}
         <Divider />
         <Toggle label="Show score" sub="Tricks won on the table, and points when a hand ends." value={p.showScore} onChange={(v) => set('showScore', v)} />
-        <Toggle label="Coach tips while playing" sub="Hints during hands, so you understand what is happening." value={p.tips} onChange={(v) => set('tips', v)} />
+        <Toggle label="Coach tips while playing" sub="Hints during practice hands." value={p.tips} onChange={(v) => set('tips', v)} />
       </Card>
 
       <Eyebrow>Learning</Eyebrow>
