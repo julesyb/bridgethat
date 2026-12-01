@@ -12,21 +12,22 @@ import { GameTable } from '../ui/GameTable';
 import { IconClose } from '../ui/icons';
 import { shareOrCopy } from '../ui/share';
 import { Room, seatPlayers, type Player, type RoomMessage, type SeatMap } from '../net/room';
-import { SEAT_NAME, SUIT_SYMBOL, isRed, sameCard, type Card as C, type Seat } from '../engine/cards';
+import { sideOf, SEAT_NAME, SUIT_SYMBOL, isRed, sameCard, type Card as C, type Seat } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard } from '../engine/robots';
 import { randomSetup, type PlaySetup } from '../engine/setup';
 import { duplicateScore } from '../engine/scoring';
 import { toScreen, fromScreen } from './PlayHand';
 import { cue } from '../ui/feedback';
-import { useProgress } from '../progress';
+import { recordResult, useProgress } from '../progress';
 
 const SEAT_ORDER: Seat[] = ['S', 'W', 'N', 'E'];
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void }) {
   const c = useTheme();
-  const { p } = useProgress();
+  const { p, update } = useProgress();
+  const recorded = useRef<PlayState | null>(null);
   const me = useMemo<Player>(() => ({ id: newId(), name: name || (host ? 'Host' : 'Guest'), host, joinedAt: Date.now() }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const room = useRef<Room | null>(null);
   const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
@@ -86,6 +87,15 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
     setSt(state);
     room.current?.send({ t: 'start', setup: plan, seats: seated, state });
   };
+
+  // once per finished hand: your side won if it made the contract (declaring) or beat it (defending)
+  useEffect(() => {
+    if (!st || !setup || !isOver(st) || recorded.current === st) return;
+    recorded.current = st;
+    const declaring = host || sideOf(seatsRef.current ? ((Object.keys(seatsRef.current) as Seat[]).find((k) => seatsRef.current![k]?.id === me.id) ?? 'S') : 'S') === 'NS';
+    const made = st.declarerTricks >= setup.level + 6;
+    update((x) => recordResult(x, made === declaring ? 'won' : 'lost'));
+  }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // short pause on each finished trick, everywhere
   const [pause, setPause] = useState(false);

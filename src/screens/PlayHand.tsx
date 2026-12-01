@@ -18,7 +18,7 @@ import { liveCount, tipFor, canClaimAll, playOutPerfectly, type Decision, type L
 import { challengeUrl } from '../engine/challenge';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
-import { addXp, useProgress } from '../progress';
+import { addXp, recordResult, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 import { FadeIn, SlideUp } from '../ui/motion';
@@ -115,10 +115,14 @@ function Game({ setup, people, level, coached, onExit, onRestart }: { setup: Pla
     if (!over) return;
     const made = st.declarerTricks >= need;
     cue(made !== defending ? 'complete' : 'wrong', p);
+    // against a friend's challenge you win by taking more tricks than they did; otherwise your side wins by making or beating the contract
+    const ch = setup.challenge;
+    const result: HandResult = ch ? (st.declarerTricks > ch.tricks ? 'won' : st.declarerTricks === ch.tricks ? 'tied' : 'lost') : made !== defending ? 'won' : 'lost';
     update((x) =>
       addXp(
         {
           ...x,
+          record: recordResult(x, result).record,
           hands: { played: x.hands.played + 1, made: x.hands.made + (made && !defending ? 1 : 0) },
           dailyHands: setup.daily ? { ...x.dailyHands, [setup.daily]: st.declarerTricks } : x.dailyHands,
         },

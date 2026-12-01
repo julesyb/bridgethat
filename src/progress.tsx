@@ -52,6 +52,8 @@ export interface Progress {
   dailyHands: Record<string, number>;
   rounds: { played: number; best: number };
   hands: { played: number; made: number };
+  /** your side's results on finished hands: made it or beat it is a win; a tie only happens against a friend's challenge */
+  record: { won: number; lost: number; tied: number };
 }
 
 const KEY = 'bridge-that-progress-v1';
@@ -85,6 +87,7 @@ export const freshProgress = (): Progress => ({
   dailyHands: {},
   rounds: { played: 0, best: 0 },
   hands: { played: 0, made: 0 },
+  record: { won: 0, lost: 0, tied: 0 },
 });
 
 export function today(d = new Date()): string {
@@ -172,4 +175,9 @@ export function useProgress(): Ctx {
   const c = useContext(ProgressContext);
   if (!c) throw new Error('useProgress outside provider');
   return c;
+}
+
+export type HandResult = 'won' | 'lost' | 'tied';
+export function recordResult(p: Progress, r: HandResult): Progress {
+  return { ...p, record: { ...p.record, [r]: p.record[r] + 1 } };
 }

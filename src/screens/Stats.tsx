@@ -33,6 +33,9 @@ export function Stats({ openGlossary, openSettings, onBack }: { openGlossary: ()
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Stat v={`${allLessons.filter((l) => lessonDone(p, l.id)).length} of ${allLessons.length}`} l="Lessons done" />
         <Stat v={`${units.filter((u) => unitTestPassed(p, u.unit.id)).length} of ${units.length}`} l="Modules passed" />
+        <Stat v={`${p.record.won}`} l="Hands won" />
+        <Stat v={`${p.record.lost}`} l="Hands lost" />
+        {p.record.tied ? <Stat v={`${p.record.tied}`} l="Tied with a friend" /> : null}
         <Stat v={p.hands.played ? `${p.hands.made} of ${p.hands.played}` : '0'} l="Contracts made" />
         <Stat v={p.answered ? pct(p.correct / p.answered) : '–'} l="Answers right" />
         <Stat v={remembered} l="Ideas you know for good" />

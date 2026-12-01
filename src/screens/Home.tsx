@@ -1,6 +1,6 @@
 /**
  * The opening screen, big and simple: the Hand mark in the family's corner brackets, the wordmark,
- * and three large buttons. Learn shows your next lesson; a streak pill and Today's hand sit quietly underneath.
+ * and three large buttons. Learn shows your next lesson; your record (played, won, lost) and Today's hand sit underneath.
  */
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -10,7 +10,7 @@ import { HandMark } from '../ui/HandMark';
 import { Brackets } from '../ui/Brackets';
 import { font, radius, size, TILE, useTheme } from '../ui/theme';
 import { GlyphComputer, GlyphFriends, GlyphLearn, IconPerson } from '../ui/icons';
-import { liveStreak, useProgress } from '../progress';
+import { useProgress } from '../progress';
 import { lessonDone, nextUp, pathUnits } from '../content/curriculum';
 import type { NavIntent } from '../nav';
 
@@ -60,7 +60,8 @@ export function Home({ go }: { go: (a: NavIntent) => void }) {
   const unitShare = unitLessons.length ? unitLessons.filter((l) => lessonDone(p, l.id)).length / unitLessons.length : 1;
   const fresh = up.type === 'lesson' && up.unit.number === 1 && !Object.keys(p.lessons).length;
   const learnSub = fresh ? 'Start with your first lesson' : up.type === 'lesson' ? `Next: ${up.lesson.title}` : up.type === 'test' ? `Next: the module ${up.unit.number} test` : 'Every module done. Keep sharp.';
-  const streak = liveStreak(p);
+  const rec = p.record;
+  const played = rec.won + rec.lost + rec.tied;
 
   return (
     <Screen tabs={false}>
@@ -86,17 +87,31 @@ export function Home({ go }: { go: (a: NavIntent) => void }) {
         <BigButton glyph={<GlyphFriends color={c.primary} />} title="Play with friends" sub="Share a game PIN" onPress={() => go({ type: 'friends' })} />
       </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 26 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: c.line, borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 14 }}>
-          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: streak ? c.primary : c.track }} />
-          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>{streak ? `${streak} ${streak === 1 ? 'day' : 'days'} in a row` : 'Start a streak today'}</Text>
-        </View>
+      {/* your record: hands your side won, lost, and ties against a friend's challenge */}
+      <View style={{ marginTop: 26, alignItems: 'center', gap: 14 }}>
+        {played ? (
+          <View accessibilityLabel={`Your record: ${played} hands played, ${rec.won} won, ${rec.lost} lost${rec.tied ? `, ${rec.tied} tied` : ''}`} style={{ flexDirection: 'row', alignSelf: 'stretch', borderWidth: 1, borderColor: c.line, borderRadius: radius.card, backgroundColor: c.surface }}>
+            {[
+              ['Played', played],
+              ['Won', rec.won],
+              ['Lost', rec.lost],
+              ...(rec.tied ? [['Tied', rec.tied]] : []),
+            ].map(([label, n], i) => (
+              <View key={label as string} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
+                <Text style={{ fontFamily: font.number, fontSize: size.title, color: label === 'Won' ? c.primary : c.ink }}>{n}</Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>Play a hand and your record starts here.</Text>
+        )}
         <Pressable
           onPress={() => go({ type: 'play', level: 'intermediate', daily: true, coached: true })}
           accessibilityRole="button"
           style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ borderWidth: 1, borderColor: c.line, borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
         >
-          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Today's hand {'›'}</Text>
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Today's hand {'\u203a'}</Text>
         </Pressable>
       </View>
     </Screen>
