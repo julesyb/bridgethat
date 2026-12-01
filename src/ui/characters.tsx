@@ -28,8 +28,9 @@ interface Character {
   robe: string;
 }
 
-const SKIN = ['#F6D2B8', '#EDBB94', '#D49A6A', '#A86B43', '#7A4A2E'];
-const HAIR = { white: '#F2F2F2', grey: '#B9BCC4', brown: '#6B4423', black: '#2A2220', ginger: '#C8642B', blonde: '#E8C15A' };
+/** Faces and hair come in playful, non-human colours. */
+const SKIN = ['#B69CFF', '#7CC8FF', '#8EE08A', '#FFB070', '#FF9ACB'];
+const HAIR = { white: '#FF4FA3', grey: '#3D5AFE', brown: '#B6F23A', black: '#7B2FF7', ginger: '#FF7A1A', blonde: '#2EE6C5' };
 
 const c = (
   id: string, label: string, role: Role, skin: number, hair: keyof typeof HAIR, eyes: Eyes, mouth: Mouth, extra: Extra[], suit: Suit, bg: string, robe: string,
@@ -67,6 +68,12 @@ export const CHARACTERS: Character[] = [
   c('k08', 'Smiling king', 'king', 3, 'white', 'dot', 'smile', ['cheeks'], 'C', '#FFD166', '#2EC4B6'),
   c('q08', 'Surprised queen', 'queen', 0, 'brown', 'wide', 'oh', ['none'], 'D', '#EF476F', '#9B7BFF'),
 ];
+
+const clash = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+CHARACTERS.forEach((ch, i) => {
+  let k = i;
+  while (clash(ch.skin, ch.bg) || clash(ch.skin, ch.hair) || clash(ch.skin, ch.robe)) ch.skin = SKIN[++k % SKIN.length];
+});
 
 export const characterById = (id: string) => CHARACTERS.find((ch) => ch.id === id);
 
@@ -245,7 +252,7 @@ function mouth(kind: Mouth, ch: Character): ReactElement {
     }
   })();
   // kings get a curly moustache over the mouth
-  const tash = king ? <Path d={`M${FX} ${y - 2} C${FX - 3} ${y - 5} ${FX - 9} ${y - 4} ${FX - 10} ${y - 1} C${FX - 7} ${y - 2.5} ${FX - 3} ${y - 1} ${FX} ${y - 1} C${FX + 3} ${y - 1} ${FX + 7} ${y - 2.5} ${FX + 10} ${y - 1} C${FX + 9} ${y - 4} ${FX + 3} ${y - 5} ${FX} ${y - 2} Z`} fill={ch.hair === HAIR.white ? '#D9D9D9' : ch.hair} stroke={INK} strokeWidth="0.4" /> : null;
+  const tash = king ? <Path d={`M${FX} ${y - 2} C${FX - 3} ${y - 5} ${FX - 9} ${y - 4} ${FX - 10} ${y - 1} C${FX - 7} ${y - 2.5} ${FX - 3} ${y - 1} ${FX} ${y - 1} C${FX + 3} ${y - 1} ${FX + 7} ${y - 2.5} ${FX + 10} ${y - 1} C${FX + 9} ${y - 4} ${FX + 3} ${y - 5} ${FX} ${y - 2} Z`} fill={ch.hair} stroke={INK} strokeWidth="0.4" /> : null;
   return (
     <G>
       {m}
@@ -305,7 +312,7 @@ export function CharacterArt({ ch }: { ch: Character }) {
       <Rect x="15" y="6" width="70" height="88" rx="9" fill="#FFFFFF" />
       <G clipPath={`url(#${clip})`}>
         {/* the character is drawn large so the face reads at small avatar sizes */}
-        <G transform="translate(50 64) scale(1.32) translate(-50 -58)">
+        <G transform="translate(50 61) scale(1.45) translate(-50 -58)">
         {back(ch)}
         {/* ears, then the face */}
         <Circle cx={FX - FR + 0.5} cy={FY + 1} r="3" fill={ch.skin} />
