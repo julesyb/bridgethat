@@ -71,14 +71,14 @@ export interface LoggedHand {
   score: number;
 }
 
-/** Play the hand through again, collecting the decisions the player made as declarer. */
+/** Play the hand through again, collecting the player's decisions: both hands of declarer's side, or South's own cards when defending. */
 export function replayHand(h: LoggedHand): { final: PlayState; decisions: Decision[]; defending: boolean } {
   const declarer = h.setup.declarer ?? 'S';
   const defending = sideOf(declarer) === 'EW';
   let st = newPlay(h.setup.deal, h.setup.strain, declarer);
   const decisions: Decision[] = [];
   for (const card of h.cards) {
-    if (!defending && sideOf(st.turn) === 'NS') decisions.push({ before: st, card });
+    if (defending ? st.turn === 'S' : sideOf(st.turn) === 'NS') decisions.push({ before: st, card });
     st = playCard(st, card);
   }
   return { final: st, decisions, defending };

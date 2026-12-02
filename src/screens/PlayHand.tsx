@@ -158,7 +158,7 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   const play = (seat: Seat, card: C) => {
     if (!myTurn || seat !== st.turn || !isLegal(card)) return;
     cue('card', p);
-    if (!defending && sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
+    if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
     lastPerson.current = personOf(seat);
     setSt((s) => playCard(s, card));
   };
@@ -273,7 +273,7 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
           setup={setup}
           final={st}
           session={session}
-          onDebrief={!defending && !people.length ? () => setPhase('debrief') : undefined}
+          onDebrief={!people.length ? () => setPhase('debrief') : undefined}
           onNew={() => onRestart()}
           onExit={onExit}
         />
