@@ -4,7 +4,7 @@
  *
  * Calls are strings: 'P' (pass), 'X' (double), 'XX' (redouble), or a bid like '1C', '3NT'.
  */
-import { type Hand, type Seat, type Strain, type Suit, SUITS, ACE, hcp, lengths, isBalanced, hasStopper, partnerOf, sideOf } from './cards';
+import { type Hand, type Seat, type Strain, type Suit, SUITS, ACE, KING, hcp, lengths, isBalanced, hasStopper, partnerOf, sideOf } from './cards';
 import { openingBid, respondTo1NT, respondToMajor, directAction, supportPoints, goodSuit } from './bidding';
 
 export type Call = string;
@@ -296,6 +296,12 @@ function shownBy(a: Auction, seat: Seat): Shown {
     if (firstBid.seat === seat && myBids.length === 1 && pLast && !oppBid) {
       const o = parseBid(firstBid.call)!;
       const pl = parseBid(pLast.call)!;
+      // 1x - 1NT - 3x: a jump in opener's own suit shows 16-18, as it does after a new suit
+      if (o.level === 1 && o.strain !== 'NT' && pl.level === 1 && pl.strain === 'NT' && b.strain === o.strain && b.level === 3) {
+        suit(o.strain, 6);
+        range(16, 18);
+        continue;
+      }
       if (o.level === 1 && o.strain !== 'NT' && pl.level === 1 && pl.strain !== 'NT' && pl.strain !== o.strain) {
         const jump = b.level - cheapestLevel(before, b.strain);
         if (b.strain === 'NT') {
@@ -475,6 +481,32 @@ function forcedRebid(hand: Hand, a: Auction, mine: Suit, theirs: Suit, legal: Ca
   return 'P';
 }
 
+/**
+ * Opener's rebid after 1x - 1y, uncontested, when the hand has more than a minimum: the rebid must show
+ * the extra strength, because 1NT and a simple rebid of the suit say 12-14 or so.
+ * 16-18 with six: jump in the suit. 18-19 balanced: jump to 2NT. 17+: a reverse. 19+: a jump shift.
+ * Raises of responder's major stay with `place`, which already jumps with extras. Null: no special rebid.
+ */
+function openerRebid(hand: Hand, x: Suit, y: Suit, legal: Call[]): Call | null {
+  const p = hcp(hand);
+  const L = lengths(hand);
+  const take = (level: number, s: Strain) => (legal.includes(bidOf(level, s)) ? bidOf(level, s) : null);
+  const level = levelOver({ level: 1, strain: y });
+  if (MAJOR(y) && L[y] >= 4) return null;
+  if (isBalanced(hand)) return p >= 18 && p <= 19 ? take(2, 'NT') : null;
+  if (p < 15) return null;
+  // a second suit: the longest, then the higher-ranking
+  const seconds = SUITS.filter((s) => s !== x && s !== y && L[s] >= 4).sort((s, t) => L[t] - L[s]);
+  if (p >= 19) return seconds.length && level(seconds[0]) <= 2 ? take(level(seconds[0]) + 1, seconds[0]) : null;
+  if (L[x] >= 6 && p >= 16) return take(level(x) + 1, x);
+  for (const s of seconds) {
+    const reverse = level(s) === 2 && STRAIN_ORDER.indexOf(s) > STRAIN_ORDER.indexOf(x);
+    if (level(s) === 1 || !reverse || (p >= 17 && L[x] > L[s])) return take(level(s), s);
+  }
+  // no second suit to show: rebid the long suit rather than a 1NT that would show 12-14
+  return L[x] >= 5 ? take(level(x), x) : null;
+}
+
 /** Decide where to play from what partner has shown, then bid towards it. */
 function place(hand: Hand, a: Auction, seat: Seat, legal: Call[]): Call {
   const mine = hcp(hand);
@@ -503,8 +535,12 @@ function place(hand: Hand, a: Auction, seat: Seat, legal: Call[]): Call {
   const minors = (['D', 'C'] as Suit[]).filter((s) => fit(s) >= 8).sort((x, y) => fit(y) - fit(x));
   const myLong = [...SUITS].filter((x) => !theirs.has(x) || ps.len[x] >= 4).sort((x, y) => L[y] - L[x])[0];
   let strain: Strain;
+  // a minor fit with game values: 3NT is the nearer game unless this hand has a void or a small singleton
+  const noShortness = SUITS.every((x) => L[x] >= 2 || (L[x] === 1 && hand.some((c) => c.suit === x && c.rank >= KING)));
+  const ntShape = isBalanced(hand) || ps.nt || (total < 33 && noShortness);
   if (majors.length) strain = majors[0];
-  else if (minors.length && !(total >= 25 && stopped && (isBalanced(hand) || ps.nt))) strain = minors[0];
+  else if (minors.length && !(total >= 25 && stopped && ntShape)) strain = minors[0];
+  else if (minors.length) strain = 'NT';
   else if (L[myLong] >= 6 && !ps.nt) strain = myLong;
   else if ((ps.min > 0 || isBalanced(hand)) && stopped) strain = 'NT';
   else if (L[myLong] >= 5) strain = myLong;
@@ -615,6 +651,11 @@ export function robotCall(hand: Hand, a: Auction): Call {
       if (pc.strain === 'C') return take(L.H >= 4 ? '2H' : L.S >= 4 ? '2S' : '2D') ?? 'P';
     }
     if (pc && quiet && open.level === 2 && open.strain === 'C' && pc.level === 2 && pc.strain === 'D') return take(rebidAfter2C(hand)) ?? 'P';
+    // 1x - 1y: show extra values with the rebid
+    if (pc && open.level === 1 && open.strain !== 'NT' && pc.level === 1 && pc.strain !== 'NT' && pc.strain !== open.strain && bids.length === 2 && !a.calls.some((c) => c === 'X' || c === 'XX')) {
+      const c = openerRebid(hand, open.strain as Suit, pc.strain as Suit, legal);
+      if (c) return c;
+    }
     // a new suit by responder is forcing: opener must bid again
     const respondedNewSuit = pc && quiet && open.level === 1 && open.strain !== 'NT' && pc.strain !== 'NT' && pc.strain !== open.strain && pc.level <= 2;
     if (respondedNewSuit) {
