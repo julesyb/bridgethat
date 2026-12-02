@@ -49,8 +49,8 @@ export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => v
           <Text style={{ color: s.strain !== 'NT' && isRed(s.strain) ? c.heart : c.ink }}>{strainText}</Text>
           {s.doubled === 2 ? ' redoubled' : s.doubled === 1 ? ' doubled' : ''} by {SEAT_NAME[declarer]}
         </Text>
-        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, marginTop: 6 }}>
-          {result} {final.declarerTricks} tricks for {SEAT_NAME[declarer]}.
+        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: youWon ? c.good : c.bad, marginTop: 6 }}>
+          {defending ? (made ? 'They made it.' : `You beat it by ${-diff}.`) : result} {final.declarerTricks} tricks for {declarer === 'S' ? 'you' : SEAT_NAME[declarer]}.
         </Text>
         <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: youWon ? c.good : c.bad, marginTop: 4 }}>
           North-South {hand.score > 0 ? `+${hand.score}` : hand.score}

@@ -27,7 +27,9 @@ export type Review = DecisionReview | null | undefined;
 export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { big } = useLayout();
+  const { big, landscape, width } = useLayout();
+  // landscape screens put the panel beside the table, so the table keeps the full height for all four hands
+  const side = landscape && width >= 900;
   const { p } = useProgress();
   const need = tricksNeeded(setup.level);
   const [trick, setTrick] = useState(0);
@@ -102,13 +104,14 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
         <View style={{ width: 80 }} />
       </View>
 
+      <View style={{ flex: 1, flexDirection: side ? 'row' : 'column' }}>
       <View style={{ flex: 1 }}>
         <GameTable trump={setup.strain} hands={hands} faceUp={{ N: true, E: true, S: true, W: true }} seats={seats} trick={t.cards.map((x) => ({ seat: x.seat, card: x.card }))} winner={t.winner} keepTrick />
       </View>
 
       {/* one panel: the note for this trick, then the arrows and a dot per trick (red where the coach found a better card) */}
-      <View style={{ backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 16, paddingHorizontal: 18, paddingBottom: 14 + insets.bottom }}>
-        <View style={{ maxWidth: 640, width: '100%', alignSelf: 'center', gap: 14 }}>
+      <View style={side ? { width: 360, backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderBottomLeftRadius: radius.xl, marginVertical: 12, paddingHorizontal: 20, paddingVertical: 20, justifyContent: 'center' } : { backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 16, paddingHorizontal: 18, paddingBottom: 14 + insets.bottom }}>
+        <View style={{ maxWidth: 640, width: '100%', alignSelf: 'center', gap: side ? 22 : 14 }}>
           <FadeIn key={`${trick}-${pending}-${notes.length}`} rise={4} style={{ minHeight: 48, justifyContent: 'center' }}>
             {notes.length ? (
               notes.map((n) => (
@@ -147,6 +150,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
             ) : null}
           </View>
         </View>
+      </View>
       </View>
     </View>
   );

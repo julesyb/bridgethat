@@ -32,7 +32,7 @@ export function HandView({ hand, compact, showHcp, label, style }: { hand: strin
             <View style={{ width: s }}>
               <SuitSym suit={st} size={s} />
             </View>
-            <Text style={{ fontFamily: font.number, fontSize: s, color: c.ink, letterSpacing: compact ? 0.5 : 2, lineHeight: s * 1.45 }}>{cs.length ? cs.map((x) => rankLabel(x.rank)).join(' ') : '—'}</Text>
+            <Text style={{ fontFamily: font.number, fontSize: s, color: c.ink, letterSpacing: compact ? 0.5 : 2, lineHeight: s * 1.45 }}>{cs.length ? cs.map((x) => rankLabel(x.rank)).join(' ') : 'void'}</Text>
           </View>
         );
       })}

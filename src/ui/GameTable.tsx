@@ -310,18 +310,22 @@ export function GameTable(p: GameTableProps) {
     const list = sorted(cs);
     const n = list.length;
     const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
-    const gap = sideCh * 0.12;
-    const step = n > 1 ? Math.max(sideCh * 0.2, Math.min(sideCh * 0.36, (maxH - sideCh - breaks * gap) / (n - 1))) : 0;
+    // when the column is short, the cards get smaller rather than overlapping until their corners are hidden
+    const fitCh = n > 1 ? maxH / (1 + 0.3 * (n - 1) + 0.12 * breaks) : sideCh;
+    const ch = Math.min(sideCh, Math.max(sideCh * 0.6, fitCh));
+    const cw = (sideCw * ch) / sideCh;
+    const gap = ch * 0.12;
+    const step = n > 1 ? Math.max(ch * 0.28, Math.min(ch * 0.36, (maxH - ch - breaks * gap) / (n - 1))) : 0;
     const ys: number[] = [];
     list.forEach((cd, i) => ys.push(i === 0 ? 0 : ys[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
     const mine = p.onCard && p.active === seat;
     return (
       <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">
         {list.map((cd, i) => {
-          seen.set(cardId(cd), { x: left, y: top + ys[i], w: sideCw });
+          seen.set(cardId(cd), { x: left, y: top + ys[i], w: cw });
           const legal = p.isLegal ? p.isLegal(seat, cd) : true;
           return (
-            <FanCard key={cardId(cd)} card={cd} x={left} y={top + ys[i]} rot={0} w={sideCw} h={sideCh} z={i} inline dim={!!mine && !legal} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} />
+            <FanCard key={cardId(cd)} card={cd} x={seat === 'E' ? left + sideCw - cw : left} y={top + ys[i]} rot={0} w={cw} h={ch} z={i} inline dim={!!mine && !legal} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} />
           );
         })}
       </View>
@@ -354,7 +358,7 @@ export function GameTable(p: GameTableProps) {
 
   const sideH = H * 0.42;
   // a face-up side hand starts below North's cards, so the two never overlap
-  const sideTop = Math.max(H * 0.1, nTop + (p.faceUp.N ? dH : small.h * 0.8) + 8);
+  const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (p.faceUp.N ? dH : small.h * 0.8) + 8);
   const tw = trickCard.w;
   const th = trickCard.h;
   // the trick sits in the open space between the side hands; a face-up side dummy is wider than a column of backs,

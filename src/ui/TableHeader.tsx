@@ -39,12 +39,12 @@ export function TableButton({ label, onPress, active, children }: { label: strin
 export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = 'Home', right }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { height, big, short } = useLayout();
+  const { height, width, big, short } = useLayout();
   const tight = height < 700;
   const contractSize = short ? 22 : tight ? 26 : big ? 40 : 30;
 
   const close = (
-    <HomeButton onPress={onExit} label={exitLabel} compact={short} />
+    <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420} />
   );
   const contractText = (
     <Text style={{ fontFamily: font.display, fontSize: contractSize, lineHeight: contractSize * 1.14, color: c.tableInk }}>

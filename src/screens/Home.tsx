@@ -82,7 +82,7 @@ export function Home({ go }: { go: (a: NavIntent) => void }) {
 
       <View style={{ gap: 12, marginTop: 30 }}>
         <BigButton primary glyph={<GlyphLearn color={c.onPrimary} />} title="Learn" sub={learnSub} progress={fresh ? undefined : unitShare} onPress={() => go({ type: 'learn' })} />
-        <BigButton glyph={<GlyphComputer color={c.primary} />} title="Play with computer" sub="Easy, medium, hard or expert" onPress={() => go({ type: 'computer' })} />
+        <BigButton glyph={<GlyphComputer color={c.primary} />} title="Play with computer" sub="Easy to expert" onPress={() => go({ type: 'computer' })} />
         <BigButton glyph={<GlyphFriends color={c.primary} />} title="Play with friends" sub="Share a game PIN" onPress={() => go({ type: 'friends' })} />
       </View>
 
