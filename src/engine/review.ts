@@ -2,7 +2,7 @@
  * Learn from your hands: the coach's view of your calls in an auction, and a finished hand replayed
  * so the play can be studied again. Pure functions, no UI.
  */
-import { hcp, sideOf, type Card } from './cards';
+import { hcp, isBalanced, sideOf, type Card } from './cards';
 import { parseBid, robotCall, seatAt, type Auction } from './auction';
 import { openingBid, respondTo1NT, respondToMajor, directAction, acolNotrumpRebid, type BiddingSystem } from './bidding';
 import { newPlay, playCard, type PlayState } from './play';
@@ -39,8 +39,12 @@ export function hintFor(hand: Card[], a: Auction, system: BiddingSystem = 'stand
     // no standard rule fits: say what the hand holds, plainly
     const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
     const names = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' } as const;
-    const long = (['S', 'H', 'D', 'C'] as const).map((s) => ({ s, n: hand.filter((c) => c.suit === s).length })).sort((x, y) => y.n - x.n)[0];
-    why = `You hold ${hcp(hand)} high-card points and ${words[long.n] ?? long.n} ${names[long.s]}.`;
+    const len = (s: 'S' | 'H' | 'D' | 'C') => hand.filter((c) => c.suit === s).length;
+    const bid = parseBid(call);
+    // name the suit the call is about; for notrump, double or pass, the longest suit
+    const suit = bid && bid.strain !== 'NT' ? (bid.strain as 'S' | 'H' | 'D' | 'C') : (['S', 'H', 'D', 'C'] as const).slice().sort((x, y) => len(y) - len(x))[0];
+    const shape = bid && bid.strain === 'NT' ? (isBalanced(hand) ? ' and a balanced hand' : '') : ` and ${words[len(suit)] ?? len(suit)} ${names[suit]}`;
+    why = `You hold ${hcp(hand)} high-card points${shape}.`;
   }
   // full words, not abbreviations
   return { call, why: why.replace(/\bHCP\b/g, 'high-card points') };
