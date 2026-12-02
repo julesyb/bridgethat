@@ -28,7 +28,7 @@ import { Debrief, type Review } from './Debrief';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
-import { saveHand, type SavedHand } from '../savedHand';
+import { clearHand, saveHand, type SavedHand } from '../savedHand';
 import type { Auction } from '../engine/auction';
 import { seatName, strainText, t } from '../i18n';
 
@@ -90,15 +90,47 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const restart = () => next();
   // the saved auction or play belongs to the first deal only
   const resumed = game.id === 0 ? resume : undefined;
-  if (!game.setup)
-    return (
-      <FadeIn key={game.id} style={{ flex: 1 }}>
-        <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
-      </FadeIn>
-    );
-  return (
+  // leaving a game against the computer asks first: keep it for later, end it, or stay
+  const [leaving, setLeaving] = useState(false);
+  const exit = keep ? () => setLeaving(true) : onExit;
+  const body = !game.setup ? (
+    <FadeIn key={game.id} style={{ flex: 1 }}>
+      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+    </FadeIn>
+  ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={onExit} onRestart={restart} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={exit} onRestart={restart} />
+    </FadeIn>
+  );
+  return (
+    <View style={{ flex: 1 }}>
+      {body}
+      {leaving ? (
+        <LeaveCard
+          onSave={onExit}
+          onEnd={() => {
+            clearHand();
+            onExit();
+          }}
+          onStay={() => setLeaving(false)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** Asked when you leave a game against the computer: save it for later, end it, or keep playing. */
+function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () => void; onStay: () => void }) {
+  const c = useTheme();
+  return (
+    <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
+      <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
+        <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('play.leaveTitle')}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4, marginBottom: 8 }}>{t('play.leaveSub')}</Text>
+        <Btn title={t('play.saveLeave')} onPress={onSave} />
+        <Btn title={t('play.endGame')} kind="ghost" onPress={onEnd} />
+        <Btn title={t('play.keepPlaying')} kind="ghost" onPress={onStay} />
+      </View>
     </FadeIn>
   );
 }
