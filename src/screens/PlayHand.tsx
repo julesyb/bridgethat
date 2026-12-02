@@ -407,12 +407,6 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                   </Text>
                 </View>
               </View>
-              {/* and what that means: tricks needed and taken */}
-              <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, marginTop: 10, textAlign: 'center' }}>
-                {(setup.declarer ?? 'S') === 'S'
-                  ? t('play.neededYou', { need, got: final.declarerTricks })
-                  : t('play.needed', { seat: seatName(setup.declarer ?? 'S'), need, got: final.declarerTricks })}
-              </Text>
             </View>
             <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.line }}>
               {numbers.map(([label, v], i) => (

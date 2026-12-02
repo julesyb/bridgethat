@@ -87,8 +87,6 @@ export const en = {
   'play.tricks': 'Tricks',
   'play.youWon': 'You won',
   'play.youLost': 'They won',
-  'play.needed': '{seat} needed {need} tricks and took {got}.',
-  'play.neededYou': 'You needed {need} tricks and took {got}.',
   'play.more': 'More',
   'play.nextHand': 'Next hand',
   'play.review': 'Review this hand',

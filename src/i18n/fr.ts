@@ -85,8 +85,6 @@ export const fr: Partial<Record<Key, string>> = {
   'play.tricks': 'Levées',
   'play.youWon': 'Vous avez gagné',
   'play.youLost': 'Ils ont gagné',
-  'play.needed': '{seat} devait faire {need} levées et en a fait {got}.',
-  'play.neededYou': 'Vous deviez faire {need} levées et en avez fait {got}.',
   'play.more': 'Plus',
   'play.nextHand': 'Donne suivante',
   'play.review': 'Revoir cette donne',
