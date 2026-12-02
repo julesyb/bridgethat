@@ -7,13 +7,14 @@ import type { Auction } from './auction';
 import type { Card, Deal, Seat } from './cards';
 import type { PlayState } from './play';
 import type { Level } from './robots';
+import type { Session } from './scorePad';
 import type { FreshDeal, PlaySetup } from './setup';
 
 export interface SavedHand {
   v: 1;
   level?: Level;
   /** the score pad for the sitting */
-  session: { we: number; they: number; hands: number };
+  session: Session;
   fresh: FreshDeal;
   /** the bidding so far, while the auction is on */
   auction?: Auction;
@@ -46,6 +47,8 @@ export function parseSavedHand(raw: string | null): SavedHand | null {
     if (!h || h.v !== 1 || !h.fresh || typeof h.fresh.board !== 'number' || !isHands(h.fresh.deal, 52)) return null;
     const s = h.session;
     if (!s || typeof s.we !== 'number' || typeof s.they !== 'number' || typeof s.hands !== 'number') return null;
+    // the score sheet rows came later: a hand saved without them, or with a broken list, starts a fresh sheet
+    if (s.rows !== undefined && (!Array.isArray(s.rows) || !s.rows.every((r: unknown) => !!r && typeof r === 'object' && typeof (r as { board?: unknown }).board === 'number'))) delete s.rows;
     if (h.auction !== undefined && !isAuction(h.auction)) return null;
     if (h.setup !== undefined) {
       const p = h.setup;

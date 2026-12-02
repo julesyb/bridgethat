@@ -17,6 +17,8 @@ import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, trick
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore } from '../engine/scoring';
+import { addPassedOut, addPlayed, newSession, type Session } from '../engine/scorePad';
+import { ScoreCard } from '../ui/ScoreCard';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
@@ -56,14 +58,18 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   );
   const next = () =>
     setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh: bidFirst ? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null }));
-  /** running total for this sitting, in points for your side */
-  /** the score pad for this sitting: points go in the We or They column, like a bridge score sheet */
-  const [session, setSession] = useState<Session>(() => resume?.session ?? { we: 0, they: 0, hands: 0 });
+  /** the score pad for this sitting: a row per board, points in the We or They column, like a bridge score sheet */
+  const [session, setSession] = useState<Session>(() => resume?.session ?? newSession());
   const sessionNow = useRef(session);
   sessionNow.current = session;
-  const scored = (n: number) => {
+  const scored = (setup: PlaySetup, declarerTricks: number) => {
     if (keep) clearHand();
-    setSession((x) => ({ we: x.we + Math.max(0, n), they: x.they + Math.max(0, -n), hands: x.hands + 1 }));
+    setSession((x) => addPlayed(x, setup.board ?? game.fresh?.board ?? x.hands + 1, setup, declarerTricks));
+  };
+  const passedOut = () => {
+    if (keep) clearHand();
+    setSession((x) => addPassedOut(x, game.fresh?.board ?? x.hands + 1));
+    next();
   };
   const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
   const keepPlay = (st: PlayState) => keep && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
@@ -73,7 +79,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   if (!game.setup)
     return (
       <FadeIn key={game.id} style={{ flex: 1 }}>
-        <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
+        <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
       </FadeIn>
     );
   return (
@@ -83,7 +89,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   );
 }
 
-function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (n: number) => void; onExit: () => void; onRestart: () => void }) {
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, declarerTricks: number) => void; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
@@ -143,7 +149,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
         made !== defending ? 20 : 8,
       ),
     );
-    onScored(ourScore(setup, st.declarerTricks));
+    onScored(setup, st.declarerTricks);
     setPhase('done');
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -317,15 +323,8 @@ function CountStrip({ count }: { count: LiveCount }) {
   );
 }
 
-/** The score pad for a sitting: total points for your side (We) and the other side (They). */
-interface Session {
-  we: number;
-  they: number;
-  hands: number;
-}
 
 
-const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 /** Points for your side on a finished hand (negative when the other side scores). */
 function ourScore(setup: PlaySetup, declarerTricks: number): number {
@@ -337,19 +336,12 @@ function ourScore(setup: PlaySetup, declarerTricks: number): number {
 function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { setup: PlaySetup; final: PlayState; session: Session; onDebrief?: () => void; onNew: () => void; onExit: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { p } = useProgress();
   const need = tricksNeeded(setup.level);
   const made = final.declarerTricks >= need;
   const defending = sideOf(setup.declarer ?? 'S') === 'EW';
-  const score = ourScore(setup, final.declarerTricks);
   const good = defending ? !made : made;
   const ch = setup.challenge;
   const red = setup.strain !== 'NT' && isRed(setup.strain);
-  const numbers: [string, string][] = [
-    // declarer's tricks, the score from North-South's side, and the running totals, as a score card shows them
-    [t('play.tricks'), String(final.declarerTricks)],
-    ...(p.showScore ? ([[t('play.scoreNS'), signed(score)], [t('play.totalNS'), String(session.we)], [t('play.totalEW'), String(session.they)]] as [string, string][]) : []),
-  ];
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
@@ -384,13 +376,9 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                 </View>
               </View>
             </View>
-            <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.line }}>
-              {numbers.map(([label, v], i) => (
-                <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 14, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
-                  <Text style={{ fontFamily: font.number, fontSize: size.title, color: c.ink }}>{v}</Text>
-                  <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{label}</Text>
-                </View>
-              ))}
+            {/* the score sheet for the sitting: every board so far, this one last, and the totals */}
+            <View style={{ borderTopWidth: 1, borderTopColor: c.line }}>
+              <ScoreCard rows={session.rows ?? []} we={session.we} they={session.they} />
             </View>
           </View>
           {ch ? (
