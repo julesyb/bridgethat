@@ -50,8 +50,11 @@ export function dealTable(t: Table, seats: SeatMap, fresh: FreshDeal = freshDeal
 export function controllerOf(t: Table, seat: Seat): string {
   const at = (s: Seat) => t.seats?.[s]?.id ?? null;
   if (t.phase === 'play' && t.setup?.declarer) {
-    const dummy = partnerOf(t.setup.declarer);
-    if (seat === dummy && !at(dummy)) return at(t.setup.declarer) ?? ROBOT;
+    // as at a real table, declarer plays dummy. When the computer is declarer and dummy is a person,
+    // that person plays both hands, the same as when your computer partner declares against the computer.
+    const declarer = t.setup.declarer;
+    const dummy = partnerOf(declarer);
+    if (seat === dummy || seat === declarer) return at(declarer) ?? at(dummy) ?? ROBOT;
   }
   return at(seat) ?? ROBOT;
 }

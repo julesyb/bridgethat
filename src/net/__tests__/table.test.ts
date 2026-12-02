@@ -77,9 +77,10 @@ describe('live table: who plays which seat', () => {
     play: null,
   });
 
-  it('the host plays South, and North only as dummy with nobody sitting there', () => {
+  it('declarer plays dummy, as at a real table', () => {
     expect(controllerOf(playing('S', { S: 'host' }), 'N')).toBe('host');
-    expect(controllerOf(playing('S', { S: 'host', N: 'amy' }), 'N')).toBe('amy');
+    expect(controllerOf(playing('S', { S: 'host', N: 'amy' }), 'N')).toBe('host'); // amy is dummy: South plays her cards
+    expect(controllerOf(playing('N', { S: 'host', N: 'amy' }), 'S')).toBe('amy'); // and the other way round
     expect(controllerOf(playing('E', { S: 'host' }), 'N')).toBe(ROBOT);
     expect(controllerOf(playing('S', { S: 'host', N: 'amy' }), 'S')).toBe('host');
   });
