@@ -27,42 +27,63 @@ import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
 import { PassCover, Sheet } from '../ui/Sheet';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
+import { clearHand, saveHand, type SavedHand } from '../savedHand';
+import type { Auction } from '../engine/auction';
 
 /** Holds the deal; each new or replayed deal remounts a fresh Game, so no state needs resetting by hand. */
 /**
  * Hints (the bulb button on the table) bring the coach: tips, a plan before trick one, and the live count.
  * Without it, Play with computer is plain bridge: just you, partner and the robots.
  */
-/** `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings. */
-export function PlayHand({ onExit, initial, people = [], level }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
+/**
+ * `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings.
+ * `resume`: an unfinished hand against the computer, picked up where it was left.
+ */
+export function PlayHand({ onExit, initial, people = [], level: levelProp, resume }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean; resume?: SavedHand }) {
+  const level = resume ? resume.level : levelProp;
   // a fixed deal (today's hand, a friend's challenge) skips the bidding; everything else is bid first
   const bidFirst = !initial;
-  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() => ({
-    id: 0,
-    setup: initial ?? (bidFirst ? null : randomSetup()),
-    fresh: bidFirst ? freshDeal() : null,
-  }));
+  // a hand against the computer is kept on the device until it ends, so leaving mid-hand loses nothing
+  const keep = bidFirst && people.length === 0;
+  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() =>
+    resume
+      ? { id: 0, setup: resume.setup ?? null, fresh: resume.fresh }
+      : {
+          id: 0,
+          setup: initial ?? (bidFirst ? null : randomSetup()),
+          fresh: bidFirst ? freshDeal() : null,
+        },
+  );
   const next = () =>
     setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh: bidFirst ? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null }));
   /** running total for this sitting, in points for your side */
   /** the score pad for this sitting: points go in the We or They column, like a bridge score sheet */
-  const [session, setSession] = useState<Session>({ we: 0, they: 0, hands: 0 });
-  const scored = (n: number) => setSession((x) => ({ we: x.we + Math.max(0, n), they: x.they + Math.max(0, -n), hands: x.hands + 1 }));
+  const [session, setSession] = useState<Session>(() => resume?.session ?? { we: 0, they: 0, hands: 0 });
+  const sessionNow = useRef(session);
+  sessionNow.current = session;
+  const scored = (n: number) => {
+    if (keep) clearHand();
+    setSession((x) => ({ we: x.we + Math.max(0, n), they: x.they + Math.max(0, -n), hands: x.hands + 1 }));
+  };
+  const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
+  const keepPlay = (st: PlayState) => keep && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
   const restart = () => next();
+  // the saved auction or play belongs to the first deal only
+  const resumed = game.id === 0 ? resume : undefined;
   if (!game.setup)
     return (
       <FadeIn key={game.id} style={{ flex: 1 }}>
-        <Bidding fresh={game.fresh!} people={people} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
+        <Bidding fresh={game.fresh!} people={people} initial={resumed?.auction} onChange={keepAuction} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
       </FadeIn>
     );
   return (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} people={people} level={level} session={session} onScored={scored} onExit={onExit} onRestart={restart} />
+      <Game setup={game.setup} people={people} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={onExit} onRestart={restart} />
     </FadeIn>
   );
 }
 
-function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; session: Session; onScored: (n: number) => void; onExit: () => void; onRestart: () => void }) {
+function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (n: number) => void; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
@@ -71,9 +92,13 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   /** the opponents won the auction: you and partner defend */
   const defending = sideOf(declarer) === 'EW';
   const dummy = partnerOf(declarer);
-  const [st, setSt] = useState<PlayState>(() => newPlay(setup.deal, setup.strain, declarer));
+  const [st, setSt] = useState<PlayState>(() => initialPlay ?? newPlay(setup.deal, setup.strain, declarer));
   const [phase, setPhase] = useState<'play' | 'done' | 'debrief'>('play');
-  const [planSeen, setPlanSeen] = useState(false);
+  // a hand picked up again has had its plan already
+  const [planSeen, setPlanSeen] = useState(!!initialPlay);
+  useEffect(() => {
+    onChange?.(st);
+  }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
   /** the tip bubble: 'auto' follows the Tips setting; a number hides it until that many cards have been played */
   const [tipClosedAt, setTipClosedAt] = useState<number | null>(null);
   const [cover, setCover] = useState<Seat | null>(null);

@@ -18,6 +18,7 @@ import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
 import { loadRoom, type SavedRoom } from './src/net/saved';
+import { loadHand, type SavedHand } from './src/savedHand';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
 import { Player, type SessionResult } from './src/screens/Player';
@@ -39,7 +40,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
-  | { type: 'play'; setup?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }
+  | { type: 'play'; setup?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean; resume?: SavedHand }
   | { type: 'room'; code: string; host: boolean; name: string; expect?: number; resume?: SavedRoom }
   | { type: 'glossary' }
   | { type: 'settings' }
@@ -53,6 +54,11 @@ function Main() {
   /** a game PIN from a shared link, for someone who hasn't told us their name yet */
   const [linkPin, setLinkPin] = useState<string | undefined>();
   const [overlay, setOverlay] = useState<Overlay>(null);
+  /** an unfinished hand against the computer, read again each time a screen closes */
+  const [savedHand, setSavedHand] = useState<SavedHand | null>(null);
+  useEffect(() => {
+    if (!overlay) loadHand().then(setSavedHand);
+  }, [overlay]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -92,7 +98,8 @@ function Main() {
       case 'play':
         return setOverlay({ type: 'play', level: a.level, coached: a.coached, setup: a.daily ? dailySetup(today()) : undefined });
       case 'computer':
-        return setPage('computer');
+        // an unfinished hand carries on where it was left, without asking for the level again
+        return savedHand ? setOverlay({ type: 'play', resume: savedHand }) : setPage('computer');
       case 'handReview':
         return setOverlay({ type: 'handReview', index: a.index });
       case 'learn':
@@ -145,7 +152,7 @@ function Main() {
     if (overlay?.type === 'play')
       return (
         <GameMode>
-          <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} onExit={() => { setOverlay(null); setPage('home'); }} />
+          <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} resume={overlay.resume} onExit={() => { setOverlay(null); setPage('home'); }} />
         </GameMode>
       );
     if (overlay?.type === 'room')
@@ -171,7 +178,7 @@ function Main() {
 
   return (
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
-      {page === 'home' && <Home go={go} />}
+      {page === 'home' && <Home go={go} resumable={!!savedHand} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
       {page === 'computer' && <ComputerLevel onBack={home} onPick={(level) => setOverlay({ type: 'play', level })} />}
       {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}

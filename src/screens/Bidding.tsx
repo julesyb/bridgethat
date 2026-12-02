@@ -56,6 +56,8 @@ export function Bidding({
   waiting,
   notice,
   exitLabel,
+  initial,
+  onChange,
 }: {
   fresh: FreshDeal;
   onExit: () => void;
@@ -73,12 +75,19 @@ export function Bidding({
   /** a line at the top, such as the connection state */
   notice?: string;
   exitLabel?: string;
+  /** an auction picked up part way (a saved hand) */
+  initial?: Auction;
+  /** told of each call, so the hand can be kept */
+  onChange?: (a: Auction) => void;
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { short, big, huge, height } = useLayout();
   const { p } = useProgress();
-  const [own, setA] = useState<Auction>({ dealer: dealerFor(fresh.board), calls: [] });
+  const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerFor(fresh.board), calls: [] });
+  useEffect(() => {
+    if (!auction) onChange?.(own);
+  }, [own]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = !!auction;
   const passing = !live && people.length > 0;
   const a = auction ?? own;
