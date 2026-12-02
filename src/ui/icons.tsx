@@ -79,3 +79,17 @@ export const IconBack = ({ size = 24, color }: P) => (
     <Path d="M19 12H5M11 18l-6-6 6-6" />
   </Svg>
 );
+export const IconCamera = ({ size = 24, color, off }: P & { off?: boolean }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M3 7h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" />
+    <Path d="M15 10.5l6-3.5v10l-6-3.5" />
+    {off ? <Path d="M2 3l20 18" /> : null}
+  </Svg>
+);
+export const IconMic = ({ size = 24, color, off }: P & { off?: boolean }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z" />
+    <Path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    {off ? <Path d="M3 3l18 18" /> : null}
+  </Svg>
+);
