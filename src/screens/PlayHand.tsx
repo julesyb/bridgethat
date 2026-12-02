@@ -1,5 +1,5 @@
 /**
- * Play the computer (and pass-and-play with friends on one device).
+ * Play the computer.
  * You sit South. The auction decides who declares; declarer plays dummy too. Robots take the seats nobody sits in.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,7 +25,6 @@ import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
-import { PassCover } from '../ui/Sheet';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { clearHand, saveHand, type SavedHand } from '../savedHand';
 import type { Auction } from '../engine/auction';
@@ -40,12 +39,12 @@ import { seatName, strainText, t } from '../i18n';
  * `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings.
  * `resume`: an unfinished hand against the computer, picked up where it was left.
  */
-export function PlayHand({ onExit, initial, people = [], level: levelProp, resume }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean; resume?: SavedHand }) {
+export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit: () => void; initial?: PlaySetup; level?: Level; coached?: boolean; resume?: SavedHand }) {
   const level = resume ? resume.level : levelProp;
   // a fixed deal (today's hand, a friend's challenge) skips the bidding; everything else is bid first
   const bidFirst = !initial;
   // a hand against the computer is kept on the device until it ends, so leaving mid-hand loses nothing
-  const keep = bidFirst && people.length === 0;
+  const keep = bidFirst;
   const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() =>
     resume
       ? { id: 0, setup: resume.setup ?? null, fresh: resume.fresh }
@@ -74,17 +73,17 @@ export function PlayHand({ onExit, initial, people = [], level: levelProp, resum
   if (!game.setup)
     return (
       <FadeIn key={game.id} style={{ flex: 1 }}>
-        <Bidding fresh={game.fresh!} people={people} initial={resumed?.auction} onChange={keepAuction} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
+        <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
       </FadeIn>
     );
   return (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} people={people} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={onExit} onRestart={restart} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={onExit} onRestart={restart} />
     </FadeIn>
   );
 }
 
-function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (n: number) => void; onExit: () => void; onRestart: () => void }) {
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (n: number) => void; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
@@ -102,13 +101,10 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
   }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
   /** the tip bubble: 'auto' follows the Tips setting; a number hides it until that many cards have been played */
   const [tipClosedAt, setTipClosedAt] = useState<number | null>(null);
-  const [cover, setCover] = useState<Seat | null>(null);
-  const human = (s: Seat) => s === 'S' || people.includes(s);
+  const human = (s: Seat) => s === 'S';
   /** who plays a seat's cards (null: a robot). Declarer plays dummy; when declarer is a robot, a person in dummy's seat plays both. */
   const controller = (s: Seat): Seat | null =>
     sideOf(s) === sideOf(declarer) ? (human(declarer) ? declarer : human(dummy) ? dummy : null) : human(s) ? s : null;
-  // pass and play: who holds the device ('' until the first person takes it after the auction)
-  const lastPerson = useRef<Seat | ''>(people.length ? '' : 'S');
   const decisions = useRef<Decision[]>([]);
   const reviews = useRef<Review[]>([]); // the coach's study survives leaving and reopening the debrief
   const need = tricksNeeded(setup.level);
@@ -118,17 +114,14 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
   // pause once on each finished trick so everyone can see who won it
   const { pause, holding, trick: showTrick, winner: lastWinner } = useTrickPause(st, phase === 'play' && !over);
 
-  // robots play; pass-and-play hands the device over between people
+  // robots play their cards
   useEffect(() => {
     if (phase !== 'play' || over) return;
-    if (holding || cover) return;
-    if (controller(st.turn)) {
-      if (people.length && controller(st.turn) !== lastPerson.current) setCover(st.turn);
-      return;
-    }
+    if (holding) return;
+    if (controller(st.turn)) return;
     const t = setTimeout(() => setSt((s) => playCard(s, robotCard(s, level))), 650);
     return () => clearTimeout(t);
-  }, [st, pause, phase, cover]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [st, pause, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!over) return;
@@ -145,9 +138,7 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
           hands: { played: x.hands.played + 1, made: x.hands.made + (made && !defending ? 1 : 0) },
           dailyHands: setup.daily ? { ...x.dailyHands, [setup.daily]: st.declarerTricks } : x.dailyHands,
           // keep the hand so it can be studied later (last 30 hands, on this device only)
-          handLog: people.length
-            ? x.handLog ?? []
-            : [...(x.handLog ?? []), { date: today(), setup: { ...setup, challenge: undefined }, cards: st.tricks.flatMap((t) => t.cards.map((pc) => pc.card)), score: ourScore(setup, st.declarerTricks) }].slice(-30),
+          handLog: [...(x.handLog ?? []), { date: today(), setup: { ...setup, challenge: undefined }, cards: st.tricks.flatMap((t) => t.cards.map((pc) => pc.card)), score: ourScore(setup, st.declarerTricks) }].slice(-30),
         },
         made !== defending ? 20 : 8,
       ),
@@ -160,7 +151,7 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
   const hints = p.tips;
   const planning = hints && !defending && dummyDown && st.tricks.length === 0 && !planSeen;
   // the plan is a tip, not a stop: you can play straight away
-  const myTurn = phase === 'play' && !pause && !cover && !!controller(st.turn) && !over;
+  const myTurn = phase === 'play' && !pause && !!controller(st.turn) && !over;
   // a soft ding each time play comes round to you
   useEffect(() => {
     if (myTurn) cue('turn', p);
@@ -171,7 +162,6 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
     if (!myTurn || seat !== st.turn || !isLegal(card)) return;
     cue('card', p);
     if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
-    lastPerson.current = controller(seat)!;
     setSt((s) => playCard(s, card));
   };
 
@@ -186,20 +176,17 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
   // with hints on, one small tip shows above your hand (before trick one, the plan); X closes it
   const tip = plan ?? turnTip;
   const tipShown = plan ? true : !!turnTip && tipClosedAt !== played;
-  // whose eyes are on the screen: you, or in pass and play whoever holds the device. It changes hands only at the cover,
-  // so through a trick pause and a hand-over the next person's hand is never shown early.
-  const viewer: Seat = lastPerson.current || 'S';
-  const blind = !lastPerson.current;
-  const showCounts = hints && !defending && !cover && viewer === 'S';
+  const viewer: Seat = 'S';
+  const showCounts = hints && !defending;
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
   if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
 
   // against the computer your seat reads You, so you can find yourself at a glance
-  const nameOf = (seat: Seat): string => (seat === 'S' && !people.length ? t('seat.you') : seatName(seat));
+  const nameOf = (seat: Seat): string => (seat === 'S' ? t('seat.you') : seatName(seat));
   const avatarFor = (seat: Seat) => (seat === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[seat]);
   // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
-  const faceUp: Seat[] = [...(blind ? [] : [viewer]), ...(!blind && declarer !== viewer && controller(declarer) === viewer ? [declarer] : []), ...(dummyDown ? [dummy] : [])];
+  const faceUp: Seat[] = [viewer, ...(declarer !== viewer && controller(declarer) === viewer ? [declarer] : []), ...(dummyDown ? [dummy] : [])];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
@@ -266,23 +253,12 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
       </View>
 
       {/* sheets over the table */}
-      {cover ? (
-        <PassCover
-          who={seatName(controller(cover)!)}
-          declarer={controller(cover) === declarer}
-          bottom={insets.bottom}
-          onReady={() => {
-            lastPerson.current = controller(cover)!;
-            setCover(null);
-          }}
-        />
-      ) : null}
       {phase === 'done' ? (
         <ResultScreen
           setup={setup}
           final={st}
           session={session}
-          onDebrief={!people.length ? () => setPhase('debrief') : undefined}
+          onDebrief={() => setPhase('debrief')}
           onNew={() => onRestart()}
           onExit={onExit}
         />

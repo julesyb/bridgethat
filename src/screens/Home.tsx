@@ -1,8 +1,8 @@
 /**
  * The opening screen, big and simple: the Hand mark in the family's corner brackets, the wordmark,
- * and three large buttons. Learn shows your next lesson; your record (played, won, lost) and Today's hand sit underneath.
+ * then Play (which opens to With computer and With friends) and Learn underneath it.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Wordmark } from '../ui/Wordmark';
@@ -10,13 +10,14 @@ import { HandMark } from '../ui/HandMark';
 import { Avatar } from '../ui/Avatar';
 import { Brackets } from '../ui/Brackets';
 import { font, radius, size, TILE, useTheme } from '../ui/theme';
-import { GlyphComputer, GlyphFriends, GlyphLearn, IconPerson } from '../ui/icons';
+import { GlyphComputer, GlyphFriends, GlyphLearn, GlyphPlay, IconChevron, IconPerson } from '../ui/icons';
+import { FadeIn } from '../ui/motion';
 import { useProgress } from '../progress';
 import { lessonDone, nextUp, pathUnits } from '../content/curriculum';
 import type { NavIntent } from '../nav';
 import { t } from '../i18n';
 
-function BigButton({ glyph, title, sub, onPress, primary, progress }: { glyph: ReactNode; title: string; sub: string; onPress: () => void; primary?: boolean; progress?: number }) {
+function BigButton({ glyph, title, sub, onPress, primary, progress, open }: { glyph: ReactNode; title: string; sub: string; onPress: () => void; primary?: boolean; progress?: number; open?: boolean }) {
   const c = useTheme();
   const fg = primary ? c.onPrimary : c.ink;
   return (
@@ -24,6 +25,7 @@ function BigButton({ glyph, title, sub, onPress, primary, progress }: { glyph: R
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${sub}`}
+      accessibilityState={open === undefined ? undefined : { expanded: open }}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -45,10 +47,44 @@ function BigButton({ glyph, title, sub, onPress, primary, progress }: { glyph: R
           {sub}
         </Text>
         {progress !== undefined ? (
-          <View style={{ height: 5, borderRadius: 3, backgroundColor: c.onPrimarySoft, marginTop: 8, overflow: 'hidden' }}>
-            <View style={{ width: `${Math.max(4, progress * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: c.onPrimary }} />
+          <View style={{ height: 5, borderRadius: 3, backgroundColor: primary ? c.onPrimarySoft : c.line, marginTop: 8, overflow: 'hidden' }}>
+            <View style={{ width: `${Math.max(4, progress * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: primary ? c.onPrimary : c.primary }} />
           </View>
         ) : null}
+      </View>
+      {open !== undefined ? (
+        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+          <IconChevron color={fg} size={22} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** One of the two smaller choices under Play. */
+function PlayChoice({ glyph, title, sub, onPress }: { glyph: ReactNode; title: string; sub: string; onPress: () => void }) {
+  const c = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${sub}`}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
+        flex: 1,
+        gap: 8,
+        padding: 14,
+        minHeight: 64,
+        borderRadius: radius.card,
+        backgroundColor: hovered ? c.surfaceAlt : c.surface,
+        borderWidth: 1.5,
+        borderColor: c.lineControl,
+        transform: [{ scale: pressed ? 0.985 : 1 }],
+      })}
+    >
+      <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primarySoft }}>{glyph}</View>
+      <View>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{title}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, opacity: 0.7, marginTop: 1 }}>{sub}</Text>
       </View>
     </Pressable>
   );
@@ -62,6 +98,7 @@ export function Home({ go, resumable }: { go: (a: NavIntent) => void; resumable?
   const unitLessons = up.type === 'done' ? [] : (pathUnits(p.path).find((u) => u.unit.id === up.unit.id)?.lessons ?? []);
   const unitShare = unitLessons.length ? unitLessons.filter((l) => lessonDone(p, l.id)).length / unitLessons.length : 1;
   const fresh = up.type === 'lesson' && up.unit.number === 1 && !Object.keys(p.lessons).length;
+  const [playOpen, setPlayOpen] = useState(!!resumable);
   const learnSub = fresh ? t('home.learnFirst') : up.type === 'lesson' ? t('home.next', { title: up.lesson.title }) : up.type === 'test' ? t('home.nextTest', { n: up.unit.number }) : t('home.allDone');
 
   return (
@@ -83,11 +120,15 @@ export function Home({ go, resumable }: { go: (a: NavIntent) => void; resumable?
       </View>
 
       <View style={{ gap: 12, marginTop: 30 }}>
-        <BigButton primary glyph={<GlyphLearn color={c.onPrimary} />} title={t('home.learn')} sub={learnSub} progress={fresh ? undefined : unitShare} onPress={() => go({ type: 'learn' })} />
-        <BigButton glyph={<GlyphComputer color={c.primary} />} title={t('home.computer')} sub={resumable ? t('home.continue') : t('home.computerSub')} onPress={() => go({ type: 'computer' })} />
-        <BigButton glyph={<GlyphFriends color={c.primary} />} title={t('home.friends')} sub={t('home.friendsSub')} onPress={() => go({ type: 'friends' })} />
+        <BigButton primary open={playOpen} glyph={<GlyphPlay color={c.onPrimary} />} title={t('home.play')} sub={resumable ? t('home.continue') : t('home.playSub')} onPress={() => setPlayOpen((o) => !o)} />
+        {playOpen ? (
+          <FadeIn rise={-6} style={{ flexDirection: 'row', gap: 12 }}>
+            <PlayChoice glyph={<GlyphComputer size={24} color={c.primary} />} title={t('home.withComputer')} sub={resumable ? t('home.continue') : t('home.computerSub')} onPress={() => go({ type: 'computer' })} />
+            <PlayChoice glyph={<GlyphFriends size={24} color={c.primary} />} title={t('home.withFriends')} sub={t('home.friendsSub')} onPress={() => go({ type: 'friends' })} />
+          </FadeIn>
+        ) : null}
+        <BigButton glyph={<GlyphLearn color={c.primary} />} title={t('home.learn')} sub={learnSub} progress={fresh ? undefined : unitShare} onPress={() => go({ type: 'learn' })} />
       </View>
-
     </Screen>
   );
 }

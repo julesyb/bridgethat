@@ -11,7 +11,7 @@ import type { GameTableProps, SeatInfo } from '../ui/GameTable';
 
 const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
 
-/** Turn the table so `viewer` sits at the bottom (pass and play hands the device round). */
+/** Turn the table so `viewer` sits at the bottom (in a live room, your own seat). */
 export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
 export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
 

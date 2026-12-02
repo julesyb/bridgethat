@@ -56,6 +56,12 @@ export const GlyphLearn = ({ size = 30, color }: P) => (
     <Path d="M24 52v15c0 7 11 13 26 13s26-6 26-13V52L50 63z" />
   </Svg>
 );
+export const GlyphPlay = ({ size = 30, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 100 100" fill={color}>
+    <Path d="M14 30.5 44.5 22.3a6 6 0 0 1 7.3 4.3l.6 2.4H40a10 10 0 0 0-10 10v44.6l-4.6 1.2a6 6 0 0 1-7.3-4.2L9.7 37.8a6 6 0 0 1 4.3-7.3z" />
+    <Path d="M42 34h40a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H42a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6zm20 13c-5 6-13 10-13 17 0 5.5 6 8 10.5 4.5L56.5 76h11l-3-7.5C69 72 75 69.5 75 64c0-7-8-11-13-17z" fillRule="evenodd" />
+  </Svg>
+);
 export const GlyphComputer = ({ size = 30, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 100 100" fill={color}>
     <Path d="M20 16h60a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8V24a8 8 0 0 1 8-8zm30 13c-5 6-14 10-14 18 0 6 6 9 11 5l-3 9h12l-3-9c5 4 11 1 11-5 0-8-9-12-14-18z" fillRule="evenodd" />

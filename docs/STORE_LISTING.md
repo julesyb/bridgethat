@@ -49,7 +49,7 @@ LEARN FROM TODAY'S HANDS
 Each hand you play is reviewed: the result, your calls next to the recommended calls with reasons, then trick by trick with the cards that would have done better.
 
 PLAY WITH FRIENDS
-Start a game and share the 6-digit Game PIN with 1 to 3 friends. The computer fills any empty seats. Or pass and play on one device.
+Start a game and share the 6-digit Game PIN with 1 to 3 friends. The computer fills any empty seats.
 
 BUILT FOR BRIDGE PLAYERS
 - Duplicate scoring, with board number, dealer and vulnerability

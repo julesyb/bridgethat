@@ -64,7 +64,8 @@ async function bidAuction(page) {
 async function dealUntilDeclare(page, dir, level, wantHintShot) {
   for (let attempt = 0; attempt < 15; attempt++) {
     await page.goto(page.__base, { waitUntil: 'networkidle' });
-    await (await btn(page, /^Play with computer/)).click();
+    await (await btn(page, /^Play\./)).click();
+    await (await btn(page, /^With computer/)).click();
     await (await btn(page, level)).click();
     // the Hints control is a switch labelled "Hints off" / "Hints on"
     await page.locator('[aria-label="Hints off"], [aria-label="Hints on"]').first().waitFor();
@@ -150,8 +151,9 @@ async function captureSize(browser, base, out, key) {
   await shot(page, dir, '2-learn');
 
   await page.goto(base, { waitUntil: 'networkidle' });
-  await (await btn(page, /^Play with friends/)).click();
-  await page.getByText('Game PIN', { exact: true }).first().waitFor();
+  await (await btn(page, /^Play\./)).click();
+  await (await btn(page, /^With friends/)).click();
+  await page.getByText('Start a new game', { exact: true }).first().waitFor();
   await shot(page, dir, '6-friends');
 
   // play hands until one ends with a review that shows a better card (up to 6 hands)

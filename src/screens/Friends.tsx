@@ -1,12 +1,11 @@
 /**
- * Play with friends, Kahoot style: the screen is a big game PIN box. Type a friend's PIN and join,
- * or start a new game and get a PIN to share. Your name is asked once, then remembered.
- * Pass and play (one device round the table) is a quiet option underneath.
+ * Play with friends: start a new game and get a PIN to share, or enter a friend's PIN to join.
+ * Your name is asked once, then remembered.
  */
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { Screen } from '../ui/Screen';
-import { Btn, Seg } from '../ui/kit';
+import { Btn } from '../ui/kit';
 import { FadeIn } from '../ui/motion';
 import { AvatarPicker, newAvatarSeed } from '../ui/Avatar';
 import { font, radius, size, useTheme } from '../ui/theme';
@@ -14,21 +13,18 @@ import { useProgress } from '../progress';
 // from seating, not room: room pulls in the realtime client, which loads only when a live table opens
 import { isRoomCode, newRoomCode } from '../net/seating';
 import { relayConfigured } from '../net/config';
-import type { Seat } from '../engine/cards';
 import { t } from '../i18n';
 
-type Friends = 'W' | 'E' | 'EW';
 type Next = { code: string; host: boolean; expect?: number } | null;
-type Step = { kind: 'pin' } | { kind: 'count' } | { kind: 'name'; then: Next } | { kind: 'local' };
+type Step = { kind: 'pin' } | { kind: 'count' } | { kind: 'name'; then: Next };
 
-export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?: string; onBack: () => void; onRoom: (code: string, host: boolean, name: string, expect?: number) => void; onPassAndPlay: (people: Seat[]) => void }) {
+export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack: () => void; onRoom: (code: string, host: boolean, name: string, expect?: number) => void}) {
   const c = useTheme();
   const { p, update } = useProgress();
   // opened from a shared link: go straight to asking their name, then into that game
   const [step, setStep] = useState<Step>(linkPin ? { kind: 'name', then: { code: linkPin, host: false } } : { kind: 'pin' });
   const [pin, setPin] = useState(linkPin ?? '');
   const [name, setName] = useState(p.name);
-  const [friends, setFriends] = useState<Friends>('EW');
   const live = relayConfigured();
 
   const go = (code: string, host: boolean, expect?: number) => (p.name.trim() ? onRoom(code, host, p.name.trim(), expect) : setStep({ kind: 'name', then: { code, host, expect } }));
@@ -88,10 +84,17 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
   return (
     <Screen title={t('home.friends')} onBack={onBack}>
       <View style={{ alignItems: 'center', marginTop: 16 }}>
+        <View style={{ width: '100%', maxWidth: 420 }}>
+          <Btn title={t('friends.newGame')} disabled={!live} onPress={() => setStep({ kind: 'count' })} />
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 10, lineHeight: size.small * 1.4 }}>
+            {t('friends.newGameSub')}
+          </Text>
+        </View>
+
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 28, marginBottom: 12, textAlign: 'center' }}>{t('friends.orJoin')}</Text>
+
         <View style={{ width: '100%', maxWidth: 420, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, padding: 22, gap: 14 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center' }}>{t('friends.pin')}</Text>
           <TextInput
-            autoFocus
             value={pin}
             onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
             onSubmitEditing={join}
@@ -102,16 +105,7 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
             accessibilityLabel={t('friends.pin')}
             style={[field, { fontFamily: font.number, fontSize: 30, letterSpacing: pin ? 8 : 0 }]}
           />
-          <Btn title={t('friends.join')} disabled={!live || !isRoomCode(pin)} onPress={join} />
-        </View>
-
-        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginVertical: 18 }}>{t('common.or')}</Text>
-
-        <View style={{ width: '100%', maxWidth: 420 }}>
-          <Btn title={t('friends.newGame')} kind="ghost" disabled={!live} onPress={() => setStep({ kind: 'count' })} />
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 10, lineHeight: size.small * 1.4 }}>
-            {t('friends.newGameSub')}
-          </Text>
+          <Btn title={t('friends.join')} kind="ghost" disabled={!live || !isRoomCode(pin)} onPress={join} />
         </View>
 
         {p.name ? (
@@ -122,23 +116,6 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
             </Text>
           </Text>
         ) : null}
-
-        <View style={{ width: '100%', maxWidth: 420, marginTop: 28, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 18 }}>
-          {step.kind === 'local' ? (
-            <FadeIn style={{ gap: 12 }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('friends.passPlay')}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.4 }}>
-                {t('friends.passPlaySub')}
-              </Text>
-              <Seg options={[{ label: t('friends.asWest'), value: 'W' as Friends }, { label: t('friends.both'), value: 'EW' as Friends }, { label: t('friends.asEast'), value: 'E' as Friends }]} value={friends} onChange={setFriends} />
-              <Btn title={t('friends.start')} kind="ghost" onPress={() => onPassAndPlay(friends === 'EW' ? ['E', 'W'] : [friends])} />
-            </FadeIn>
-          ) : (
-            <Pressable onPress={() => setStep({ kind: 'local' })} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('friends.oneDevice')}</Text>
-            </Pressable>
-          )}
-        </View>
       </View>
     </Screen>
   );
