@@ -45,13 +45,30 @@ function confirm(msg: string, yes: () => void) {
   } else Alert.alert('Are you sure?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Yes', style: 'destructive', onPress: yes }]);
 }
 
-export function Settings({ onBack }: { onBack: () => void }) {
+export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlossary?: () => void }) {
   const c = useTheme();
   const { p, update, reset } = useProgress();
   const set = <K extends keyof Progress>(k: K, v: Progress[K]) => update((x) => ({ ...x, [k]: v }));
   const [picking, setPicking] = useState(false);
   return (
-    <Screen title="Settings" onBack={onBack}>
+    <Screen title="You" onBack={onBack}>
+      {/* your games, in four numbers */}
+      <Eyebrow>Your games</Eyebrow>
+      <Card pad={0}>
+        <View style={{ flexDirection: 'row' }}>
+          {([
+            ['Played', p.record.won + p.record.lost + p.record.tied],
+            ['Won', p.record.won],
+            ['Lost', p.record.lost],
+            ['Contracts made', p.hands.made],
+          ] as [string, number][]).map(([label, n], i) => (
+            <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 16, paddingHorizontal: 4, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
+              <Text style={{ fontFamily: font.number, fontSize: size.title, color: c.ink }}>{n}</Text>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>{label}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
       <Eyebrow>Your avatar</Eyebrow>
       <Card pad={16}>
         {picking ? (
@@ -75,7 +92,6 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <Seg options={[{ label: 'Auto', value: 'system' as ThemePref }, { label: 'Light', value: 'light' as ThemePref }, { label: 'Dark', value: 'dark' as ThemePref }]} value={p.theme} onChange={(v) => set('theme', v)} />
         </Block>
         <Divider />
-        <Divider />
         {Platform.OS !== 'web' ? (
           <>
             <Toggle label="Vibration" sub="When you answer or play a card." value={p.haptics} onChange={(v) => set('haptics', v)} />
@@ -85,6 +101,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <Toggle label="Show score" sub="Tricks and points on the table." value={p.showScore} onChange={(v) => set('showScore', v)} />
       </Card>
 
+      {openGlossary ? (
+        <Pressable onPress={openGlossary} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', marginTop: 8 }}>
+          <Text style={{ fontFamily: font.medium, color: c.primary, fontSize: size.body }}>Bridge terms and all lessons {'\u203a'}</Text>
+        </Pressable>
+      ) : null}
       <Eyebrow>About</Eyebrow>
       <Card pad={16}>
         <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.45 }}>

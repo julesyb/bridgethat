@@ -1,17 +1,19 @@
 /**
- * Game debrief: rewatch the hand trick by trick with all four hands open,
- * while the coach studies each of your decisions double-dummy and points out what would have worked better.
+ * Review this hand: the same blue table as the game, all four hands face up, stepped through trick by trick.
+ * The coach studies each of your decisions double-dummy in the background and marks the tricks where
+ * a different card would have done better. One panel below the table holds the note and the arrows.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Card, Progress as Bar, Rich } from '../ui/kit';
-import { font, size, space, useTheme } from '../ui/theme';
-import { Table } from '../ui/Table';
-import { Header } from '../ui/Header';
-import { Coach } from '../ui/Coach';
+import { Progress as Bar } from '../ui/kit';
+import { font, radius, size, useTheme } from '../ui/theme';
+import { GameTable } from '../ui/GameTable';
+import { ROBOT_AVATAR } from '../ui/Avatar';
 import { FadeIn } from '../ui/motion';
-import { SEAT_NAME, sameCard, sideOf, cardLabel, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
+import { useLayout } from '../ui/layout';
+import { useProgress } from '../progress';
+import { SEAT_NAME, sameCard, cardLabel, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import { reviewDecision, explainReview, type Decision, type DecisionReview } from '../engine/coach';
 import type { PlaySetup } from '../engine/setup';
@@ -20,25 +22,26 @@ import type { PlaySetup } from '../engine/setup';
 export type Review = DecisionReview | null | undefined;
 
 /**
- * `cache` is owned by the play screen, so the coach's work survives leaving and reopening the debrief.
+ * `cache` is owned by the caller, so the coach's work survives leaving and reopening the review.
  */
 export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  const { big } = useLayout();
+  const { p } = useProgress();
   const need = tricksNeeded(setup.level);
   const [trick, setTrick] = useState(0);
-  const [auto, setAuto] = useState(false);
   const [reviews, setReviews] = useState<Review[]>(() => decisions.map((_, i) => cache[i]));
 
-  // Study decisions from the end of the hand backwards (endings are quick), yielding between batches so the screen stays smooth.
+  // Study decisions from the end of the hand backwards (endings are quick), one at a time so the screen stays smooth.
   useEffect(() => {
     let cancelled = false;
     let i = decisions.length - 1;
     let timer: ReturnType<typeof setTimeout>;
     const step = () => {
       if (cancelled) return;
-      // one decision at a time, so the trick viewer never stalls for long
-      for (let n = 0; n < 1 && i >= 0; n++, i--) if (cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 150_000);
+      if (i >= 0 && cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 150_000);
+      i--;
       setReviews(decisions.map((_, k) => cache[k]));
       if (i >= 0) timer = setTimeout(step, 0);
     };
@@ -49,112 +52,113 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
     };
   }, [decisions, cache]);
 
-  useEffect(() => {
-    if (!auto) return;
-    if (trick >= 12) {
-      setAuto(false);
-      return;
-    }
-    const t = setTimeout(() => setTrick((x) => x + 1), 1800);
-    return () => clearTimeout(t);
-  }, [auto, trick]);
-
   const studied = reviews.filter((r) => r !== undefined).length;
+  const done = studied >= decisions.length;
   const mistakes = reviews.map((r, i) => ({ r, i })).filter((x): x is { r: DecisionReview; i: number } => !!x.r && x.r.afterTotal < x.r.bestTotal);
-  const earliest = reviews.find((r): r is DecisionReview => !!r);
+  const flagged = new Set(mistakes.map((m) => m.r.trickIndex));
   const made = final.declarerTricks >= need;
 
-  // hands left after this trick, plus the trick itself
+  // hands left after this trick, with the trick itself on the table
   const t = final.tricks[trick];
   const hands = useMemo(() => {
-    const gone: C[] = final.tricks.slice(0, trick + 1).flatMap((x) => x.cards.map((p) => p.card));
+    const gone: C[] = final.tricks.slice(0, trick + 1).flatMap((x) => x.cards.map((pc) => pc.card));
     const left = (s: Seat) => setup.deal[s].filter((cd) => !gone.some((g) => sameCard(g, cd)));
     return { N: left('N'), E: left('E'), S: left('S'), W: left('W') };
   }, [trick, final, setup]);
   const notes = mistakes.filter((m) => m.r.trickIndex === trick);
-  const won = sideOf(t.winner) === 'NS';
+  const pending = reviews.some((r, i) => r === undefined && decisions[i].before.tricks.length === trick);
+  const seats = {
+    N: { name: 'North', avatar: ROBOT_AVATAR.N },
+    E: { name: 'East', avatar: ROBOT_AVATAR.E },
+    S: { name: 'You', avatar: p.avatar || ROBOT_AVATAR.S },
+    W: { name: 'West', avatar: ROBOT_AVATAR.W },
+  };
+  const go = (n: number) => setTrick(Math.max(0, Math.min(12, n)));
+  const arrow = (dir: -1 | 1) => {
+    const off = dir < 0 ? trick === 0 : trick === 12;
+    return (
+      <Pressable
+        onPress={() => go(trick + dir)}
+        disabled={off}
+        accessibilityRole="button"
+        accessibilityLabel={dir < 0 ? 'Previous trick' : 'Next trick'}
+        style={({ pressed }) => ({ width: big ? 64 : 52, height: big ? 64 : 52, borderRadius: 999, backgroundColor: off ? c.line : c.cardBack, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
+      >
+        <Text style={{ fontFamily: font.semibold, fontSize: 28, lineHeight: 30, color: off ? c.inkSoft : '#FFFFFF', marginTop: -2 }}>{dir < 0 ? '‹' : '›'}</Text>
+      </Pressable>
+    );
+  };
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Header title="Debrief" onBack={onBack} />
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 8 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Trick {trick + 1} of 13</Text>
-          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
-            {SEAT_NAME[t.winner]} won it{won ? ' for your side' : ''}
-          </Text>
+    <View style={{ flex: 1, backgroundColor: c.table }}>
+      {/* top bar: back, and where you are in the hand */}
+      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.chip, backgroundColor: 'rgba(255,255,255,0.55)', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{'‹'} Back</Text>
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink }}>Trick {trick + 1} of 13</Text>
         </View>
-        <Table hands={hands} trick={t.cards.map((x) => ({ seat: x.seat, card: x.card }))} winner={t.winner} compactSides />
+        <View style={{ width: 80 }} />
+      </View>
 
-        {(() => {
-          const pending = reviews.some((r, i) => r === undefined && decisions[i].before.tricks.length === trick);
-          return (
-            <FadeIn key={`${trick}-${pending}-${notes.length}`} rise={4} style={{ minHeight: 56 }}>
-              {notes.length ? (
-                notes.map((n) => (
-                  <View key={n.i} style={{ marginTop: 12 }}>
-                    <Coach text={explainReview(n.r, need)} tone="nudge" compact />
-                  </View>
-                ))
-              ) : (
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 12 }}>{pending ? 'Studying this trick...' : trickSummary(t)}</Text>
-              )}
-            </FadeIn>
-          );
-        })()}
+      <View style={{ flex: 1 }}>
+        <GameTable trump={setup.strain} hands={hands} faceUp={{ N: true, E: true, S: true, W: true }} seats={seats} trick={t.cards.map((x) => ({ seat: x.seat, card: x.card }))} winner={t.winner} keepTrick />
+      </View>
 
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-          <Btn title="Previous" kind="ghost" small disabled={trick === 0} onPress={() => { setAuto(false); setTrick((x) => Math.max(0, x - 1)); }} style={{ flex: 1 }} />
-          <Btn title={auto ? 'Pause' : 'Watch'} kind="ghost" small onPress={() => setAuto((a) => !a)} style={{ flex: 1 }} />
-          <Btn title="Next" kind="ghost" small disabled={trick === 12} onPress={() => { setAuto(false); setTrick((x) => Math.min(12, x + 1)); }} style={{ flex: 1 }} />
-        </View>
-        <Card pad={18} style={{ marginTop: 20 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>
-            {made ? 'Made' : `Down ${need - final.declarerTricks}`}, {final.declarerTricks} tricks
-          </Text>
-          {studied < decisions.length ? (
-            <View style={{ marginTop: 10, gap: 6 }}>
-              <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>The coach is studying your play...</Text>
-              <Bar value={studied / Math.max(1, decisions.length)} />
-            </View>
-          ) : (
-            <FadeIn key="result">
-            <Rich
-              style={{ fontSize: size.small, color: c.inkSoft, marginTop: 6 }}
-              text={
-                mistakes.length
-                  ? `The coach found **${mistakes.length}** moment${mistakes.length > 1 ? 's' : ''} where a different card would have done better. They're marked on the tricks below.`
-                  : earliest
-                    ? `From trick ${earliest.trickIndex + 1} on, you played perfectly: ${earliest.bestTotal} tricks was the most anyone could take from there.`
-                    : 'This hand was too complex to study precisely. Rewatch it below and look at how each trick was won.'
-              }
-            />
-            <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 8 }}>
-              The coach compares your play with perfect play, all four hands visible. A sensible play can still lose when the cards lie badly, so read each note as a lesson about the layout.
-            </Text>
-            </FadeIn>
-          )}
-          {studied >= decisions.length && mistakes.length ? (
-            <View style={{ marginTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {mistakes.map((m) => (
-                <Btn key={m.i} title={`Trick ${m.r.trickIndex + 1}`} kind="ghost" small onPress={() => { setAuto(false); setTrick(m.r.trickIndex); }} />
+      {/* one panel: the note for this trick, then the arrows and a dot per trick (red where the coach found a better card) */}
+      <View style={{ backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 16, paddingHorizontal: 18, paddingBottom: 14 + insets.bottom }}>
+        <View style={{ maxWidth: 640, width: '100%', alignSelf: 'center', gap: 14 }}>
+          <FadeIn key={`${trick}-${pending}-${notes.length}`} rise={4} style={{ minHeight: 48, justifyContent: 'center' }}>
+            {notes.length ? (
+              notes.map((n) => (
+                <View key={n.i} style={{ borderLeftWidth: 4, borderLeftColor: c.badMark, paddingLeft: 12 }}>
+                  <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>{plain(explainReview(n.r, need))}</Text>
+                </View>
+              ))
+            ) : (
+              <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>
+                {pending ? 'The coach is studying this trick.' : trickSummary(t)}
+              </Text>
+            )}
+          </FadeIn>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {arrow(-1)}
+            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2 }}>
+              {final.tricks.map((_, i) => (
+                <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" accessibilityLabel={`Trick ${i + 1}${flagged.has(i) ? ', a better card was possible' : ''}`} hitSlop={8} style={{ width: 16, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: i === trick ? 14 : 9, height: i === trick ? 14 : 9, borderRadius: 7, backgroundColor: flagged.has(i) ? c.badMark : i === trick ? c.cardBack : c.line }} />
+                </Pressable>
               ))}
             </View>
-          ) : null}
-        </Card>
-      </ScrollView>
+            {arrow(1)}
+          </View>
+
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>
+              {made ? 'Made' : `Down ${need - final.declarerTricks}`}, {final.declarerTricks} tricks.{' '}
+              {!done ? 'The coach is studying your play.' : mistakes.length ? `${mistakes.length} trick${mistakes.length > 1 ? 's' : ''} in red had a better card.` : decisions.length ? 'No better card anywhere.' : ''}
+            </Text>
+            {!done ? (
+              <View style={{ width: 160 }}>
+                <Bar value={studied / Math.max(1, decisions.length)} />
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </View>
     </View>
   );
 }
 
-function who(seat: Seat) {
-  return SEAT_NAME[seat];
-}
+/** the coach's notes use **bold** markers; the panel shows plain text */
+const plain = (s: string) => s.replace(/\*\*/g, '');
 
-/** "West led ♦5. You won it with the ♦A." */
+/** "West led ♦5. You won it with ♦A." */
 function trickSummary(t: PlayState['tricks'][number]): string {
   const lead = t.cards[0];
   const win = t.cards.find((x) => x.seat === t.winner)!;
-  return `${who(lead.seat)} led ${cardLabel(lead.card)}. ${who(win.seat)} won it with ${cardLabel(win.card)}.`;
+  const name = (s: Seat) => (s === 'S' ? 'You' : SEAT_NAME[s]);
+  return `${name(lead.seat)} led ${cardLabel(lead.card)}. ${name(win.seat)} won it with ${cardLabel(win.card)}.`;
 }
