@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
 import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
-import { FadeIn, SlideUp } from '../ui/motion';
+import { FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
 import { useLayout } from '../ui/layout';
 import { IconClose } from '../ui/icons';
@@ -87,7 +87,6 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
   };
 
   const v = vulnerability(fresh.board);
-  const vulText = `Vul: ${{ None: 'None', NS: 'N-S', EW: 'E-W', Both: 'Both' }[v]}`;
   const contract = over ? contractOf(a) : null;
   const setup = over ? setupFromAuction(fresh, a) : null;
 
@@ -99,9 +98,6 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
         </Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Bidding</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
-            Board {fresh.board} {'·'} Dlr: {a.dealer} {'·'} {vulText}
-          </Text>
         </View>
         <View style={{ minWidth: 48, alignItems: 'flex-end' }}>
           {hint && !p.tips ? (
@@ -117,10 +113,7 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page, paddingTop: short ? 2 : 8, paddingBottom: (short ? 4 : 16) + insets.bottom }}>
         <View style={{ width: '100%', maxWidth: short ? 980 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 12, flexDirection: short ? 'row' : 'column', alignItems: short ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: short ? 1 : undefined }}>
-            <AuctionView large a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
-            <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center', minHeight: size.body * 1.4 }}>
-              {over ? '' : myTurn ? 'Your call' : ''}
-            </Text>
+            <AuctionView large board={fresh.board} vul={v} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Coach would bid {hint!.call === 'P' ? 'Pass' : hint!.call === 'X' ? 'Dbl' : hint!.call.replace(/[CDHS]$/, (m) => SUIT_SYMBOL[m as 'S'])}</Text>
@@ -129,48 +122,48 @@ export function Bidding({ fresh, coached, onExit, onDone }: { fresh: FreshDeal; 
             ) : null}
           </View>
           <View style={{ gap: 12, flex: short ? 1.2 : undefined }}>
-            {/* the box stays in place while the others bid (dimmed), so nothing jumps; brackets frame it when it's your turn */}
-            <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12}>
-              <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
-                <BidBox large key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
-              </View>
-            </Brackets>
+            {over ? (
+              // the auction is over: the result takes the bid box's place, so nothing sits behind a sheet
+              <FadeIn style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 20, gap: 6 }}>
+                {contract && setup ? (
+                  <>
+                    <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
+                      {contract.level}
+                      <Text style={{ color: contract.strain !== 'NT' && isRed(contract.strain) ? c.heart : c.ink }}>{contract.strain === 'NT' ? 'NT' : SUIT_SYMBOL[contract.strain]}</Text>
+                      {contract.doubled === 2 ? ' redoubled' : contract.doubled === 1 ? ' doubled' : ''} by {SEAT_NAME[contract.declarer]}
+                    </Text>
+                    <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4 }}>
+                      {`Opening lead: ${SEAT_NAME[({ N: 'E', E: 'S', S: 'W', W: 'N' } as const)[contract.declarer]]}.`}
+                      {contract.declarer === 'N' ? ' You play both North-South hands.' : ''}
+                    </Text>
+                    <View style={{ marginTop: 10 }}>
+                      <Btn title={sideOf(contract.declarer) === 'NS' ? 'Play the hand' : 'Defend'} onPress={() => onDone(setup)} />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>Passed out</Text>
+                    <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>Four passes. No score.</Text>
+                    <View style={{ marginTop: 10 }}>
+                      <Btn title="Next board" onPress={() => onDone(null)} />
+                    </View>
+                  </>
+                )}
+              </FadeIn>
+            ) : (
+              /* the box stays in place while the others bid (dimmed), so nothing jumps; brackets frame it when it's your turn */
+              <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12}>
+                <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
+                  <BidBox large key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
+                </View>
+              </Brackets>
+            )}
             {coached ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{hcp(fresh.deal.S)} high-card points</Text> : null}
             <HandRow cards={fresh.deal.S} maxCard={short ? height * 0.14 : 104} />
           </View>
         </View>
       </ScrollView>
 
-      {over ? (
-        <SlideUp style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderTopWidth: 1, borderColor: c.line, padding: 20, paddingBottom: 20 + insets.bottom }}>
-          <View style={{ maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-            {contract && setup ? (
-              <>
-                <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
-                  {contract.level}
-                  <Text style={{ color: contract.strain !== 'NT' && isRed(contract.strain) ? c.heart : c.ink }}>{contract.strain === 'NT' ? 'NT' : SUIT_SYMBOL[contract.strain]}</Text>
-                  {contract.doubled === 2 ? 'XX' : contract.doubled === 1 ? 'X' : ''} by {SEAT_NAME[contract.declarer]}
-                </Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, lineHeight: size.body * 1.4 }}>
-                  {`Declarer: ${SEAT_NAME[contract.declarer]}. Opening lead: ${SEAT_NAME[({ N: 'E', E: 'S', S: 'W', W: 'N' } as const)[contract.declarer]]}.`}
-                  {contract.declarer === 'N' ? ' You play both North-South hands.' : ''}
-                </Text>
-                <View style={{ marginTop: 16 }}>
-                  <Btn title={sideOf(contract.declarer) === 'NS' ? 'Play the hand' : 'Defend'} onPress={() => onDone(setup)} />
-                </View>
-              </>
-            ) : (
-              <>
-                <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>Passed out</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6 }}>Four passes.</Text>
-                <View style={{ marginTop: 16 }}>
-                  <Btn title="Next board" onPress={() => onDone(null)} />
-                </View>
-              </>
-            )}
-          </View>
-        </SlideUp>
-      ) : null}
     </View>
   );
 }

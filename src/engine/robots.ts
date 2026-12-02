@@ -3,6 +3,7 @@
  * - beginner: friendly robots that sometimes play loosely
  * - intermediate: sound standard defense (botCard)
  * - advanced: standard defense, plus near-perfect play once the hand is down to its last few tricks
+ * - expert: as advanced, but starts solving earlier and weighs more layouts
  *
  * No robot looks at hidden cards. In the ending, advanced robots deal out a handful of random layouts
  * of the cards they cannot see (consistent with every void shown so far), solve each one double-dummy,
@@ -12,18 +13,22 @@ import { type Card, type Deal, type Seat, type Suit, SEATS, SUITS, partnerOf, si
 import { type PlayState, botCard, legalCards, playCard, knownVoids } from './play';
 import { ddTricks } from './dds';
 
-export type Level = 'beginner' | 'intermediate' | 'advanced';
+export type Level = 'beginner' | 'intermediate' | 'advanced' | 'expert';
 
 export const LEVELS: { id: Level; title: string; blurb: string }[] = [
-  { id: 'beginner', title: 'Beginner', blurb: 'Relaxed robots who make the odd slip.' },
-  { id: 'intermediate', title: 'Intermediate', blurb: 'Solid club-level defenders.' },
-  { id: 'advanced', title: 'Advanced', blurb: 'Sharp defenders who rarely slip.' },
+  { id: 'beginner', title: 'Easy', blurb: 'Relaxed robots who make the odd slip.' },
+  { id: 'intermediate', title: 'Medium', blurb: 'Solid club-level defenders.' },
+  { id: 'advanced', title: 'Hard', blurb: 'Sharp defenders who rarely slip.' },
+  { id: 'expert', title: 'Expert', blurb: 'Sharpest defenders.' },
 ];
 
 /** Cards left in a hand at which advanced robots switch to solving the ending. */
 const PERFECT_ENDING = 6;
 /** Random layouts of the hidden cards solved per decision. */
 const SAMPLES = 8;
+/** Expert robots start solving with more cards left, over more layouts. */
+const EXPERT_ENDING = 7;
+const EXPERT_SAMPLES = 12;
 
 /** The seats whose cards the player on turn can see: their own (declarer's too when playing dummy) and dummy. */
 export function visibleSeats(s: PlayState): Seat[] {
@@ -80,10 +85,12 @@ export function robotCard(s: PlayState, level: Level, rng: () => number = Math.r
   const legal = legalCards(s.hands[s.turn], s.trick);
   if (legal.length === 1) return legal[0];
   if (level === 'beginner' && rng() < 0.3) return legal[Math.floor(rng() * legal.length)];
-  if (level === 'advanced' && s.hands[s.turn].length <= PERFECT_ENDING) {
+  const ending = level === 'expert' ? EXPERT_ENDING : PERFECT_ENDING;
+  const samples = level === 'expert' ? EXPERT_SAMPLES : SAMPLES;
+  if ((level === 'advanced' || level === 'expert') && s.hands[s.turn].length <= ending) {
     const declarerSide = sideOf(s.turn) === sideOf(s.declarer);
     const score = new Map<Card, number>(legal.map((c) => [c, 0]));
-    for (let k = 0; k < SAMPLES; k++) {
+    for (let k = 0; k < samples; k++) {
       const hands = sampleHidden(s, rng);
       if (!hands) return botCard(s);
       for (const c of legal) {

@@ -14,12 +14,12 @@ import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
 import type { NavIntent, Page } from './src/nav';
 import { Learn } from './src/screens/Learn';
+import { ComputerLevel } from './src/screens/ComputerLevel';
 import { Friends } from './src/screens/Friends';
 import { RoomScreen } from './src/screens/RoomScreen';
 import { Stats } from './src/screens/Stats';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
-import { Onboarding } from './src/screens/Onboarding';
 import { Player, type SessionResult } from './src/screens/Player';
 import { Results } from './src/screens/Results';
 import { PlayHand } from './src/screens/PlayHand';
@@ -28,7 +28,7 @@ import type { Level } from './src/engine/robots';
 import { today } from './src/progress';
 import { parseChallenge, type Challenge } from './src/engine/challenge';
 import type { Seat } from './src/engine/cards';
-import { lessonSession, unitTestSession, testOutSession, placementSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
+import { lessonSession, unitTestSession, testOutSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -88,8 +88,7 @@ function Main() {
       case 'play':
         return setOverlay({ type: 'play', level: a.level, coached: a.coached, setup: a.daily ? dailySetup(today()) : undefined });
       case 'computer':
-        // straight to the table: the robots' strength is a setting, remembered between hands
-        return setOverlay({ type: 'play' });
+        return setPage('computer');
       case 'learn':
       case 'friends':
       case 'me':
@@ -117,10 +116,6 @@ function Main() {
     return () => sub.remove();
   }, [openChallenge]);
 
-  useEffect(() => {
-    if (p.onboarded && p.placement === 'pending' && !overlay) start(() => placementSession());
-  }, [p.onboarded, p.placement]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const home = () => setPage('home');
 
   const finish = (session: Session, make: () => Session, r: SessionResult) => {
@@ -129,7 +124,6 @@ function Main() {
     setOverlay({ type: 'results', outcome, make: outcome.passed === false ? make : undefined });
   };
 
-  if (!p.onboarded) return <Onboarding />;
 
   const screen = (() => {
     if (overlay?.type === 'session')
@@ -163,6 +157,7 @@ function Main() {
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
       {page === 'home' && <Home go={go} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
+      {page === 'computer' && <ComputerLevel onBack={home} onPick={(level) => setOverlay({ type: 'play', level })} />}
       {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
       {page === 'me' && <Stats onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
     </FadeIn>

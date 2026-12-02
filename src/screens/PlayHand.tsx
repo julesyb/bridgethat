@@ -197,7 +197,7 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, on
           score={p.showScore ? { we: session.we, they: session.they } : undefined}
           chips={[
             ...(setup.board ? [{ text: `Board ${setup.board}` }] : setup.daily ? [{ text: "Today's hand" }] : []),
-            { text: `Vul: ${vulLabel(setup)}` },
+            { text: `Vulnerable: ${vulLabel(setup)}` },
             ...(setup.challenge ? [{ text: `Challenge from ${setup.challenge.name ?? 'a friend'}` }] : []),
             ...(p.showScore && phase === 'play'
               ? [
@@ -368,10 +368,10 @@ interface Session {
   hands: number;
 }
 
-/** Vulnerability as a score card writes it: None, N-S, E-W or Both. */
+/** Who is vulnerable, in full words: None, North-South, East-West or Both. */
 function vulLabel(setup: PlaySetup): string {
-  if (setup.board) return { None: 'None', NS: 'N-S', EW: 'E-W', Both: 'Both' }[vulnerability(setup.board)];
-  return setup.vul ? (sideOf(setup.declarer ?? 'S') === 'NS' ? 'N-S' : 'E-W') : 'None';
+  if (setup.board) return { None: 'None', NS: 'North-South', EW: 'East-West', Both: 'Both' }[vulnerability(setup.board)];
+  return setup.vul ? (sideOf(setup.declarer ?? 'S') === 'NS' ? 'North-South' : 'East-West') : 'None';
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
