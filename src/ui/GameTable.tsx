@@ -41,6 +41,8 @@ export interface GameTableProps {
   trump?: Strain;
   /** something to float just above your hand (the coach's tip), clear of dummy and the trick */
   aboveHand?: ReactNode;
+  /** keep a finished trick on the table (the review steps through tricks; nothing sweeps away) */
+  keepTrick?: boolean;
 }
 
 const native = Platform.OS !== 'web';
@@ -308,18 +310,22 @@ export function GameTable(p: GameTableProps) {
     const list = sorted(cs);
     const n = list.length;
     const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
-    const gap = sideCh * 0.12;
-    const step = n > 1 ? Math.max(sideCh * 0.2, Math.min(sideCh * 0.36, (maxH - sideCh - breaks * gap) / (n - 1))) : 0;
+    // when the column is short, the cards get smaller rather than overlapping until their corners are hidden
+    const fitCh = n > 1 ? maxH / (1 + 0.3 * (n - 1) + 0.12 * breaks) : sideCh;
+    const ch = Math.min(sideCh, Math.max(sideCh * 0.6, fitCh));
+    const cw = (sideCw * ch) / sideCh;
+    const gap = ch * 0.12;
+    const step = n > 1 ? Math.max(ch * 0.28, Math.min(ch * 0.36, (maxH - ch - breaks * gap) / (n - 1))) : 0;
     const ys: number[] = [];
     list.forEach((cd, i) => ys.push(i === 0 ? 0 : ys[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
     const mine = p.onCard && p.active === seat;
     return (
       <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">
         {list.map((cd, i) => {
-          seen.set(cardId(cd), { x: left, y: top + ys[i], w: sideCw });
+          seen.set(cardId(cd), { x: left, y: top + ys[i], w: cw });
           const legal = p.isLegal ? p.isLegal(seat, cd) : true;
           return (
-            <FanCard key={cardId(cd)} card={cd} x={left} y={top + ys[i]} rot={0} w={sideCw} h={sideCh} z={i} inline dim={!!mine && !legal} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} />
+            <FanCard key={cardId(cd)} card={cd} x={seat === 'E' ? left + sideCw - cw : left} y={top + ys[i]} rot={0} w={cw} h={ch} z={i} inline dim={!!mine && !legal} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} />
           );
         })}
       </View>
@@ -351,6 +357,8 @@ export function GameTable(p: GameTableProps) {
   };
 
   const sideH = H * 0.42;
+  // a face-up side hand starts below North's cards, so the two never overlap
+  const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (p.faceUp.N ? dH : small.h * 0.8) + 8);
   const tw = trickCard.w;
   const th = trickCard.h;
   // the trick sits in the open space between the side hands; a face-up side dummy is wider than a column of backs,
@@ -376,7 +384,7 @@ export function GameTable(p: GameTableProps) {
     W: { x: -tw * 0.6, y: H / 2 - th / 2, w: tw * 0.8 },
     E: { x: W - tw * 0.4, y: H / 2 - th / 2, w: tw * 0.8 },
   };
-  const sweepTo = p.winner && p.trick.length === 4 ? edge[p.winner] : null;
+  const sweepTo = p.winner && p.trick.length === 4 && !p.keepTrick ? edge[p.winner] : null;
 
 
   return (
@@ -396,8 +404,8 @@ export function GameTable(p: GameTableProps) {
 
       {/* West and East: card backs down the sides */}
       {/* a side dummy uses the full height beside the table, from under the header to just above the seat chip */}
-      {p.faceUp.W ? sideFan('W', p.hands.W, 12, H * 0.1, H * 0.24 + sideH + 4 - H * 0.1) : null}
-      {p.faceUp.E ? sideFan('E', p.hands.E, W - 12 - sideCw, H * 0.1, H * 0.24 + sideH + 4 - H * 0.1) : null}
+      {p.faceUp.W ? sideFan('W', p.hands.W, 12, sideTop, H * 0.24 + sideH + 4 - sideTop) : null}
+      {p.faceUp.E ? sideFan('E', p.hands.E, W - 12 - sideCw, sideTop, H * 0.24 + sideH + 4 - sideTop) : null}
       <View style={{ position: 'absolute', left: 12, top: H * 0.24, alignItems: 'flex-start', gap: 8 }}>
         {p.faceUp.W ? null : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>

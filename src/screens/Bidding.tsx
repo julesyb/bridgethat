@@ -129,7 +129,7 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 14 }}>
                       {[
-                        `${SEAT_NAME[({ N: 'E', E: 'S', S: 'W', W: 'N' } as const)[contract.declarer]]} leads`,
+                        (({ N: 'E', E: 'S', S: 'W', W: 'N' } as const)[contract.declarer] === 'S' ? 'You lead' : `${SEAT_NAME[({ N: 'E', E: 'S', S: 'W', W: 'N' } as const)[contract.declarer]]} leads`),
                         sideOf(contract.declarer) === 'EW' ? 'You defend' : contract.declarer === 'N' ? 'You play both hands' : 'Partner is dummy',
                       ].map((t) => (
                         <View key={t} style={{ backgroundColor: 'rgba(91,140,255,0.16)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 }}>

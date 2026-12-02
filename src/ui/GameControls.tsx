@@ -2,7 +2,7 @@
  * The two switches a player may want mid-game, right on the game screen: Hint (off unless you turn it on)
  * and Sound. Each is a round button that shows its state; no trip to Settings.
  */
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useLayout } from './layout';
 import { font, radius, size, useTheme } from './theme';
 import { IconBulb, IconSound } from './icons';
@@ -14,6 +14,8 @@ export function GameControls() {
   const { big } = useLayout();
   const { p, update } = useProgress();
   const d = big ? 52 : 44;
+  // on narrow phones the bulb stands alone so the contract in the middle has room
+  const narrow = useWindowDimensions().width < 420;
   const btn = (on: boolean) => ({ width: d, height: d, borderRadius: radius.chip, backgroundColor: on ? c.cardBack : 'rgba(255,255,255,0.55)', alignItems: 'center' as const, justifyContent: 'center' as const });
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -22,10 +24,10 @@ export function GameControls() {
         accessibilityRole="switch"
         accessibilityState={{ checked: p.tips }}
         accessibilityLabel={p.tips ? 'Hints on' : 'Hints off'}
-        style={({ pressed }) => ({ height: d, borderRadius: radius.chip, backgroundColor: p.tips ? c.cardBack : 'rgba(255,255,255,0.55)', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 16, opacity: pressed ? 0.8 : 1 })}
+        style={({ pressed }) => ({ height: d, borderRadius: radius.chip, backgroundColor: p.tips ? c.cardBack : 'rgba(255,255,255,0.55)', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: narrow ? 0 : 12, paddingRight: narrow ? 0 : 16, width: narrow ? d : undefined, justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
       >
         <IconBulb color={p.tips ? '#FFFFFF' : c.ink} size={22} />
-        <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.tips ? '#FFFFFF' : c.ink }}>Hints</Text>
+        {narrow ? null : <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.tips ? '#FFFFFF' : c.ink }}>Hints</Text>}
       </Pressable>
       <Pressable
         onPress={() => {

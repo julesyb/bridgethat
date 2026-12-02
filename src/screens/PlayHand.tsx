@@ -24,6 +24,7 @@ import { addXp, recordResult, today, useProgress, type HandResult } from '../pro
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 import { FadeIn, SlideUp } from '../ui/motion';
+import { useLayout } from '../ui/layout';
 
 /** Which person controls a seat. Declarer runs South and dummy. */
 const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
@@ -282,13 +283,16 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
 }
 
 /** A small tip that floats above your hand. Close it for this turn, or turn hints off. */
-function TipBubble({ text, onClose, onOff }: { text: string; onClose: () => void; onOff?: () => void }) {
+function TipBubble({ text, onClose, onOff: offProp }: { text: string; onClose: () => void; onOff?: () => void }) {
   const c = useTheme();
+  // a phone held sideways has little height: a narrower tip in smaller type, without the link (the Hints button is up top)
+  const { short } = useLayout();
+  const onOff = short ? undefined : offProp;
   return (
     <FadeIn rise={6} style={{ width: '100%', alignItems: 'center' }}>
-      <View style={{ width: '100%', maxWidth: 520, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
+      <View style={{ width: '100%', maxWidth: short ? 340 : 520, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
         <View style={{ flex: 1, paddingTop: 2 }}>
-          <Rich text={text} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} />
+          <Rich text={text} style={{ fontSize: short ? size.tiny : size.small, lineHeight: (short ? size.tiny : size.small) * 1.35 }} />
           {onOff ? (
             <Pressable onPress={onOff} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 2 }}>
               <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textDecorationLine: 'underline' }}>Turn hints off</Text>
@@ -415,7 +419,15 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               </Text>
               <View style={{ marginTop: 10, paddingVertical: 6, paddingHorizontal: 16, borderRadius: 999, backgroundColor: good ? c.goodSoft : c.badSoft }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: good ? c.good : c.bad }}>
-                  {made ? (final.declarerTricks > need ? `Made, +${final.declarerTricks - need}` : 'Made') : `Down ${need - final.declarerTricks}`}
+                  {defending
+                    ? made
+                      ? 'They made it'
+                      : `You beat it by ${need - final.declarerTricks}`
+                    : made
+                      ? final.declarerTricks > need
+                        ? `Made, +${final.declarerTricks - need}`
+                        : 'Made'
+                      : `Down ${need - final.declarerTricks}`}
                 </Text>
               </View>
             </View>

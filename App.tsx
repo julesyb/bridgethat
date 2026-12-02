@@ -18,7 +18,6 @@ import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
 import { RoomScreen } from './src/screens/RoomScreen';
-import { Stats } from './src/screens/Stats';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
 import { Player, type SessionResult } from './src/screens/Player';
@@ -146,7 +145,7 @@ function Main() {
         </GameMode>
       );
     if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
-    if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
+    if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} openGlossary={() => setOverlay({ type: 'glossary' })} />;
     if (overlay?.type === 'handReview' && p.handLog?.[overlay.index]) return <HandReview hand={p.handLog[overlay.index]} onBack={() => setOverlay(null)} />;
     return null;
   })();
@@ -164,7 +163,7 @@ function Main() {
       {page === 'learn' && <Learn go={go} onBack={home} />}
       {page === 'computer' && <ComputerLevel onBack={home} onPick={(level) => setOverlay({ type: 'play', level })} />}
       {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
-      {page === 'me' && <Stats onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
+      {page === 'me' && <Settings onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} />}
     </FadeIn>
   );
 }
