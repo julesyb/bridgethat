@@ -13,7 +13,8 @@ import { t, seatName } from '../i18n';
 /** Role names from one player's point of view. */
 function roleFor(seat: Seat, viewer: Seat): string {
   if (seat === viewer) return t('seat.you');
-  return t(seat === partnerOf(viewer) ? 'table.partner' : 'table.opponent');
+  // opponents go by their compass names, as at the game table (and short enough to sit beside the table)
+  return seat === partnerOf(viewer) ? t('table.partner') : seatName(seat);
 }
 
 type HandInput = string | Card[] | undefined;
@@ -61,7 +62,7 @@ function SeatTag({ seat, viewer, highlight, turn, bid, onPress, winner }: { seat
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      accessibilityLabel={`${seatName(seat)} (${roleFor(seat, viewer)})`}
+      accessibilityLabel={roleFor(seat, viewer) === seatName(seat) ? seatName(seat) : `${seatName(seat)} (${roleFor(seat, viewer)})`}
       style={{ alignItems: 'center', gap: 4 }}
     >
       <View style={{ flexDirection: side ? 'column' : 'row', alignItems: 'center', gap: side ? 2 : 6, backgroundColor: highlight ? c.accentSoft : c.surface, borderRadius: side ? 16 : radius.chip, paddingVertical: side ? 8 : 5, paddingLeft: side ? 8 : 6, paddingRight: side ? 8 : 12, minWidth: side ? 64 : undefined, minHeight: 44, justifyContent: 'center', borderWidth: highlight ? 2 : 1, borderColor: highlight ? c.accent : c.line }}>

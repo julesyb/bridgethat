@@ -165,6 +165,7 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
     return (
       <Pressable
         key={call}
+        testID={`call-${call}`}
         disabled={!enabled || !!result}
         onPress={() => onBid(call)}
         accessibilityRole="button"
@@ -179,7 +180,7 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[1, 2, 3, 4, 5, 6, 7].map((l) => (
-          <Pressable key={l} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
+          <Pressable key={l} testID={`bid-level-${l}`} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
             <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.small, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
           </Pressable>
         ))}

@@ -99,6 +99,8 @@ export interface PickCardStep {
   /** The hand the learner picks from (may be partial). */
   hand: string;
   diagram?: DealDiagram;
+  /** Cards already played to this trick, in play order. The card the learner picks joins it. */
+  trick?: { seat: Seat; card: string }[];
   auction?: AuctionDisplay;
   answer: string;
   accept?: string[];
@@ -148,8 +150,11 @@ export interface TableStep {
   contract?: string;
   /** Seats to glow. */
   highlight?: Seat[];
-  /** What the learner must do. Omit for a simple Continue. */
-  expect?: { type: 'seat'; seats: Seat[] } | { type: 'card'; cards: string[] } | { type: 'bid'; calls: string[] };
+  /**
+   * What the learner must do. Omit for a simple Continue.
+   * A card with `play: true` is played: once tapped it leaves the hand and joins the trick (the card the learner chose).
+   */
+  expect?: { type: 'seat'; seats: Seat[] } | { type: 'card'; cards: string[]; play?: boolean } | { type: 'bid'; calls: string[] };
   /** Shown (with the right answer glowing) after a wrong try. */
   hint?: string;
   /** Shown after the right action. */

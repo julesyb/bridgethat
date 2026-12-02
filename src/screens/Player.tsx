@@ -4,19 +4,24 @@
  *   and the right answer glows; you can't fail, you just learn.
  * - Everything else is a quiz, off the table, with a feedback sheet.
  */
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { font, size, space, useTheme } from '../ui/theme';
+import { StatusBar } from 'expo-status-bar';
+import { board, font, radius, size, space, ThemeContext, useTheme } from '../ui/theme';
+import { useThemeColor } from '../ui/themeColor';
+import { useLayout } from '../ui/layout';
+import { GameTable, type SeatInfo } from '../ui/GameTable';
+import { ROBOT_AVATAR } from '../ui/Avatar';
 import { Header } from '../ui/Header';
 import { Coach, type CoachTone } from '../ui/Coach';
 import { Btn, Choice, Rich, Progress as Bar, Title } from '../ui/kit';
 import { AuctionView, BidBox, CallText, CardHand, HandView } from '../ui/bridge';
-import { Table, cardIn } from '../ui/Table';
+import { Table } from '../ui/Table';
 import type { Session, SessionItem, SessionStep } from '../session';
-import type { AuctionDisplay, DealDiagram, TableStep, Seat } from '../content/types';
+import type { AuctionDisplay, DealDiagram, Seat } from '../content/types';
 import { parseHand, parseCard, cardId, sameCard, normCall, nextSeat, SEATS, type Card } from '../engine/cards';
-import { t, callText, cardText } from '../i18n';
+import { t, callText, cardText, seatName } from '../i18n';
 import { cue } from '../ui/feedback';
 import { useProgress } from '../progress';
 
@@ -46,7 +51,7 @@ function answerText(step: SessionStep): string {
 }
 
 export function Player({ session, onExit, onDone }: { session: Session; onExit: (partial: SessionResult) => void; onDone: (r: SessionResult) => void }) {
-  const c = useTheme();
+  const page = useTheme();
   const insets = useSafeAreaInsets();
   const { p } = useProgress();
   const [i, setI] = useState(0);
@@ -84,13 +89,20 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
 
 
   const onTable = !!item.onTable;
+  // at the table the screen turns to the game's blue board, like Play; questions stay on the page colours
+  const c = onTable ? board : page;
+  useThemeColor(c.bg);
   const tableNeedsAction = onTable && (step.kind === 'bid' || step.kind === 'pickcard' || (step.kind === 'table' && !!step.expect));
   const showContinue = (step.kind === 'teach' || (onTable && (!tableNeedsAction || ready))) && !fb;
   const progress = (i + (showContinue || fb ? 1 : 0)) / session.items.length;
   const answeredQuiz = answers.current.length;
   const headerSub = onTable ? t('player.atTable') : quizTotal ? t('player.answered', { n: answeredQuiz, total: quizTotal }) : '';
 
+  const continueBtn = <Btn title={t('common.continue')} onPress={next} />;
+
   return (
+    <ThemeContext.Provider value={c}>
+    {onTable ? <StatusBar style="dark" /> : null}
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Header onClose={() => onExit(result())}>
         <View style={{ gap: 6, paddingRight: 8 }}>
@@ -101,25 +113,27 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
           </Text>
         </View>
       </Header>
+      {onTable ? (
+        // one table for every step in a row, so cards already on it stay put and only new ones slide in
+        <TableStage stepKey={i} step={step} onRecord={record} onCue={(ok) => cue(ok ? 'right' : 'wrong', p)} onReady={() => setReady(true)} footer={showContinue ? continueBtn : null} />
+      ) : (
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 200, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-        {onTable ? (
-          <TableStage key={i} step={step} onRecord={record} onCue={(ok) => cue(ok ? 'right' : 'wrong', p)} onReady={() => setReady(true)} />
-        ) : (
           <>
             {item.tag || step.kind !== 'teach' ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? t('player.question')}</Text> : null}
             <QuizStep key={i} step={step} feedback={fb} onAnswer={submitQuiz} />
           </>
-        )}
       </ScrollView>
-      {showContinue ? (
+      )}
+      {showContinue && !onTable ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 16 + insets.bottom, backgroundColor: c.bg }}>
           <View style={{ maxWidth: space.maxContent - 32, width: '100%', alignSelf: 'center' }}>
-            <Btn title={t('common.continue')} onPress={next} />
+            {continueBtn}
           </View>
         </View>
       ) : null}
       <FeedbackSheet fb={fb} onNext={next} bottom={insets.bottom} />
     </View>
+    </ThemeContext.Provider>
   );
 }
 
@@ -145,112 +159,250 @@ function diagramHands(d?: DealDiagram, hand?: string): Partial<Record<Seat, stri
   return h;
 }
 
-const TONE: Record<'idle' | 'wrong' | 'right', CoachTone> = { idle: 'neutral', wrong: 'nudge', right: 'good' };
+type Phase = 'idle' | 'wrong' | 'right';
+const TONE: Record<Phase, CoachTone> = { idle: 'neutral', wrong: 'nudge', right: 'good' };
 
-function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onRecord: (ok: boolean) => void; onCue: (ok: boolean) => void; onReady: () => void }) {
-  const c = useTheme();
-  const [state, setState] = useState<'idle' | 'wrong' | 'right'>('idle');
-  const [tries, setTries] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
+/** A face-down hand only needs its size; these stand in for the cards nobody can see. */
+const BACK: Card = parseCard('S2');
+const backs = (n: number): Card[] => Array.from({ length: Math.max(0, n) }, () => BACK);
+const cardsOf = (h?: string): Card[] | null => {
+  if (h === undefined) return null;
+  try {
+    return parseHand(h);
+  } catch {
+    return null;
+  }
+};
 
-  const attempt = (ok: boolean, pick: string, graded: boolean) => {
-    if (state === 'right') return;
-    setPicked(pick);
-    if (graded && tries === 0) onRecord(ok);
-    onCue(ok);
-    setTries((n) => n + 1);
-    if (ok) {
-      setState('right');
-      onReady();
-    } else setState('wrong');
-  };
+/** Everything a step puts on the table, whatever kind of step it is. */
+interface Scene {
+  title?: string;
+  coach: string;
+  tone: CoachTone;
+  hands: Partial<Record<Seat, string>>;
+  hidden?: Partial<Record<Seat, number>>;
+  trick: { seat: Seat; card: string }[];
+  bids: Partial<Record<Seat, string>>;
+  center: string[];
+  highlight?: Seat[];
+  auction?: AuctionDisplay;
+  caption?: string;
+  /** cards the learner may tap, and whether the tapped card is played to the trick */
+  cardOk?: (cd: Card) => boolean;
+  plays?: boolean;
+  seatOk?: Seat[];
+  callOk?: string[];
+  glowCall?: string;
+  graded: boolean;
+}
 
-  // ---- teach: the coach explains with the table as the picture
+function sceneFor(step: SessionStep, state: Phase, picked: string | null): Scene | null {
+  const tone = TONE[state];
   if (step.kind === 'teach') {
-    const a = step.auction;
-    return (
-      <View>
-        <Coach title={step.title} text={step.body + (step.tip ? `\n\n**${t('player.remember')}** ${step.tip}` : '')} />
-        <Table hands={diagramHands(step.diagram, step.hand)} bids={lastBids(a)} contract={step.diagram?.contract} centerNote={step.diagram?.lead} compactSides />
-        {a && a.calls.length > 3 ? <AuctionView a={a} /> : null}
-        {step.diagram?.caption ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 8 }}>{step.diagram.caption}</Text> : null}
-      </View>
-    );
+    const d = step.diagram;
+    return {
+      title: step.title,
+      coach: step.body + (step.tip ? `\n\n**${t('player.remember')}** ${step.tip}` : ''),
+      tone: 'neutral',
+      hands: diagramHands(d, step.hand),
+      trick: [],
+      bids: lastBids(step.auction),
+      center: [d?.contract, d?.lead].filter((x): x is string => !!x),
+      auction: step.auction,
+      caption: d?.caption,
+      graded: false,
+    };
   }
-
-  // ---- scripted table moment
   if (step.kind === 'table') {
-    const ts = step as TableStep;
-    const exp = ts.expect;
-    const glowSeats = state === 'wrong' && exp?.type === 'seat' ? exp.seats : ts.highlight;
-    const coach = state === 'right' ? ts.after ?? t('player.thatsIt') : state === 'wrong' ? ts.hint ?? t('player.glowing') : ts.coach;
-    return (
-      <View>
-        <Coach text={coach} tone={TONE[state]} />
-        <Table
-          hands={ts.hands}
-          hidden={ts.hidden}
-          trick={ts.trick}
-          bids={ts.bids}
-          contract={ts.contract}
-          highlight={glowSeats}
-          onSeat={exp?.type === 'seat' ? (s) => attempt(exp.seats.includes(s), s, false) : undefined}
-          onCard={exp?.type === 'card' ? (_s, cd) => attempt(cardIn(exp.cards, cd), cardId(cd), false) : undefined}
-          isEnabled={exp?.type === 'card' ? () => state !== 'right' : () => false}
-          ringFor={(_s, cd) => (exp?.type === 'card' && (state === 'wrong' || state === 'right') && cardIn(exp.cards, cd) ? c.accent : picked === cardId(cd) && state === 'wrong' ? c.bad : undefined)}
-          compactSides
-        />
-        {exp?.type === 'bid' ? (
-          <View style={{ marginTop: 14 }}>
-            <BidBox key={state} onBid={(call) => attempt(exp.calls.map(normCall).includes(normCall(call)), call, false)} glow={state === 'wrong' ? normCall(exp.calls[0]) : undefined} />
-          </View>
-        ) : null}
-      </View>
-    );
+    const exp = step.expect;
+    const coach = state === 'right' ? step.after ?? t('player.thatsIt') : state === 'wrong' ? step.hint ?? t('player.glowing') : step.coach;
+    return {
+      coach,
+      tone,
+      hands: step.hands ?? {},
+      hidden: step.hidden ?? {},
+      trick: step.trick ?? [],
+      bids: step.bids ?? {},
+      center: step.contract ? [step.contract] : [],
+      highlight: exp?.type === 'seat' && state !== 'idle' ? (state === 'wrong' ? exp.seats : [picked as Seat]) : step.highlight,
+      cardOk: exp?.type === 'card' ? (cd) => exp.cards.some((x) => sameCard(parseCard(x), cd)) : undefined,
+      plays: exp?.type === 'card' && !!exp.play,
+      seatOk: exp?.type === 'seat' ? exp.seats : undefined,
+      callOk: exp?.type === 'bid' ? exp.calls : undefined,
+      glowCall: exp?.type === 'bid' && state === 'wrong' ? normCall(exp.calls[0]) : undefined,
+      graded: false,
+    };
   }
-
-  // ---- make a call, in your seat
   if (step.kind === 'bid') {
-    const ok = [step.answer, ...(step.accept ?? [])].map(normCall);
     const coach = state === 'right' ? `**${callText(picked!)}.** ${step.explain}` : state === 'wrong' ? `${t('player.lookAgain')} ${step.explain}\n\n${t('player.tapCall')}` : step.prompt;
-    return (
-      <View>
-        <Coach text={coach} tone={TONE[state]} />
-        <Table hands={{ S: step.hand }} hidden={{ N: 13, E: 13, W: 13 }} bids={lastBids(step.auction)} />
-        {step.auction && step.auction.calls.length > 3 ? <AuctionView a={step.auction} /> : null}
-        {state !== 'right' ? (
-          <View style={{ marginTop: 14 }}>
-            <BidBox key={state} auction={step.auction} glow={state === 'wrong' ? normCall(step.answer) : undefined} onBid={(call) => attempt(ok.includes(normCall(call)), call, true)} />
-          </View>
-        ) : null}
-      </View>
-    );
+    return {
+      coach,
+      tone,
+      hands: { S: step.hand },
+      hidden: { N: 13, E: 13, W: 13 },
+      trick: [],
+      bids: lastBids(step.auction),
+      center: [],
+      auction: step.auction,
+      callOk: [step.answer, ...(step.accept ?? [])],
+      glowCall: state === 'wrong' ? normCall(step.answer) : undefined,
+      graded: true,
+    };
   }
-
-  // ---- play a card, in your seat
   if (step.kind === 'pickcard') {
     const ok = [step.answer, ...(step.accept ?? [])].map(parseCard);
-    const isOk = (cd: Card) => ok.some((o) => sameCard(o, cd));
+    const coach = state === 'right' ? `**${cardText(parseCard(picked!))}.** ${step.explain}` : state === 'wrong' ? `${t('player.lookAgain')} ${step.explain}\n\n${t('player.tapCardGlow')}` : step.prompt;
     const hands = diagramHands(step.diagram);
     hands.S = step.hand;
-    const coach = state === 'right' ? `**${cardText(parseCard(picked!))}.** ${step.explain}` : state === 'wrong' ? `${t('player.lookAgain')} ${step.explain}\n\n${t('player.tapCardGlow')}` : step.prompt;
-    return (
-      <View>
-        <Coach text={coach} tone={TONE[state]} />
-        <Table
-          hands={hands}
-          contract={step.diagram?.contract}
-          centerNote={step.diagram?.lead}
-          bids={lastBids(step.auction)}
-          onCard={(seat, cd) => seat === 'S' && attempt(isOk(cd), cardId(cd), true)}
-          isEnabled={(seat) => seat === 'S' && state !== 'right'}
-          ringFor={(seat, cd) => (seat === 'S' && state !== 'idle' && isOk(cd) ? (state === 'right' ? c.good : c.accent) : seat === 'S' && state === 'wrong' && picked === cardId(cd) ? c.bad : undefined)}
-          compactSides
-        />
-      </View>
-    );
+    return {
+      coach,
+      tone,
+      hands,
+      trick: step.trick ?? [],
+      bids: lastBids(step.auction),
+      center: [step.diagram?.contract, step.diagram?.lead].filter((x): x is string => !!x),
+      cardOk: (cd) => ok.some((o) => sameCard(o, cd)),
+      plays: true,
+      graded: true,
+    };
   }
   return null; // only teach, table, bid and pickcard steps are ever placed on the table (see session.ts)
+}
+
+/**
+ * The lesson table: the game's own table (blue board, seat chips, fanned hands, cards that slide into the trick),
+ * with the lesson's note beside it. Tap the seat, card or call the note asks for; a wrong tap shows a hint and the
+ * right answer glows. A card you play is the card that goes to the trick.
+ */
+function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepKey: number; step: SessionStep; onRecord: (ok: boolean) => void; onCue: (ok: boolean) => void; onReady: () => void; footer: ReactNode }) {
+  const c = useTheme();
+  const { p } = useProgress();
+  const { wide, height } = useLayout();
+  const insets = useSafeAreaInsets();
+  // the table stays mounted from step to step; the step's own state starts afresh whenever the step changes
+  const fresh = { k: stepKey, state: 'idle' as Phase, tries: 0, picked: null as string | null };
+  const [st, setSt] = useState(fresh);
+  const cur = st.k === stepKey ? st : fresh;
+  const { state, picked } = cur;
+  const sc = sceneFor(step, state, picked);
+  if (!sc) return null;
+
+  const attempt = (ok: boolean, pick: string) => {
+    if (state === 'right') return;
+    if (sc.graded && cur.tries === 0) onRecord(ok);
+    onCue(ok);
+    setSt({ k: stepKey, state: ok ? 'right' : 'wrong', tries: cur.tries + 1, picked: pick });
+    if (ok) onReady();
+  };
+
+  // ---- what lies on the table
+  const south = cardsOf(sc.hands.S);
+  const shown = SEATS.some((s) => sc.hands[s] !== undefined || sc.hidden?.[s]) || Object.keys(sc.bids).length > 0 || sc.trick.length > 0 || sc.center.length > 0 || !!sc.seatOk || !!sc.highlight;
+  const hands = {} as Record<Seat, Card[]>;
+  const faceUp: Partial<Record<Seat, boolean>> = {};
+  for (const s of SEATS) {
+    const cs = cardsOf(sc.hands[s]);
+    if (cs) {
+      hands[s] = cs;
+      faceUp[s] = true;
+      continue;
+    }
+    // a scripted step says exactly how many cards each hidden hand holds; otherwise the others hold as many as you
+    // (one fewer for a seat that has already played to this trick), or a full hand while the auction is on
+    const played = sc.trick.some((x) => x.seat === s) ? 1 : 0;
+    const n = sc.hidden ? sc.hidden[s] ?? 0 : south ? south.length - played : Object.keys(sc.bids).length ? 13 : 0;
+    hands[s] = backs(n);
+    faceUp[s] = false;
+  }
+  // the call you made goes on the table in front of you
+  const bids = sc.callOk && state === 'right' && picked ? { ...sc.bids, S: picked } : sc.bids;
+  let trick = sc.trick.map((x) => ({ seat: x.seat, card: parseCard(x.card) }));
+  // the card you chose goes to the trick: the next step carries on from that same card
+  if (sc.plays && state === 'right' && picked) {
+    const pc = parseCard(picked);
+    hands.S = hands.S.filter((x) => !sameCard(x, pc));
+    trick = [...trick, { seat: 'S', card: pc }];
+  }
+  const canTap = !!sc.cardOk && state !== 'right';
+  const ringFor = (seat: Seat, cd: Card): string | undefined => {
+    if (seat !== 'S' || !sc.cardOk) return undefined;
+    const id = cardId(cd);
+    if (state === 'wrong' && sc.cardOk(cd)) return c.cardBack;
+    if (state === 'wrong' && picked === id) return c.bad;
+    if (state === 'right' && !sc.plays && picked === id) return c.good;
+    return undefined;
+  };
+  const name: Record<Seat, string> = { S: t('seat.you'), N: t('table.partner'), E: seatName('E'), W: seatName('W') };
+  const seats = Object.fromEntries(SEATS.map((s) => [s, { name: name[s], avatar: s === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[s] }])) as Record<Seat, SeatInfo>;
+  const center = sc.center.length ? (
+    <View style={{ backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: radius.chip, paddingHorizontal: 14, paddingVertical: 6, alignItems: 'center' }}>
+      {sc.center.map((line, k) => (
+        <Text key={k} style={{ fontFamily: k ? font.regular : font.semibold, fontSize: size.small, color: c.tableInk }}>
+          {line}
+        </Text>
+      ))}
+    </View>
+  ) : undefined;
+
+  const table = shown ? (
+    <View style={{ flex: 1, minHeight: wide ? 420 : 330 }}>
+      <GameTable
+        hands={hands}
+        faceUp={faceUp}
+        seats={seats}
+        trick={trick}
+        keepTrick
+        // a seat tapped as the trick's winner: its card gets the winner's ring
+        winner={sc.seatOk && state === 'right' && trick.length === 4 ? (picked as Seat) : null}
+        highlight={sc.highlight}
+        bids={bids}
+        center={center}
+        active={canTap ? 'S' : null}
+        // your chip turns navy while the table waits for your card or call, as in the game
+        turn={(sc.cardOk || sc.callOk) && state !== 'right' ? 'S' : null}
+        onCard={canTap ? (seat, cd) => seat === 'S' && attempt(sc.cardOk!(cd), cardId(cd)) : undefined}
+        onSeat={sc.seatOk && state !== 'right' ? (s) => attempt(sc.seatOk!.includes(s), s) : undefined}
+        ringFor={sc.cardOk ? ringFor : undefined}
+      />
+    </View>
+  ) : null;
+
+  const note = <Coach title={sc.title} text={sc.coach} tone={sc.tone} compact={!wide} />;
+  const extras = (
+    <>
+      {sc.auction && sc.auction.calls.length > 3 ? <AuctionView a={sc.auction} /> : null}
+      {sc.caption ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{sc.caption}</Text> : null}
+      {sc.callOk && state !== 'right' ? (
+        <BidBox key={`${stepKey}-${state}`} auction={sc.auction} glow={sc.glowCall} onBid={(call) => attempt(sc.callOk!.map(normCall).includes(normCall(call)), call)} />
+      ) : null}
+    </>
+  );
+
+  // wide screens: the note, the bidding box and Continue in a column beside the table
+  if (wide)
+    return (
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <ScrollView style={{ width: 440, flexGrow: 0 }} contentContainerStyle={{ padding: 20, paddingBottom: 20 + insets.bottom, gap: 12, flexGrow: 1, justifyContent: table ? 'flex-start' : 'center' }}>
+          {note}
+          {extras}
+          {footer}
+        </ScrollView>
+        {table ?? <View style={{ flex: 1 }} />}
+      </View>
+    );
+  // phones and tablets: the note on top, the table in the middle, the bidding box and Continue under it
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flexGrow: 0, maxHeight: table ? height * 0.36 : undefined }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
+        {note}
+      </ScrollView>
+      {table ?? <View style={{ flex: 1 }} />}
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 10, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
+        {extras}
+        {footer}
+      </View>
+    </View>
+  );
 }
 
 /* ------------------------------------------------------------------ */

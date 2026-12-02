@@ -14,6 +14,7 @@ import { Avatar } from './Avatar';
 import { useLayout } from './layout';
 import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText } from '../i18n';
+import { CallText } from './bridge';
 
 export interface SeatInfo {
   name: string;
@@ -44,6 +45,14 @@ export interface GameTableProps {
   aboveHand?: ReactNode;
   /** keep a finished trick on the table (the review steps through tricks; nothing sweeps away) */
   keepTrick?: boolean;
+  /** lessons: seats that glow */
+  highlight?: Seat[];
+  /** lessons: tap a seat chip */
+  onSeat?: (s: Seat) => void;
+  /** lessons: each seat's latest call, laid on the table in front of that seat while no trick is out */
+  bids?: Partial<Record<Seat, string>>;
+  /** lessons: a ring around a card in a hand (the card to find, or a wrong pick) */
+  ringFor?: (seat: Seat, c: Card) => string | undefined;
 }
 
 const native = Platform.OS !== 'web';
@@ -123,8 +132,8 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
  * A card in a fan. Glides to its new spot when the hand closes up; lifts under the finger or pointer.
  * `onPick` is the table's one stable handler (only passed while the card can be played), so an unchanged card skips re-rendering.
  */
-type FanCardProps = { card: Card; seat: Seat; x: number; y: number; rot: number; w: number; h: number; z: number; onPick?: (seat: Seat, c: Card) => void; dim?: boolean; inline?: boolean; raised?: boolean };
-const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, dim, inline, raised }: FanCardProps) {
+type FanCardProps = { card: Card; seat: Seat; x: number; y: number; rot: number; w: number; h: number; z: number; onPick?: (seat: Seat, c: Card) => void; dim?: boolean; inline?: boolean; raised?: boolean; ring?: string };
+const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, dim, inline, raised, ring }: FanCardProps) {
   const onPress = onPick ? () => onPick(seat, card) : undefined;
   const ax = useRef(new Animated.Value(x)).current;
   const lift = useRef(new Animated.Value(0)).current;
@@ -151,17 +160,18 @@ const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, 
         disabled={!onPress}
         accessibilityRole="button"
         accessibilityLabel={cardSpoken(card)}
+        testID={`card-${cardId(card)}`}
         onPressIn={() => onPress && raise(true)}
         onPressOut={() => raise(false)}
         onHoverIn={() => onPress && raise(true)}
         onHoverOut={() => raise(false)}
       >
-        <PlayingCard card={card} w={w} h={h} dim={dim} inline={inline} />
+        <PlayingCard card={card} w={w} h={h} dim={dim} inline={inline} ring={ring} />
       </Pressable>
     </Animated.View>
   );
 }, (a: FanCardProps, b: FanCardProps) =>
-  sameCard(a.card, b.card) && a.seat === b.seat && a.x === b.x && a.y === b.y && a.rot === b.rot && a.w === b.w && a.h === b.h && a.z === b.z && a.onPick === b.onPick && a.dim === b.dim && a.inline === b.inline && a.raised === b.raised);
+  sameCard(a.card, b.card) && a.seat === b.seat && a.x === b.x && a.y === b.y && a.rot === b.rot && a.w === b.w && a.h === b.h && a.z === b.z && a.onPick === b.onPick && a.dim === b.dim && a.inline === b.inline && a.raised === b.raised && a.ring === b.ring);
 
 /**
  * A card in the trick. On arrival it slides from where it came from (your fan, dummy, or an
@@ -210,9 +220,12 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
   a.from.x === b.from.x && a.from.y === b.from.y && a.from.w === b.from.w && a.to.x === b.to.x && a.to.y === b.to.y &&
   (a.sweep && b.sweep ? a.sweep.x === b.sweep.x && a.sweep.y === b.sweep.y : !a.sweep === !b.sweep));
 
-function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
+/** What a lesson adds to a seat chip: a glow and a tap. */
+type ChipExtra = { glow?: boolean; onPress?: () => void; label?: string; testID?: string };
+
+function SeatChip({ info, turn, glow, onPress, label, testID }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
   const c = useTheme();
-  return (
+  const chip = (
     <View
       style={{
         flexDirection: 'row',
@@ -221,10 +234,13 @@ function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
         // on the blue board: whoever's turn it is shows navy, the others soft white
         backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.55)',
         borderRadius: radius.chip,
-        borderWidth: 0,
-        paddingVertical: 4,
-        paddingLeft: info.avatar ? 4 : 12,
-        paddingRight: 12,
+        // a lesson's glowing seat: solid white with a navy ring (the border is always there, so a glow never shifts the chip)
+        ...(glow ? { backgroundColor: '#FFFFFF' } : null),
+        borderWidth: 3,
+        borderColor: glow ? c.cardBack : 'transparent',
+        paddingVertical: 1,
+        paddingLeft: info.avatar ? 1 : 9,
+        paddingRight: 9,
       }}
     >
       {info.avatar ? <Avatar seed={info.avatar} size={26} /> : null}
@@ -235,6 +251,12 @@ function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
         <Text style={{ fontFamily: font.number, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk, opacity: 0.75 }}>{info.tricks}</Text>
       ) : null}
     </View>
+  );
+  if (!onPress) return chip;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label ?? info.name} testID={testID} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+      {chip}
+    </Pressable>
   );
 }
 
@@ -290,6 +312,12 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
 
   const order = (p.trump && TRUMP_ORDER[p.trump]) || FAN_ORDER;
   const sorted = (cs: Card[]) => order.flatMap((s) => suitCards(cs, s));
+  const chip = (seat: Seat): ChipExtra => ({
+    glow: !!p.highlight?.includes(seat),
+    onPress: p.onSeat ? () => p.onSeat!(seat) : undefined,
+    label: p.seats[seat].name,
+    testID: `seat-${seat}`,
+  });
 
   /** A fanned hand across the full table width. `top` is where the fan sits in table coordinates. */
   const fan = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number, top: number, arc: boolean) => {
@@ -328,6 +356,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
               dim={!!mine && !legal}
               raised={mixed && legal}
               onPick={mine && legal ? pick : undefined}
+              ring={p.ringFor?.(seat, cd)}
             />
           );
         })}
@@ -356,7 +385,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
           seen.set(cardId(cd), { x: left, y: top + ys[i], w: cw });
           const legal = p.isLegal ? p.isLegal(seat, cd) : true;
           return (
-            <FanCard key={cardId(cd)} card={cd} x={seat === 'E' ? left + sideCw - cw : left} y={top + ys[i]} rot={0} w={cw} h={ch} z={i} inline seat={seat} dim={!!mine && !legal} onPick={mine && legal ? pick : undefined} />
+            <FanCard key={cardId(cd)} card={cd} x={seat === 'E' ? left + sideCw - cw : left} y={top + ys[i]} rot={0} w={cw} h={ch} z={i} inline seat={seat} dim={!!mine && !legal} onPick={mine && legal ? pick : undefined} ring={p.ringFor?.(seat, cd)} />
           );
         })}
       </View>
@@ -425,11 +454,11 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       {/* North: dummy face up once it's down, otherwise backs */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
         {p.faceUp.N ? fan('N', p.hands.N, dW, dH, W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
-        {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} />}
+        {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
       </View>
       {short ? (
         <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: 12, top: nTop + 4, zIndex: 30 }}>
-          <SeatChip info={p.seats.N} turn={p.turn === 'N'} />
+          <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
         </View>
       ) : null}
 
@@ -441,25 +470,36 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         {p.faceUp.W ? null : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
       <View style={{ position: 'absolute', left: short ? 12 + (p.faceUp.W ? sideCw : small.h * 0.75) + 8 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
-        <SeatChip info={p.seats.W} turn={p.turn === 'W'} />
+        <SeatChip info={p.seats.W} turn={p.turn === 'W'} {...chip('W')} />
       </View>
       <View style={{ position: 'absolute', right: 12, top: H * 0.24, alignItems: 'flex-end' }}>
         {p.faceUp.E ? null : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
       <View style={{ position: 'absolute', right: short ? 12 + (p.faceUp.E ? sideCw : small.h * 0.75) + 8 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
-        <SeatChip info={p.seats.E} turn={p.turn === 'E'} />
+        <SeatChip info={p.seats.E} turn={p.turn === 'E'} {...chip('E')} />
       </View>
 
       {p.trick.length === 0 && p.center ? <View style={{ position: 'absolute', left: 0, right: 0, top: H / 2 - 40, alignItems: 'center' }}>{p.center}</View> : null}
 
+      {/* lessons: each seat's latest call lies on the table in front of that seat, where its card would go */}
+      {p.trick.length === 0 && p.bids
+        ? SEATS.filter((s) => p.bids![s] && p.bids![s] !== '?').map((s) => (
+            <View key={`bid-${s}`} pointerEvents="none" style={{ position: 'absolute', left: pos[s].x + tw / 2 - 60, top: pos[s].y + th / 2 - 18, width: 120, alignItems: 'center' }}>
+              <View style={{ backgroundColor: '#FFFFFF', borderRadius: radius.chip, paddingHorizontal: 14, paddingVertical: 5, minWidth: 52, alignItems: 'center' }}>
+                <CallText call={p.bids![s]!} size={size.body} />
+              </View>
+            </View>
+          ))
+        : null}
+
       {/* You */}
       {short ? (
         <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: 12, bottom: bottom + sFanH * 0.35, zIndex: 30 }}>
-          <SeatChip info={p.seats.S} turn={p.turn === 'S'} />
+          <SeatChip info={p.seats.S} turn={p.turn === 'S'} {...chip('S')} />
         </View>
       ) : null}
       <View style={{ position: 'absolute', bottom, left: 0, right: 0, alignItems: 'center', gap: 4 }}>
-        {short ? null : <SeatChip info={p.seats.S} turn={p.turn === 'S'} />}
+        {short ? null : <SeatChip info={p.seats.S} turn={p.turn === 'S'} {...chip('S')} />}
         {p.faceUp.S !== false ? fan('S', p.hands.S, big.w, big.h, short ? W - 300 : W - 24, H - bottom - sFanH, true) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
       </View>
 
@@ -509,6 +549,10 @@ function sameTable(a: GameTableProps, b: GameTableProps) {
     a.aboveHand === b.aboveHand &&
     a.onCard === b.onCard &&
     a.isLegal === b.isLegal &&
+    a.onSeat === b.onSeat &&
+    a.ringFor === b.ringFor &&
+    (a.highlight ?? []).join() === (b.highlight ?? []).join() &&
+    SEATS.every((s) => a.bids?.[s] === b.bids?.[s]) &&
     sameCards(
       a.trick.map((t) => t.card),
       b.trick.map((t) => t.card),
