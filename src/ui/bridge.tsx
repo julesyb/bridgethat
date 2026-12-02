@@ -63,7 +63,7 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
  * `large`: the bidding-screen version. It carries the board facts in its top band (board, dealer, vulnerability),
  * marks the dealer, shows vulnerable seats in red as on a real board, and leaves an outlined slot where your call goes.
  */
-export function AuctionView({ a, large, board, vul }: { a: AuctionDisplay; large?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both' }) {
+export function AuctionView({ a, large, board, vul, explain = false }: { a: AuctionDisplay; large?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const names: Record<string, string> = { W: 'West', N: 'North', E: 'East', S: 'South' };
@@ -73,7 +73,6 @@ export function AuctionView({ a, large, board, vul }: { a: AuctionDisplay; large
   for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
   const isVul = (seat: string) => vul === 'Both' || (vul === 'NS' && (seat === 'N' || seat === 'S')) || (vul === 'EW' && (seat === 'E' || seat === 'W'));
   const callSize = large ? size.heading + 3 : 17;
-  const [explain, setExplain] = useState(false);
   return (
     <View style={{ backgroundColor: c.surface, borderRadius: 16, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? 10 : 6, borderBottomWidth: explain ? 0 : 1, borderBottomColor: c.line }}>
@@ -81,27 +80,24 @@ export function AuctionView({ a, large, board, vul }: { a: AuctionDisplay; large
           const red = large && isVul(seat);
           return (
             <View key={seat} style={{ flex: 1, alignItems: 'center' }}>
-              <View style={{ alignItems: 'center', paddingBottom: 3, borderBottomWidth: red ? 3 : 0, borderBottomColor: c.heart }}>
+              {/* every seat gets the same slots, so names, red lines and labels line up across the row */}
+              <View style={{ height: large ? 34 : 22, justifyContent: 'center', paddingHorizontal: 2, borderBottomWidth: large ? 3 : 0, borderBottomColor: red ? c.heart : 'transparent' }}>
                 {large && seat === 'S' ? (
-                  <View style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2 }}>
+                  <View style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingHorizontal: 12, height: 26, justifyContent: 'center' }}>
                     <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>You</Text>
                   </View>
                 ) : (
                   <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === 'S' ? c.ink : c.inkSoft }}>{names[seat]}</Text>
                 )}
-                {large && seat === a.dealer ? <Text accessibilityLabel="Dealer" style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 1 }}>Dealer</Text> : null}
               </View>
+              {large ? (
+                <View style={{ height: 20, justifyContent: 'center', marginTop: 4 }}>
+                  {seat === a.dealer ? <Text accessibilityLabel="Dealer" style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>Dealer</Text> : null}
+                </View>
+              ) : null}
             </View>
           );
         })}
-        {large && board !== undefined ? (
-          // a phone has no hover: tap for what the marks mean
-          <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? 'Hide explanation' : 'What do the marks mean?'} style={{ width: 44, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: c.inkSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 13, color: c.inkSoft }}>{explain ? '\u00d7' : 'i'}</Text>
-            </View>
-          </Pressable>
-        ) : null}
       </View>
       {large && explain ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: c.line }}>
@@ -128,7 +124,6 @@ export function AuctionView({ a, large, board, vul }: { a: AuctionDisplay; large
                 )}
               </View>
             ))}
-            {large && board !== undefined ? <View style={{ width: 44 }} /> : null}
           </View>
         ))}
       </View>

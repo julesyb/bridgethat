@@ -3,7 +3,7 @@
  * When the bidding ends, the contract decides who declares: your side (you play it) or theirs (you defend).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
 import { AuctionView, BidBox } from '../ui/bridge';
@@ -45,6 +45,7 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
   const { short, big, huge, height } = useLayout();
   const { p } = useProgress();
   const [a, setA] = useState<Auction>({ dealer: dealerFor(fresh.board), calls: [] });
+  const [explain, setExplain] = useState(false);
   const over = auctionOver(a);
   const turn = toCall(a);
   const myTurn = !over && turn === 'S';
@@ -77,7 +78,13 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
         <View>
-          <HomeButton onPress={onExit} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <HomeButton onPress={onExit} />
+            {/* a phone has no hover: tap for what Dealer and the red lines mean */}
+            <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? 'Hide explanation' : 'What do the marks mean?'} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.chip, backgroundColor: explain ? c.cardBack : 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: explain ? '#FFFFFF' : c.ink }}>i</Text>
+            </Pressable>
+          </View>
         </View>
         <View style={{ flex: 1, alignItems: 'center' }}>
 
@@ -92,7 +99,7 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page, paddingTop: short ? 2 : 8, paddingBottom: (short ? 4 : 16) + insets.bottom }}>
         <View style={{ width: '100%', maxWidth: short ? 980 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 12, flexDirection: short ? 'row' : 'column', alignItems: short ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: short ? 1 : undefined }}>
-            <AuctionView large board={fresh.board} vul={v} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <AuctionView large board={fresh.board} vul={v} explain={explain} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Coach would bid {hint!.call === 'P' ? 'Pass' : hint!.call === 'X' ? 'Dbl' : hint!.call.replace(/[CDHS]$/, (m) => SUIT_SYMBOL[m as 'S'])}</Text>
@@ -155,7 +162,7 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
                   </FadeIn>
                 ) : null}
               </View>
-              <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12}>
+              <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
                 <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
                   <BidBox large key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
                 </View>
