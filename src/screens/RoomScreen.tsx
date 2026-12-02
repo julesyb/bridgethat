@@ -13,6 +13,7 @@ import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { shareOrCopy } from '../ui/share';
+import { SITE } from '../site';
 import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
 import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../net/table';
@@ -176,6 +177,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
         exitLabel={t('room.leave')}
         waiting={over ? t(contractOf(table.auction) ? 'room.playBegins' : 'room.nextBoard') : undefined}
         notice={notice}
+        who={Object.fromEntries(SEAT_ORDER.filter((s) => s !== mySeat).map((s) => [s, table.seats?.[s]?.name ?? t('room.robot')]))}
       />
     );
   }
@@ -186,7 +188,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
     // guests sit West, East, then North in the order they join; seats past the invite count are robots
     const invited = (seat: Seat) => (['W', 'E', 'N'] as Seat[]).indexOf(seat) < (host ? expect : 3);
     const share = async () => {
-      const r = await shareOrCopy(t('room.shareText', { url: `https://bridgethat.app/r/${code}`, code }));
+      const r = await shareOrCopy(t('room.shareText', { url: `${SITE}/r/${code}`, code }));
       if (r === 'copied') setNote(t('room.copied'));
     };
     return (
@@ -257,7 +259,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
     else send({ t: 'play', seat, card, from: me.id });
   };
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
-  const nameOf = (seat: Seat) => (seat === mySeat ? t('seat.you') : seats?.[seat] ? `${seatName(seat)[0]} · ${seats[seat]!.name}` : seatName(seat));
+  // every seat says where it is and who is in it: West · Amy, North · Computer, You
+  const nameOf = (seat: Seat) => (seat === mySeat ? t('seat.you') : `${seatName(seat)} · ${seats?.[seat] ? seats[seat]!.name : t('room.robot')}`);
   const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
   // your own hand, every hand you play from (as declarer you play dummy; if the computer declares and you are
   // dummy, you play both), and dummy for everyone once the opening lead is made

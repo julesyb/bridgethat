@@ -66,7 +66,8 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
  */
 /** `you`: the seat marked You in the large view (South unless a live room seats you elsewhere; null marks nobody). */
 /** `dense`: the large view with tighter spacing, for a small phone held sideways. */
-export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S' }: { a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
+/** `who`: a second line under a seat's name, saying who sits there (a friend's name, or Computer) at a live table. */
+export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who }: { who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const names: Record<string, string> = { W: seatName('W'), N: seatName('N'), E: seatName('E'), S: seatName('S') };
@@ -93,9 +94,16 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
                   <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === (you ?? 'S') ? c.ink : c.inkSoft }}>{names[seat]}</Text>
                 )}
               </View>
+              {large && who ? (
+                <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2, maxWidth: '96%' }}>{who[seat] ?? ' '}</Text>
+              ) : null}
               {large ? (
-                <View style={{ height: dense ? 16 : 20, justifyContent: 'center', marginTop: dense ? 1 : 4 }}>
-                  {seat === a.dealer ? <Text accessibilityLabel={t('seat.dealer')} style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('seat.dealer')}</Text> : null}
+                <View style={{ height: dense ? 18 : 22, justifyContent: 'center', marginTop: dense ? 1 : 4 }}>
+                  {seat === a.dealer ? (
+                    <View accessibilityLabel={t('seat.dealer')} style={{ backgroundColor: c.surfaceAlt, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.ink }}>{t('seat.dealer')}</Text>
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
             </View>

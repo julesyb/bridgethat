@@ -8,7 +8,7 @@ import { font, size, useTheme } from '../ui/theme';
 import { useProgress, type ThemePref, type Progress } from '../progress';
 import { LANGS, getLang, t, type Lang } from '../i18n';
 
-const SITE = 'https://bridgethat.app';
+import { SITE } from '../site';
 
 function Label({ label, sub }: { label: string; sub?: string }) {
   const c = useTheme();
