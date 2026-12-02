@@ -13,7 +13,8 @@ import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { shareOrCopy } from '../ui/share';
-import { Room, seatPlayers, type Player, type RoomMessage } from '../net/room';
+import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
+import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
 import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../net/table';
 import { partnerOf, sideOf, SEAT_NAME, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { auctionOver, contractOf, type Call } from '../engine/auction';
@@ -27,15 +28,26 @@ import { recordResult, useProgress } from '../progress';
 const SEAT_ORDER: Seat[] = ['S', 'W', 'N', 'E'];
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void }) {
+/** How often the host sends the whole table again, so a lost message can't leave anyone stuck. */
+const RESEND_MS = 4000;
+
+/** `resume`: this device's seat from before a reload or a dropped connection. */
+export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom }) {
   const c = useTheme();
   const { p, update } = useProgress();
-  const me = useMemo<Player>(() => ({ id: newId(), name: name || (host ? 'Host' : 'Guest'), host, joinedAt: Date.now(), avatar: p.avatar || undefined }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const back = resume?.code === code && resume.host === host ? resume : undefined;
+  const me = useMemo<Player>(() => ({ id: back?.id ?? newId(), name: name || (host ? 'Host' : 'Guest'), host, joinedAt: back?.joinedAt ?? Date.now(), avatar: p.avatar || undefined, seat: back?.seat }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const room = useRef<Room | null>(null);
-  const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
+  const [status, setStatus] = useState<RoomStatus>('connecting');
   const [people, setPeople] = useState<Player[]>([]);
-  const [table, setTable] = useState<Table>(() => emptyTable(newId()));
+  // a host coming back carries on with the table it had (as a new session, so every guest takes it)
+  const [table, setTable] = useState<Table>(() => (host && back?.table ? { ...back.table, epoch: newId() } : emptyTable(newId())));
   const tableRef = useRef(table);
+  // leaving on purpose forgets the seat; a reload or a dropped connection keeps it
+  const onExit = () => {
+    clearRoom();
+    exit();
+  };
   const [note, setNote] = useState('');
 
   const send = (m: RoomMessage) => room.current?.send(m);
@@ -49,10 +61,16 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
 
   useEffect(() => {
     room.current = new Room(code, me, {
-      onStatus: setStatus,
+      onStatus: (s) => {
+        setStatus(s);
+        // every time a guest (re)connects, it asks the host for the whole table
+        if (s === 'live' && !host) room.current?.send({ t: 'sync-request', from: me.id });
+      },
       onPeople: setPeople,
       onMessage: (m: RoomMessage) => {
-        if (m.t === 'table') {
+        if (m.t === 'sync-request') {
+          if (host) send({ t: 'table', table: tableRef.current });
+        } else if (m.t === 'table') {
           if (!host && isNewer(tableRef.current, m.table)) {
             tableRef.current = m.table;
             setTable(m.table);
@@ -71,9 +89,38 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
 
   const st = table.phase === 'play' ? table.play : null;
   const setup = table.setup;
-  const lobbySeats = table.seats ?? seatPlayers(people);
+  const lobbySeats = table.seats ?? assignSeats(null, people);
   const mySeat: Seat | null = SEAT_ORDER.find((s) => lobbySeats[s]?.id === me.id) ?? null;
   const viewer: Seat = mySeat ?? 'S';
+
+  // remember the seat (and, for the host, the table) so a reload comes back to it
+  useEffect(() => {
+    saveRoom({ code, host, name: me.name, expect, id: me.id, joinedAt: me.joinedAt, seat: mySeat ?? undefined, table: host ? table : undefined });
+    if (mySeat && mySeat !== me.seat) {
+      me.seat = mySeat;
+      room.current?.updateMe({ ...me });
+    }
+  }, [table, mySeat]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the host sends the whole table again every few seconds and whenever someone comes or goes
+  useEffect(() => {
+    if (!host) return;
+    const id = setInterval(() => tableRef.current.phase !== 'lobby' && send({ t: 'table', table: tableRef.current }), RESEND_MS);
+    return () => clearInterval(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (host && tableRef.current.phase !== 'lobby') send({ t: 'table', table: tableRef.current });
+  }, [people]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a guest whose host has dropped out waits for them, and can see that's what is happening
+  const hostHere = people.some((x) => x.host);
+  const [hostAway, setHostAway] = useState(false);
+  useEffect(() => {
+    if (host || hostHere || status !== 'live') return setHostAway(false);
+    const id = setTimeout(() => setHostAway(true), 6000);
+    return () => clearTimeout(id);
+  }, [hostHere, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const notice = status !== 'live' ? 'Reconnecting' : hostAway && table.phase !== 'lobby' ? 'The host is not connected. Waiting for them to come back.' : undefined;
 
   // short pause on each finished trick, everywhere
   const { pause, trick: showTrick, winner: lastWinner } = useTrickPause(st);
@@ -111,7 +158,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
     if (mySeat) update((x) => recordResult(x, made === ours ? 'won' : 'lost'));
   }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const start = () => commit(dealTable(tableRef.current, seatPlayers(people)));
+  const start = () => commit(dealTable(tableRef.current, assignSeats(tableRef.current.seats, people)));
 
   // ---------- the auction ----------
   if (table.phase === 'auction' && table.fresh && table.auction) {
@@ -127,6 +174,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
         onExit={onExit}
         exitLabel="Leave the table"
         waiting={over ? (contractOf(table.auction) ? 'Play begins in a moment.' : 'The next board is dealt in a moment.') : undefined}
+        notice={notice}
       />
     );
   }
@@ -148,7 +196,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
             {code}
           </Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' ? c.bad : c.inkSoft, textAlign: 'center' }}>
-            {status === 'connecting' ? 'Connecting...' : status === 'error' ? "Can't reach the table. Check your internet and try again." : host ? (friendsIn >= expect ? "Everyone's here." : `${friendsIn} of ${expect} ${expect === 1 ? 'friend' : 'friends'} here. They join from Play with friends with this PIN.`) : 'Connected. Waiting for the host to start.'}
+            {status === 'connecting' ? 'Connecting...' : status === 'error' ? "Can't reach the table. Reconnecting." : host ? (friendsIn >= expect ? "Everyone's here." : `${friendsIn} of ${expect} ${expect === 1 ? 'friend' : 'friends'} here. They join from Play with friends with this PIN.`) : 'Connected. Waiting for the host to start.'}
           </Text>
           {host ? (
             <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
@@ -210,8 +258,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
   const nameOf = (seat: Seat) => (seat === mySeat ? 'You' : seats?.[seat] ? `${seat} · ${seats[seat]!.name}` : SEAT_NAME[seat]);
   const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
-  // your own hand, and dummy once the opening lead is made
-  const faceUp: Seat[] = [viewer, ...(dummyDown ? [dummy] : [])];
+  // your own hand, and dummy once the opening lead is made (someone without a seat sees only dummy)
+  const faceUp: Seat[] = [...(mySeat ? [viewer] : []), ...(dummyDown ? [dummy] : [])];
   const need = setup.level + 6;
   const ns = sideOf(declarer) === 'NS' ? st.declarerTricks : st.defenderTricks;
   const ew = sideOf(declarer) === 'NS' ? st.defenderTricks : st.declarerTricks;
@@ -237,6 +285,13 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
           </Text>
         }
       />
+      {notice ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' }}>
+          <View style={{ backgroundColor: c.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14, maxWidth: 360 }}>
+            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{notice}</Text>
+          </View>
+        </View>
+      ) : null}
       {done ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 22 }}>
           <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>

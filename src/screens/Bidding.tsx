@@ -90,9 +90,9 @@ export function Bidding({
   const [holder, setHolder] = useState<Seat | ''>('');
   const cover = passing && !over && humans.includes(turn) && turn !== holder;
   // pass and play hides the last hand once the auction is over, ready to hand the device on
-  const viewer: Seat | null = live ? seat : passing ? (over ? null : holder || null) : 'S';
+  const viewer: Seat | null = live ? (onCall ? seat : null) : passing ? (over ? null : holder || null) : 'S';
   const myTurn = !over && !cover && humans.includes(turn);
-  const you: Seat | null = live ? seat : passing ? null : 'S';
+  const you: Seat | null = live ? (onCall ? seat : null) : passing ? null : 'S';
   const label = (s: Seat) => (s === you ? 'you' : SEAT_NAME[s]);
 
   // a soft ding when the auction comes round to you
@@ -147,7 +147,7 @@ export function Bidding({
         <View style={{ width: '100%', maxWidth: short ? 980 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 12, flexDirection: short ? 'row' : 'column', alignItems: short ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: short ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
-            <AuctionView large board={fresh.board} vul={v} explain={explain} you={live ? seat : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <AuctionView large board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Coach would bid {hint!.call === 'P' ? 'Pass' : hint!.call === 'X' ? 'Dbl' : hint!.call.replace(/[CDHS]$/, (m) => SUIT_SYMBOL[m as 'S'])}</Text>

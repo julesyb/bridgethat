@@ -17,6 +17,7 @@ import { Learn } from './src/screens/Learn';
 import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
+import { loadRoom, type SavedRoom } from './src/net/saved';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
 import { Player, type SessionResult } from './src/screens/Player';
@@ -39,7 +40,7 @@ type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
   | { type: 'play'; setup?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }
-  | { type: 'room'; code: string; host: boolean; name: string; expect?: number }
+  | { type: 'room'; code: string; host: boolean; name: string; expect?: number; resume?: SavedRoom }
   | { type: 'glossary' }
   | { type: 'settings' }
   | { type: 'handReview'; index: number }
@@ -115,8 +116,15 @@ function Main() {
       const ch = url ? parseChallenge(url) : null;
       if (ch) openChallenge(ch);
     };
-    if (Platform.OS === 'web') handle(typeof window !== 'undefined' ? window.location.href : null);
-    else Linking.getInitialURL().then(handle).catch(() => {});
+    // a live table this tab (or app) was sitting at before a reload comes back first, in the same seat
+    const first = (url?: string | null) =>
+      loadRoom().then((saved) => {
+        const pin = url?.match(/\/r\/(\d{6})/)?.[1];
+        if (saved && (!pin || pin === saved.code)) setOverlay({ type: 'room', code: saved.code, host: saved.host, name: saved.name, expect: saved.expect, resume: saved });
+        else handle(url);
+      });
+    if (Platform.OS === 'web') first(typeof window !== 'undefined' ? window.location.href : null);
+    else Linking.getInitialURL().then(first).catch(() => {});
     const sub = Linking.addEventListener('url', (e) => handle(e.url));
     return () => sub.remove();
   }, [openChallenge]);
@@ -144,7 +152,7 @@ function Main() {
       return (
         <GameMode>
           <Suspense fallback={<View style={{ flex: 1, backgroundColor: board.bg }} />}>
-            <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} onExit={() => setOverlay(null)} />
+            <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} onExit={() => setOverlay(null)} />
           </Suspense>
         </GameMode>
       );
