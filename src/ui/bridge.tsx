@@ -65,7 +65,8 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
  * marks the dealer, shows vulnerable seats in red as on a real board, and leaves an outlined slot where your call goes.
  */
 /** `you`: the seat marked You in the large view (South unless a live room seats you elsewhere; null marks nobody). */
-export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }: { a: AuctionDisplay; large?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
+/** `dense`: the large view with tighter spacing, for a small phone held sideways. */
+export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S' }: { a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const names: Record<string, string> = { W: seatName('W'), N: seatName('N'), E: seatName('E'), S: seatName('S') };
@@ -74,10 +75,10 @@ export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }
   const rows: (string | null)[][] = [];
   for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
   const isVul = (seat: string) => vul === 'Both' || (vul === 'NS' && (seat === 'N' || seat === 'S')) || (vul === 'EW' && (seat === 'E' || seat === 'W'));
-  const callSize = large ? size.heading + 3 : 17;
+  const callSize = large ? (dense ? size.body + 2 : size.heading + 3) : 17;
   return (
     <View style={{ backgroundColor: c.surface, borderRadius: 16, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? 10 : 6, borderBottomWidth: explain ? 0 : 1, borderBottomColor: c.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? (dense ? 5 : 10) : 6, borderBottomWidth: explain ? 0 : 1, borderBottomColor: c.line }}>
         {order.map((seat) => {
           const red = large && isVul(seat);
           return (
@@ -93,7 +94,7 @@ export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }
                 )}
               </View>
               {large ? (
-                <View style={{ height: 20, justifyContent: 'center', marginTop: 4 }}>
+                <View style={{ height: dense ? 16 : 20, justifyContent: 'center', marginTop: dense ? 1 : 4 }}>
                   {seat === a.dealer ? <Text accessibilityLabel={t('seat.dealer')} style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('seat.dealer')}</Text> : null}
                 </View>
               ) : null}
@@ -112,7 +113,7 @@ export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }
       ) : null}
       <View style={{ paddingVertical: large ? 6 : 4 }}>
         {rows.map((r, i) => (
-          <View key={i} style={{ flexDirection: 'row', paddingVertical: large ? 6 : 3, minHeight: large ? callSize * 1.7 : undefined, alignItems: 'center' }}>
+          <View key={i} style={{ flexDirection: 'row', paddingVertical: large ? 6 : 3, minHeight: large ? callSize * (dense ? 1.4 : 1.7) : undefined, alignItems: 'center' }}>
             {[0, 1, 2, 3].map((j) => (
               <View key={j} style={{ flex: 1, alignItems: 'center' }}>
                 {r[j] === '?' ? (

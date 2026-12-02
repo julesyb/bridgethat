@@ -296,8 +296,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const sFanH = big.h * 1.26;
 
   // dummy's size comes first (a share of the height), then the trick fits in the space left
-  // dummy is a row like your own hand, a little smaller
-  const dW = Math.max(36, Math.min(big.w * 0.82, (H * (short ? 0.24 : 0.16)) / 1.4));
+  // dummy is a row like your own hand, the same size where the height allows
+  const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.24 : 0.18)) / 1.4));
   const dH = dW * 1.4;
   // sideways, the seat chips sit beside the hands instead of under or over them
   const chipH = short ? 0 : 44;
@@ -363,30 +363,41 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       </View>
     );
   };
-  /** A side hand face up (dummy at East or West): a column of real cards, overlapping, gaps between suits. */
-  const sideCw = Math.min(72, Math.max(46, small.w * 1.25));
-  const sideCh = sideCw * 1.4;
-  const sideFan = (seat: Seat, cs: Card[], left: number, top: number, maxH: number) => {
-    const list = sorted(cs);
-    const n = list.length;
-    const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
-    // when the column is short, the cards get smaller rather than overlapping until their corners are hidden
-    const fitCh = n > 1 ? maxH / (1 + 0.3 * (n - 1) + 0.12 * breaks) : sideCh;
-    const ch = Math.min(sideCh, Math.max(sideCh * 0.6, fitCh));
-    const cw = (sideCw * ch) / sideCh;
-    const gap = ch * 0.12;
-    const step = n > 1 ? Math.max(ch * 0.28, Math.min(ch * 0.36, (maxH - ch - breaks * gap) / (n - 1))) : 0;
-    const ys: number[] = [];
-    list.forEach((cd, i) => ys.push(i === 0 ? 0 : ys[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
+  /**
+   * A side hand face up (dummy at East or West), laid out as a bridge site does: one row per suit, each row
+   * overlapping the one above it, so every card shows its corner. Cards are as big as your own where the space allows.
+   */
+  const sideLayout = (cs: Card[], maxH: number) => {
+    const rows = order.map((s) => suitCards(cs, s)).filter((r) => r.length);
+    const longest = Math.max(1, ...rows.map((r) => r.length));
+    const across = 0.4; // share of a card width that shows for each card under the next one
+    const down = 0.6; // share of a card height that shows for each row under the next one (rank and suit both clear)
+    const budgetW = W * (short ? 0.3 : 0.4);
+    const byWidth = budgetW / (1 + across * (longest - 1));
+    const byHeight = maxH / 1.4 / (1 + down * Math.max(0, rows.length - 1));
+    const cw = Math.max(34, Math.min(big.w, byWidth, byHeight));
+    const ch = cw * 1.4;
+    return { rows, cw, ch, dx: cw * across, dy: ch * down, width: cw + cw * across * (longest - 1) };
+  };
+  const sideFan = (seat: Seat, cs: Card[], edgeX: number, top: number, maxH: number) => {
+    const L = sideLayout(cs, maxH);
     const mine = p.onCard && p.active === seat;
+    let z = 0;
     return (
       <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">
-        {list.map((cd, i) => {
-          seen.set(cardId(cd), { x: left, y: top + ys[i], w: cw });
-          const legal = p.isLegal ? p.isLegal(seat, cd) : true;
-          return (
-            <FanCard key={cardId(cd)} card={cd} x={seat === 'E' ? left + sideCw - cw : left} y={top + ys[i]} rot={0} w={cw} h={ch} z={i} inline seat={seat} dim={!!mine && !legal} onPick={mine && legal ? pick : undefined} ring={p.ringFor?.(seat, cd)} />
-          );
+        {L.rows.map((row, r) => {
+          // West's rows start at the left edge; East's end at the right edge
+          const rowW = L.cw + L.dx * (row.length - 1);
+          const x0 = seat === 'E' ? edgeX - rowW : edgeX;
+          const y = top + r * L.dy;
+          return row.map((cd, k) => {
+            const x = x0 + k * L.dx;
+            seen.set(cardId(cd), { x, y, w: L.cw });
+            const legal = p.isLegal ? p.isLegal(seat, cd) : true;
+            return (
+              <FanCard key={cardId(cd)} card={cd} x={x} y={y} rot={0} w={L.cw} h={L.ch} z={z++} seat={seat} dim={!!mine && !legal} onPick={mine && legal ? pick : undefined} ring={p.ringFor?.(seat, cd)} />
+            );
+          });
         })}
       </View>
     );
@@ -423,9 +434,10 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const th = trickCard.h;
   // the trick sits in the open space between the side hands; a face-up side dummy is wider than a column of backs,
   // so the trick shifts and tightens to keep clear of it
+  const sideMaxH = H * 0.24 + sideH + 4 - sideTop;
   const sideWidth = (seat: Seat) => {
     if (!p.faceUp[seat]) return small.h * 0.75 + 24;
-    return sideCw + 24;
+    return sideLayout(p.hands[seat], sideMaxH).width + 24;
   };
   const leftEdge = sideWidth('W');
   const rightEdge = W - sideWidth('E');
@@ -464,18 +476,18 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
 
       {/* West and East: card backs down the sides */}
       {/* a side dummy uses the full height beside the table, from under the header to just above the seat chip */}
-      {p.faceUp.W ? sideFan('W', p.hands.W, 12, sideTop, H * 0.24 + sideH + 4 - sideTop) : null}
-      {p.faceUp.E ? sideFan('E', p.hands.E, W - 12 - sideCw, sideTop, H * 0.24 + sideH + 4 - sideTop) : null}
+      {p.faceUp.W ? sideFan('W', p.hands.W, 12, sideTop, sideMaxH) : null}
+      {p.faceUp.E ? sideFan('E', p.hands.E, W - 12, sideTop, sideMaxH) : null}
       <View style={{ position: 'absolute', left: 12, top: H * 0.24, alignItems: 'flex-start', gap: 8 }}>
         {p.faceUp.W ? null : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
-      <View style={{ position: 'absolute', left: short ? 12 + (p.faceUp.W ? sideCw : small.h * 0.75) + 8 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
+      <View style={{ position: 'absolute', left: short ? sideWidth('W') - 4 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
         <SeatChip info={p.seats.W} turn={p.turn === 'W'} {...chip('W')} />
       </View>
       <View style={{ position: 'absolute', right: 12, top: H * 0.24, alignItems: 'flex-end' }}>
         {p.faceUp.E ? null : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
-      <View style={{ position: 'absolute', right: short ? 12 + (p.faceUp.E ? sideCw : small.h * 0.75) + 8 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
+      <View style={{ position: 'absolute', right: short ? sideWidth('E') - 4 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
         <SeatChip info={p.seats.E} turn={p.turn === 'E'} {...chip('E')} />
       </View>
 

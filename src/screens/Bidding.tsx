@@ -137,6 +137,29 @@ export function Bidding({
   const contract = over ? contractOf(a) : null;
   const setup = over ? setupFromAuction(fresh, a) : null;
 
+  // a small phone held sideways: the bid box drops to its regular size and the turn pill goes (the brackets show it)
+  const tight = short && height < 400;
+  // count the high-card points for you: the switch, then the sum (or just the total with hints on)
+  const countBlock = viewer ? (
+              <View style={{ alignItems: 'center', gap: 6 }}>
+                {/* count the high-card points for you: a mark on each honour and the sum */}
+                <Pressable
+                  onPress={() => update((x) => ({ ...x, countPoints: !x.countPoints }))}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: !!p.countPoints }}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: p.countPoints ? c.cardBack : 'rgba(255,255,255,0.55)', opacity: pressed ? 0.8 : 1 })}
+                >
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: p.countPoints ? '#FFFFFF' : c.ink }}>{'\u2211'}</Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.countPoints ? '#FFFFFF' : c.ink }}>{t('bid.count')}</Text>
+                </Pressable>
+                {p.countPoints ? (
+                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{countLine(fresh.deal[viewer])}</Text>
+                ) : p.tips ? (
+                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('bid.points', { n: hcp(fresh.deal[viewer]) })}</Text>
+                ) : null}
+              </View>
+  ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
@@ -163,15 +186,16 @@ export function Bidding({
         <View style={{ width: '100%', maxWidth: short ? 980 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 12, flexDirection: short ? 'row' : 'column', alignItems: short ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: short ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
-            <AuctionView large board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <AuctionView large dense={tight} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
               </FadeIn>
             ) : null}
+            {short ? countBlock : null}
           </View>
-          <View style={{ gap: 12, flex: short ? 1.2 : undefined }}>
+          <View style={{ gap: short ? 8 : 12, flex: short ? 1.2 : undefined }}>
             {over ? (
               // the auction is over: the result takes the bid box's place, so nothing sits behind a sheet
               <FadeIn style={{ backgroundColor: c.surface, borderRadius: radius.xl, paddingTop: 22, paddingBottom: 20, paddingHorizontal: 20, alignItems: 'center' }}>
@@ -235,8 +259,8 @@ export function Bidding({
             ) : (
               /* the box stays in place while the others bid (dimmed), so nothing jumps; brackets frame it when it's your turn */
               <View>
-              <View style={{ alignItems: 'center', minHeight: 36, justifyContent: 'center' }}>
-                {myTurn ? (
+              <View style={{ alignItems: 'center', minHeight: tight ? 4 : short ? 30 : 36, justifyContent: 'center' }}>
+                {myTurn && !tight ? (
                   <FadeIn key={a.calls.length} rise={4} style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 16 }}>
                     <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: '#FFFFFF' }}>{t('bid.yourTurn')}</Text>
                   </FadeIn>
@@ -244,31 +268,14 @@ export function Bidding({
               </View>
               <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
                 <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
-                  <BidBox large key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
+                  <BidBox large={!tight} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
                 </View>
               </Brackets>
               </View>
             )}
-            {viewer ? (
-              <View style={{ alignItems: 'center', gap: 6 }}>
-                {/* count the high-card points for you: a mark on each honour and the sum */}
-                <Pressable
-                  onPress={() => update((x) => ({ ...x, countPoints: !x.countPoints }))}
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: !!p.countPoints }}
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: p.countPoints ? c.cardBack : 'rgba(255,255,255,0.55)', opacity: pressed ? 0.8 : 1 })}
-                >
-                  <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: p.countPoints ? '#FFFFFF' : c.ink }}>{'\u2211'}</Text>
-                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.countPoints ? '#FFFFFF' : c.ink }}>{t('bid.count')}</Text>
-                </Pressable>
-                {p.countPoints ? (
-                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{countLine(fresh.deal[viewer])}</Text>
-                ) : p.tips ? (
-                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('bid.points', { n: hcp(fresh.deal[viewer]) })}</Text>
-                ) : null}
-              </View>
-            ) : null}
-            {viewer ? <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
+            {viewer ? <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
+            {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
+            {short ? null : countBlock}
           </View>
         </View>
       </ScrollView>
