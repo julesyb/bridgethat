@@ -7,7 +7,7 @@ import type { Key } from './en';
 export const fr: Partial<Record<Key, string>> = {
   'home.tagline': 'Apprendre le bridge. Jouer au bridge.',
   'home.learn': 'Apprendre',
-  'home.learnFirst': 'Commencez par la première leçon',
+  'home.learnFirst': 'Votre première leçon',
   'home.computer': "Jouer contre l'ordinateur",
   'home.computerSub': 'De facile à expert',
   'home.continue': 'Reprendre votre donne',
