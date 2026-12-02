@@ -1,0 +1,46 @@
+/**
+ * Words the app shows, in each language it speaks. Screens call t('key') (or t('key', { n: 3 }) for
+ * a number or name) instead of writing English inline, so a new language is one more dictionary.
+ *
+ * Bridge words follow each country's own usage (French: Donneur, Vulnérable, Sans-Atout, le mort);
+ * every language must be checked by players of that language before it ships.
+ * Lessons are not translated yet: Learn stays in English in every language.
+ */
+import { en, type Key } from './en';
+import { fr } from './fr';
+
+export type Lang = 'en' | 'fr';
+export const LANGS: { id: Lang; label: string }[] = [
+  { id: 'en', label: 'English' },
+  { id: 'fr', label: 'Français' },
+];
+
+const DICTS: Record<Lang, Partial<Record<Key, string>>> = { en, fr };
+
+/** The device's language if the app speaks it, else English. */
+export function deviceLang(): Lang {
+  try {
+    const tag = (Intl.DateTimeFormat().resolvedOptions().locale || 'en').toLowerCase();
+    const base = tag.split('-')[0] as Lang;
+    return LANGS.some((l) => l.id === base) ? base : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+let current: Lang = 'en';
+/** App sets this from the player's choice (or the device) before rendering. */
+export function setLang(l: Lang) {
+  current = l;
+}
+export function getLang(): Lang {
+  return current;
+}
+
+/** Look up a word; fills {name} slots from vars; falls back to English, then to the key. */
+export function t(key: Key, vars?: Record<string, string | number>, lang: Lang = current): string {
+  const s = DICTS[lang][key] ?? en[key] ?? key;
+  return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
+}
+
+export type { Key };
