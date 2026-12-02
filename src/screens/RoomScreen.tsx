@@ -259,8 +259,10 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
   const nameOf = (seat: Seat) => (seat === mySeat ? t('seat.you') : seats?.[seat] ? `${seatName(seat)[0]} · ${seats[seat]!.name}` : seatName(seat));
   const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
-  // your own hand, and dummy once the opening lead is made (someone without a seat sees only dummy)
-  const faceUp: Seat[] = [...(mySeat ? [viewer] : []), ...(dummyDown ? [dummy] : [])];
+  // your own hand, every hand you play from (as declarer you play dummy; if the computer declares and you are
+  // dummy, you play both), and dummy for everyone once the opening lead is made
+  const yours = SEAT_ORDER.filter((s) => s === mySeat || (controls(s) && (s !== dummy || dummyDown)));
+  const faceUp: Seat[] = [...new Set([...yours, ...(dummyDown ? [dummy] : [])])];
   const need = setup.level + 6;
   const ns = sideOf(declarer) === 'NS' ? st.declarerTricks : st.defenderTricks;
   const ew = sideOf(declarer) === 'NS' ? st.defenderTricks : st.declarerTricks;
