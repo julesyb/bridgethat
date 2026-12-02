@@ -2,6 +2,7 @@ import type { Level } from './engine/robots';
 import type { LoggedHand } from './engine/review';
 import type { BiddingSystem } from './engine/bidding';
 import { newAvatarSeed } from './ui/Avatar';
+import type { Lang } from './i18n';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -49,6 +50,8 @@ export interface Progress {
   avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
   textScale: number;
+  /** the app's language; unset follows the device */
+  lang?: Lang;
   xp: number;
   xpByDay: Record<string, number>;
   streak: number;

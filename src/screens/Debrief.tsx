@@ -13,10 +13,11 @@ import { ROBOT_AVATAR } from '../ui/Avatar';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
 import { useProgress } from '../progress';
-import { SEAT_NAME, sameCard, cardLabel, sideOf, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
+import { sameCard, sideOf, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import { reviewDecision, explainReview, tricksCost, type Decision, type DecisionReview } from '../engine/coach';
 import type { PlaySetup } from '../engine/setup';
+import { cardText, seatName, t } from '../i18n';
 
 /** undefined = not studied yet, null = too big to solve on a phone */
 export type Review = DecisionReview | null | undefined;
@@ -63,7 +64,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
   const defending = sideOf(declarer) === 'EW';
 
   // hands left after this trick, with the trick itself on the table
-  const t = final.tricks[trick];
+  const shown = final.tricks[trick];
   const hands = useMemo(() => {
     const gone: C[] = final.tricks.slice(0, trick + 1).flatMap((x) => x.cards.map((pc) => pc.card));
     const left = (s: Seat) => setup.deal[s].filter((cd) => !gone.some((g) => sameCard(g, cd)));
@@ -72,10 +73,10 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
   const notes = mistakes.filter((m) => m.r.trickIndex === trick);
   const pending = reviews.some((r, i) => r === undefined && decisions[i].before.tricks.length === trick);
   const seats = {
-    N: { name: 'North', avatar: ROBOT_AVATAR.N },
-    E: { name: 'East', avatar: ROBOT_AVATAR.E },
-    S: { name: 'You', avatar: p.avatar || ROBOT_AVATAR.S },
-    W: { name: 'West', avatar: ROBOT_AVATAR.W },
+    N: { name: seatName('N'), avatar: ROBOT_AVATAR.N },
+    E: { name: seatName('E'), avatar: ROBOT_AVATAR.E },
+    S: { name: t('seat.you'), avatar: p.avatar || ROBOT_AVATAR.S },
+    W: { name: seatName('W'), avatar: ROBOT_AVATAR.W },
   };
   const go = (n: number) => setTrick(Math.max(0, Math.min(12, n)));
   const arrow = (dir: -1 | 1) => {
@@ -85,7 +86,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
         onPress={() => go(trick + dir)}
         disabled={off}
         accessibilityRole="button"
-        accessibilityLabel={dir < 0 ? 'Previous trick' : 'Next trick'}
+        accessibilityLabel={dir < 0 ? t('debrief.prev') : t('debrief.next')}
         style={({ pressed }) => ({ width: big ? 64 : 52, height: big ? 64 : 52, borderRadius: 999, backgroundColor: off ? c.line : c.cardBack, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
       >
         <Text style={{ fontFamily: font.semibold, fontSize: 28, lineHeight: 30, color: off ? c.inkSoft : '#FFFFFF', marginTop: -2 }}>{dir < 0 ? '‹' : '›'}</Text>
@@ -97,18 +98,18 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
     <View style={{ flex: 1, backgroundColor: c.table }}>
       {/* top bar: back, and where you are in the hand */}
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.chip, backgroundColor: 'rgba(255,255,255,0.55)', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{'‹'} Back</Text>
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('common.back')} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.chip, backgroundColor: 'rgba(255,255,255,0.55)', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{'‹'} {t('common.back')}</Text>
         </Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink }}>Trick {trick + 1} of 13</Text>
+          <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink }}>{t('review.trickOf', { n: trick + 1 })}</Text>
         </View>
         <View style={{ width: 80 }} />
       </View>
 
       <View style={{ flex: 1, flexDirection: side ? 'row' : 'column' }}>
       <View style={{ flex: 1 }}>
-        <GameTable trump={setup.strain} hands={hands} faceUp={{ N: true, E: true, S: true, W: true }} seats={seats} trick={t.cards.map((x) => ({ seat: x.seat, card: x.card }))} winner={t.winner} keepTrick />
+        <GameTable trump={setup.strain} hands={hands} faceUp={{ N: true, E: true, S: true, W: true }} seats={seats} trick={shown.cards.map((x) => ({ seat: x.seat, card: x.card }))} winner={shown.winner} keepTrick />
       </View>
 
       {/* one panel: the note for this trick, then the arrows and a dot per trick (red where the coach found a better card) */}
@@ -123,7 +124,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
               ))
             ) : (
               <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>
-                {pending ? 'The coach is studying this trick.' : trickSummary(t)}
+                {pending ? t('debrief.studyingTrick') : trickSummary(shown)}
               </Text>
             )}
           </FadeIn>
@@ -132,7 +133,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
             {arrow(-1)}
             <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2 }}>
               {final.tricks.map((_, i) => (
-                <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" accessibilityLabel={`Trick ${i + 1}${flagged.has(i) ? ', a better card was possible' : ''}`} hitSlop={8} style={{ width: 16, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: i + 1 }) + (flagged.has(i) ? t('debrief.betterPossible') : '')} hitSlop={8} style={{ width: 16, height: 22, alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ width: i === trick ? 14 : 9, height: i === trick ? 14 : 9, borderRadius: 7, backgroundColor: flagged.has(i) ? c.badMark : i === trick ? c.cardBack : c.line }} />
                 </Pressable>
               ))}
@@ -142,8 +143,8 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
 
           <View style={{ alignItems: 'center', gap: 6 }}>
             <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>
-              {made ? 'Made' : `Down ${need - final.declarerTricks}`}, {final.declarerTricks} tricks{defending ? ` for ${SEAT_NAME[declarer]}` : ''}.{' '}
-              {!done ? 'The coach is studying your play.' : mistakes.length ? `${mistakes.length} trick${mistakes.length > 1 ? 's' : ''} in red had a better card.` : decisions.length ? 'No better card anywhere.' : ''}
+              {made ? t('play.made') : t('play.down', { n: need - final.declarerTricks })}, {defending ? t('debrief.tricksFor', { n: final.declarerTricks, seat: seatName(declarer) }) : t('debrief.tricks', { n: final.declarerTricks })}.{' '}
+              {!done ? t('debrief.studying') : mistakes.length ? (mistakes.length > 1 ? t('debrief.redMany', { n: mistakes.length }) : t('debrief.redOne')) : decisions.length ? t('debrief.noBetter') : ''}
             </Text>
             {!done ? (
               <View style={{ width: 160 }}>
@@ -162,9 +163,10 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
 const plain = (s: string) => s.replace(/\*\*/g, '');
 
 /** "West led ♦5. You won it with ♦A." */
-function trickSummary(t: PlayState['tricks'][number]): string {
-  const lead = t.cards[0];
-  const win = t.cards.find((x) => x.seat === t.winner)!;
-  const name = (s: Seat) => (s === 'S' ? 'You' : SEAT_NAME[s]);
-  return `${name(lead.seat)} led ${cardLabel(lead.card)}. ${name(win.seat)} won it with ${cardLabel(win.card)}.`;
+function trickSummary(tr: PlayState['tricks'][number]): string {
+  const lead = tr.cards[0];
+  const win = tr.cards.find((x) => x.seat === tr.winner)!;
+  const led = lead.seat === 'S' ? t('debrief.youLed', { card: cardText(lead.card) }) : t('debrief.led', { seat: seatName(lead.seat), card: cardText(lead.card) });
+  const won = win.seat === 'S' ? t('debrief.youWonWith', { card: cardText(win.card) }) : t('debrief.wonWith', { seat: seatName(win.seat), card: cardText(win.card) });
+  return `${led} ${won}`;
 }

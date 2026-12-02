@@ -12,7 +12,8 @@ import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
-import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId, cardSpoken } from '../engine/cards';
+import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
+import { rankText } from '../i18n';
 
 export interface SeatInfo {
   name: string;
@@ -96,12 +97,12 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
       {inline ? (
         // dummy's columns overlap, so rank and suit sit side by side in the strip that shows
         <Text style={{ fontFamily: font.number, fontSize: w * 0.34, lineHeight: w * 0.4, color: ink }}>
-          {rankLabel(card.rank)}
+          {rankText(card.rank)}
           <Text style={{ fontSize: w * 0.3 }}>{SUIT_SYMBOL[card.suit]}</Text>
         </Text>
       ) : (
         <>
-          <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankLabel(card.rank)}</Text>
+          <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankText(card.rank)}</Text>
           <Text style={{ fontSize: w * 0.34, lineHeight: w * 0.38, color: ink }}>{SUIT_SYMBOL[card.suit]}</Text>
         </>
       )}

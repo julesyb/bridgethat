@@ -2,8 +2,9 @@
 import { Pressable, Text } from 'react-native';
 import { IconHome } from './icons';
 import { font, radius, size, useTheme } from './theme';
+import { t } from '../i18n';
 
-export function HomeButton({ onPress, label = 'Home', compact }: { onPress: () => void; label?: string; compact?: boolean }) {
+export function HomeButton({ onPress, label = t('common.home'), compact }: { onPress: () => void; label?: string; compact?: boolean }) {
   const c = useTheme();
   return (
     <Pressable

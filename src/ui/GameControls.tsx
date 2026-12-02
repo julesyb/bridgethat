@@ -8,6 +8,7 @@ import { font, radius, size, useTheme } from './theme';
 import { IconBulb, IconSound } from './icons';
 import { useProgress } from '../progress';
 import { cue } from './feedback';
+import { t } from '../i18n';
 
 export function GameControls() {
   const c = useTheme();
@@ -23,11 +24,11 @@ export function GameControls() {
         onPress={() => update((x) => ({ ...x, tips: !x.tips }))}
         accessibilityRole="switch"
         accessibilityState={{ checked: p.tips }}
-        accessibilityLabel={p.tips ? 'Hints on' : 'Hints off'}
+        accessibilityLabel={p.tips ? t('common.hintsOn') : t('common.hintsOff')}
         style={({ pressed }) => ({ height: d, borderRadius: radius.chip, backgroundColor: p.tips ? c.cardBack : 'rgba(255,255,255,0.55)', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: narrow ? 0 : 12, paddingRight: narrow ? 0 : 16, width: narrow ? d : undefined, justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
       >
         <IconBulb color={p.tips ? '#FFFFFF' : c.ink} size={22} />
-        {narrow ? null : <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.tips ? '#FFFFFF' : c.ink }}>Hints</Text>}
+        {narrow ? null : <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.tips ? '#FFFFFF' : c.ink }}>{t('common.hints')}</Text>}
       </Pressable>
       <Pressable
         onPress={() => {
@@ -37,7 +38,7 @@ export function GameControls() {
         }}
         accessibilityRole="switch"
         accessibilityState={{ checked: p.sounds }}
-        accessibilityLabel={p.sounds ? 'Sound on' : 'Sound off'}
+        accessibilityLabel={p.sounds ? t('common.soundOn') : t('common.soundOff')}
         style={({ pressed }) => [btn(false), { opacity: pressed ? 0.8 : 1 }]}
       >
         <IconSound color={c.ink} off={!p.sounds} />

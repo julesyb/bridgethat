@@ -8,6 +8,7 @@
  */
 import { en, type Key } from './en';
 import { fr } from './fr';
+import { STRAIN_SYMBOL, SUIT_SYMBOL, parseCall, rankLabel, type Seat, type Strain, type Suit } from '../engine/cards';
 
 export type Lang = 'en' | 'fr';
 export const LANGS: { id: Lang; label: string }[] = [
@@ -41,6 +42,40 @@ export function getLang(): Lang {
 export function t(key: Key, vars?: Record<string, string | number>, lang: Lang = current): string {
   const s = DICTS[lang][key] ?? en[key] ?? key;
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
+}
+
+/** A card's rank as printed on its face: French court cards are R (roi), D (dame), V (valet). */
+const FR_RANK: Record<number, string> = { 13: 'R', 12: 'D', 11: 'V' };
+export function rankText(rank: number, lang: Lang = current): string {
+  return (lang === 'fr' && FR_RANK[rank]) || rankLabel(rank);
+}
+
+/** A card as written in text: suit symbol, then rank (♠K, ♠R in French). */
+export function cardText(card: { suit: Suit; rank: number }, lang: Lang = current): string {
+  return SUIT_SYMBOL[card.suit] + rankText(card.rank, lang);
+}
+
+/** A seat's name (North, Nord...). */
+export function seatName(seat: Seat, lang: Lang = current): string {
+  return t(`seat.${seat}`, undefined, lang);
+}
+
+/** A strain as written in a bid: a suit symbol, or NT (SA in French). */
+export function strainText(strain: Strain, lang: Lang = current): string {
+  return strain === 'NT' ? t('call.nt', undefined, lang) : STRAIN_SYMBOL[strain];
+}
+
+/** A call as shown on screen: Pass, Dbl, Rdbl, or level and strain (1♠, 3NT). Text that isn't a call comes back as it is. */
+export function callText(call: string, lang: Lang = current): string {
+  try {
+    const c = parseCall(call);
+    if (c.type === 'pass') return t('call.pass', undefined, lang);
+    if (c.type === 'double') return t('call.double', undefined, lang);
+    if (c.type === 'redouble') return t('call.redouble', undefined, lang);
+    return `${c.level}${strainText(c.strain!, lang)}`;
+  } catch {
+    return call;
+  }
 }
 
 export type { Key };

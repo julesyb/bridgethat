@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { Btn } from './kit';
 import { SlideUp } from './motion';
 import { font, radius, size, space, useTheme } from './theme';
+import { t } from '../i18n';
 
 export function Sheet({ children, bottom }: { children: ReactNode; bottom: number }) {
   const c = useTheme();
@@ -14,14 +15,14 @@ export function Sheet({ children, bottom }: { children: ReactNode; bottom: numbe
   );
 }
 
-/** Pass and play: hand the device to `who`. Their cards stay hidden until they tap. */
-export function PassCover({ who, bottom, onReady }: { who: string; bottom: number; onReady: () => void }) {
+/** Pass and play: hand the device to `who` (or to declarer). Their cards stay hidden until they tap. */
+export function PassCover({ who, declarer, bottom, onReady }: { who: string; declarer?: boolean; bottom: number; onReady: () => void }) {
   const c = useTheme();
   return (
     <Sheet bottom={bottom}>
-      <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>Pass to {who}</Text>
-      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginVertical: 12 }}>Everyone else, look away. Cards stay hidden until the right player taps.</Text>
-      <Btn title={`I'm ${who}, show my cards`} onPress={onReady} />
+      <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>{declarer ? t('play.passToDeclarer') : t('play.passTo', { who })}</Text>
+      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginVertical: 12 }}>{t('play.lookAway')}</Text>
+      <Btn title={declarer ? t('play.imDeclarer') : t('play.imWho', { who })} onPress={onReady} />
     </Sheet>
   );
 }

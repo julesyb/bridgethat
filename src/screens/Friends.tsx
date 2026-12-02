@@ -15,6 +15,7 @@ import { useProgress } from '../progress';
 import { isRoomCode, newRoomCode } from '../net/seating';
 import { relayConfigured } from '../net/config';
 import type { Seat } from '../engine/cards';
+import { t } from '../i18n';
 
 type Friends = 'W' | 'E' | 'EW';
 type Next = { code: string; host: boolean; expect?: number } | null;
@@ -43,24 +44,24 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
       else setStep({ kind: 'pin' });
     };
     return (
-      <Screen title="Play with friends" onBack={() => setStep({ kind: 'pin' })}>
+      <Screen title={t('home.friends')} onBack={() => setStep({ kind: 'pin' })}>
         <FadeIn style={{ marginTop: 24, alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>What should we call you?</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, textAlign: 'center' }}>Your friends see this name at the table.</Text>
+          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>{t('friends.name')}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, textAlign: 'center' }}>{t('friends.nameSub')}</Text>
           <View style={{ width: '100%', maxWidth: 420, marginTop: 20, gap: 12 }}>
             <TextInput
               autoFocus
               value={name}
               onChangeText={(t) => setName(t.slice(0, 20))}
               onSubmitEditing={done}
-              placeholder="Your name"
+              placeholder={t('friends.yourName')}
               placeholderTextColor={c.inkFaint}
-              accessibilityLabel="Your name"
+              accessibilityLabel={t('friends.yourName')}
               style={[field, { fontFamily: font.semibold, fontSize: size.heading }]}
             />
-            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 8 }}>Pick an avatar</Text>
+            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 8 }}>{t('friends.avatar')}</Text>
             <AvatarPicker value={p.avatar} onChange={(v) => update((x) => ({ ...x, avatar: v }))} />
-            <Btn title={step.then ? 'Continue' : 'Save'} disabled={!name.trim()} onPress={done} />
+            <Btn title={step.then ? t('common.continue') : t('common.save')} disabled={!name.trim()} onPress={done} />
           </View>
         </FadeIn>
       </Screen>
@@ -70,13 +71,13 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
   if (step.kind === 'count') {
     const pick = (n: number) => go(newRoomCode(), true, n);
     return (
-      <Screen title="Start a new game" onBack={() => setStep({ kind: 'pin' })}>
+      <Screen title={t('friends.newGame')} onBack={() => setStep({ kind: 'pin' })}>
         <FadeIn style={{ marginTop: 24, alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>How many friends are you inviting?</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, textAlign: 'center' }}>Robots take any seats that are left.</Text>
+          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>{t('friends.howMany')}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, textAlign: 'center' }}>{t('friends.robots')}</Text>
           <View style={{ width: '100%', maxWidth: 420, marginTop: 20, gap: 12 }}>
             {[1, 2, 3].map((n) => (
-              <Btn key={n} title={n === 1 ? '1 friend' : `${n} friends`} kind="ghost" onPress={() => pick(n)} />
+              <Btn key={n} title={n === 1 ? t('friends.oneFriend') : t('friends.nFriends', { n })} kind="ghost" onPress={() => pick(n)} />
             ))}
           </View>
         </FadeIn>
@@ -85,10 +86,10 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
   }
 
   return (
-    <Screen title="Play with friends" onBack={onBack}>
+    <Screen title={t('home.friends')} onBack={onBack}>
       <View style={{ alignItems: 'center', marginTop: 16 }}>
         <View style={{ width: '100%', maxWidth: 420, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, padding: 22, gap: 14 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center' }}>Game PIN</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center' }}>{t('friends.pin')}</Text>
           <TextInput
             autoFocus
             value={pin}
@@ -96,28 +97,28 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
             onSubmitEditing={join}
             keyboardType="number-pad"
             inputMode="numeric"
-            placeholder="Enter PIN"
+            placeholder={t('friends.enterPin')}
             placeholderTextColor={c.inkFaint}
-            accessibilityLabel="Table code"
+            accessibilityLabel={t('friends.pin')}
             style={[field, { fontFamily: font.number, fontSize: 30, letterSpacing: pin ? 8 : 0 }]}
           />
-          <Btn title="Join" disabled={!live || !isRoomCode(pin)} onPress={join} />
+          <Btn title={t('friends.join')} disabled={!live || !isRoomCode(pin)} onPress={join} />
         </View>
 
-        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginVertical: 18 }}>or</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginVertical: 18 }}>{t('common.or')}</Text>
 
         <View style={{ width: '100%', maxWidth: 420 }}>
-          <Btn title="Start a new game" kind="ghost" disabled={!live} onPress={() => setStep({ kind: 'count' })} />
+          <Btn title={t('friends.newGame')} kind="ghost" disabled={!live} onPress={() => setStep({ kind: 'count' })} />
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 10, lineHeight: size.small * 1.4 }}>
-            You get a PIN to share. Press play when everyone's in; robots fill empty seats.
+            {t('friends.newGameSub')}
           </Text>
         </View>
 
         {p.name ? (
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 22 }}>
-            Playing as {p.name}.{' '}
+            {t('friends.playingAs', { name: p.name })}{' '}
             <Text onPress={() => setStep({ kind: 'name', then: null })} style={{ color: c.ink, textDecorationLine: 'underline' }}>
-              Change
+              {t('you.change')}
             </Text>
           </Text>
         ) : null}
@@ -125,16 +126,16 @@ export function Friends({ pin: linkPin, onBack, onRoom, onPassAndPlay }: { pin?:
         <View style={{ width: '100%', maxWidth: 420, marginTop: 28, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 18 }}>
           {step.kind === 'local' ? (
             <FadeIn style={{ gap: 12 }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Pass and play</Text>
+              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('friends.passPlay')}</Text>
               <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.4 }}>
-                One phone or tablet round the table. Each player's cards stay hidden until it's their turn.
+                {t('friends.passPlaySub')}
               </Text>
-              <Seg options={[{ label: 'Friend as West', value: 'W' as Friends }, { label: 'Both', value: 'EW' as Friends }, { label: 'Friend as East', value: 'E' as Friends }]} value={friends} onChange={setFriends} />
-              <Btn title="Start" kind="ghost" onPress={() => onPassAndPlay(friends === 'EW' ? ['E', 'W'] : [friends])} />
+              <Seg options={[{ label: t('friends.asWest'), value: 'W' as Friends }, { label: t('friends.both'), value: 'EW' as Friends }, { label: t('friends.asEast'), value: 'E' as Friends }]} value={friends} onChange={setFriends} />
+              <Btn title={t('friends.start')} kind="ghost" onPress={() => onPassAndPlay(friends === 'EW' ? ['E', 'W'] : [friends])} />
             </FadeIn>
           ) : (
             <Pressable onPress={() => setStep({ kind: 'local' })} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>Everyone on one device? Pass and play</Text>
+              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('friends.oneDevice')}</Text>
             </Pressable>
           )}
         </View>
