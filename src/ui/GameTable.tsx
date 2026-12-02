@@ -6,7 +6,7 @@
  * Motion: a card you play glides from where it sat in your hand to its place in the trick,
  * the rest of the hand closes up behind it, and a finished trick sweeps toward whoever won it.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
@@ -56,7 +56,7 @@ const REST_ANGLE: Record<Seat, number> = { N: 3, E: -4, S: -2, W: 4 };
 
 type Box = { x: number; y: number; w: number };
 
-function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) {
+const CardBack = memo(function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) {
   const c = useTheme();
   return (
     <View style={{ width: rotate ? h : w, height: rotate ? w : h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace, padding: 3 }}>
@@ -65,10 +65,13 @@ function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) 
       </View>
     </View>
   );
-}
+});
+
+const sameCard = (a: Card, b: Card) => a.suit === b.suit && a.rank === b.rank;
 
 /** One card frame for every face-up card: true proportions, rank and suit in the corner. */
-export function PlayingCard({ card, w, h, dim, ring, inline }: { card: Card; w: number; h: number; dim?: boolean; ring?: string; inline?: boolean }) {
+type PlayingCardProps = { card: Card; w: number; h: number; dim?: boolean; ring?: string; inline?: boolean };
+export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, inline }: PlayingCardProps) {
   const c = useTheme();
   const ink = isRed(card.suit) ? c.cardRed : c.cardInk;
   return (
@@ -106,10 +109,15 @@ export function PlayingCard({ card, w, h, dim, ring, inline }: { card: Card; w: 
       {dim ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: Math.max(6, w * 0.1) - 1, backgroundColor: c.dark ? 'rgba(11,11,13,0.32)' : 'rgba(255,255,255,0.42)' }} /> : null}
     </View>
   );
-}
+}, (a: PlayingCardProps, b: PlayingCardProps) => sameCard(a.card, b.card) && a.w === b.w && a.h === b.h && a.dim === b.dim && a.ring === b.ring && a.inline === b.inline);
 
-/** A card in a fan. Glides to its new spot when the hand closes up; lifts under the finger or pointer. */
-function FanCard({ card, x, y, rot, w, h, z, onPress, dim, inline, raised }: { card: Card; x: number; y: number; rot: number; w: number; h: number; z: number; onPress?: () => void; dim?: boolean; inline?: boolean; raised?: boolean }) {
+/**
+ * A card in a fan. Glides to its new spot when the hand closes up; lifts under the finger or pointer.
+ * `onPick` is the table's one stable handler (only passed while the card can be played), so an unchanged card skips re-rendering.
+ */
+type FanCardProps = { card: Card; seat: Seat; x: number; y: number; rot: number; w: number; h: number; z: number; onPick?: (seat: Seat, c: Card) => void; dim?: boolean; inline?: boolean; raised?: boolean };
+const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, dim, inline, raised }: FanCardProps) {
+  const onPress = onPick ? () => onPick(seat, card) : undefined;
   const ax = useRef(new Animated.Value(x)).current;
   const lift = useRef(new Animated.Value(0)).current;
   const up = useRef(new Animated.Value(raised ? 1 : 0)).current;
@@ -144,24 +152,28 @@ function FanCard({ card, x, y, rot, w, h, z, onPress, dim, inline, raised }: { c
       </Pressable>
     </Animated.View>
   );
-}
+}, (a: FanCardProps, b: FanCardProps) =>
+  sameCard(a.card, b.card) && a.seat === b.seat && a.x === b.x && a.y === b.y && a.rot === b.rot && a.w === b.w && a.h === b.h && a.z === b.z && a.onPick === b.onPick && a.dim === b.dim && a.inline === b.inline && a.raised === b.raised);
 
 /**
  * A card in the trick. On arrival it slides from where it came from (your fan, dummy, or an
  * opponent's side) and settles at its resting angle. When the trick is won it sweeps toward the winner.
  */
-function TrickCard({ card, from, to, seat, w, h, sweep, ring }: { card: Card; from: Box; to: { x: number; y: number }; seat: Seat; w: number; h: number; sweep?: { x: number; y: number } | null; ring?: string }) {
+type TrickCardProps = { card: Card; from: Box; to: { x: number; y: number }; seat: Seat; w: number; h: number; sweep?: { x: number; y: number } | null; ring?: string };
+const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, ring }: TrickCardProps) {
   const t = useRef(new Animated.Value(0)).current;
   const gone = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(t, { toValue: 1, duration: dur(motion.card), easing: ease, useNativeDriver: native }).start();
   }, [t]);
+  // keyed on where it sweeps to, not the object, so a re-render mid-sweep doesn't start it again
+  const sweeping = sweep ? `${sweep.x},${sweep.y}` : null;
   useEffect(() => {
-    if (!sweep) return;
+    if (!sweeping) return;
     const a = Animated.sequence([Animated.delay(520), Animated.timing(gone, { toValue: 1, duration: dur(260), easing: Easing.in(Easing.cubic), useNativeDriver: native })]);
     a.start();
     return () => a.stop();
-  }, [sweep, gone]);
+  }, [sweeping, gone]);
   const scale0 = from.w / w;
   const dx = sweep ? sweep.x - to.x : 0;
   const dy = sweep ? sweep.y - to.y : 0;
@@ -185,7 +197,10 @@ function TrickCard({ card, from, to, seat, w, h, sweep, ring }: { card: Card; fr
       <PlayingCard card={card} w={w} h={h} ring={ring} />
     </Animated.View>
   );
-}
+}, (a: TrickCardProps, b: TrickCardProps) =>
+  sameCard(a.card, b.card) && a.seat === b.seat && a.w === b.w && a.h === b.h && a.ring === b.ring &&
+  a.from.x === b.from.x && a.from.y === b.from.y && a.from.w === b.from.w && a.to.x === b.to.x && a.to.y === b.to.y &&
+  (a.sweep && b.sweep ? a.sweep.x === b.sweep.x && a.sweep.y === b.sweep.y : !a.sweep === !b.sweep));
 
 function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
   const c = useTheme();
@@ -215,7 +230,7 @@ function SeatChip({ info, turn }: { info: SeatInfo; turn?: boolean }) {
   );
 }
 
-export function GameTable(p: GameTableProps) {
+export const GameTable = memo(function GameTable(p: GameTableProps) {
   const c = useTheme();
   const { short, big: bigScreen } = useLayout();
   const [box, setBox] = useState({ w: 360, h: 600 });
@@ -229,6 +244,12 @@ export function GameTable(p: GameTableProps) {
   const H = box.h;
   /** where each card last sat in a fan, in table coordinates, so a played card leaves from there */
   const seen = useRef(new Map<string, Box>()).current;
+  // one stable tap handler for every card, calling the latest onCard, so cards that didn't change skip re-rendering
+  const onCard = useRef(p.onCard);
+  useLayoutEffect(() => {
+    onCard.current = p.onCard;
+  });
+  const pick = useCallback((seat: Seat, cd: Card) => onCard.current?.(seat, cd), []);
 
   // card sizes follow the screen: width limits how many fit across, height limits how tall they can be,
   // so the same table works on a small phone, a phone held sideways, a foldable, an iPad and a desktop
@@ -294,9 +315,10 @@ export function GameTable(p: GameTableProps) {
               w={cw}
               h={ch}
               z={i}
+              seat={seat}
               dim={!!mine && !legal}
               raised={mixed && legal}
-              onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined}
+              onPick={mine && legal ? pick : undefined}
             />
           );
         })}
@@ -325,7 +347,7 @@ export function GameTable(p: GameTableProps) {
           seen.set(cardId(cd), { x: left, y: top + ys[i], w: cw });
           const legal = p.isLegal ? p.isLegal(seat, cd) : true;
           return (
-            <FanCard key={cardId(cd)} card={cd} x={seat === 'E' ? left + sideCw - cw : left} y={top + ys[i]} rot={0} w={cw} h={ch} z={i} inline dim={!!mine && !legal} onPress={mine && legal ? () => p.onCard!(seat, cd) : undefined} />
+            <FanCard key={cardId(cd)} card={cd} x={seat === 'E' ? left + sideCw - cw : left} y={top + ys[i]} rot={0} w={cw} h={ch} z={i} inline seat={seat} dim={!!mine && !legal} onPick={mine && legal ? pick : undefined} />
           );
         })}
       </View>
@@ -455,5 +477,43 @@ export function GameTable(p: GameTableProps) {
         </>
       ) : null}
     </View>
+  );
+}, sameTable);
+
+const SEATS: Seat[] = ['N', 'E', 'S', 'W'];
+const sameCards = (a: Card[], b: Card[]) => a === b || (a.length === b.length && a.every((cd, i) => sameCard(cd, b[i])));
+
+/**
+ * Callers build hands, seats, faceUp and the trick afresh each render, so those compare by content; everything
+ * else (handlers, the centre and above-hand nodes) by identity. The table only skips a render when the caller
+ * also keeps those stable (useCallback / useMemo).
+ */
+function sameTable(a: GameTableProps, b: GameTableProps) {
+  return (
+    a.turn === b.turn &&
+    a.winner === b.winner &&
+    a.active === b.active &&
+    a.bottomInset === b.bottomInset &&
+    a.trump === b.trump &&
+    a.keepTrick === b.keepTrick &&
+    a.center === b.center &&
+    a.aboveHand === b.aboveHand &&
+    a.onCard === b.onCard &&
+    a.isLegal === b.isLegal &&
+    sameCards(
+      a.trick.map((t) => t.card),
+      b.trick.map((t) => t.card),
+    ) &&
+    a.trick.every((t, i) => t.seat === b.trick[i].seat) &&
+    SEATS.every(
+      (s) =>
+        !a.faceUp[s] === !b.faceUp[s] &&
+        // faceUp.S defaults to shown, so undefined and false differ there
+        (s !== 'S' || (a.faceUp.S === false) === (b.faceUp.S === false)) &&
+        sameCards(a.hands[s], b.hands[s]) &&
+        a.seats[s].name === b.seats[s].name &&
+        a.seats[s].tricks === b.seats[s].tricks &&
+        a.seats[s].avatar === b.seats[s].avatar,
+    )
   );
 }
