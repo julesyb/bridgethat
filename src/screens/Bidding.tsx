@@ -73,6 +73,7 @@ export function Bidding({
   exitLabel,
   initial,
   onChange,
+  who,
 }: {
   fresh: FreshDeal;
   onExit: () => void;
@@ -92,6 +93,8 @@ export function Bidding({
   initial?: Auction;
   /** told of each call, so the hand can be kept */
   onChange?: (a: Auction) => void;
+  /** live room: who sits in each seat (a friend's name, or Computer) */
+  who?: Partial<Record<Seat, string>>;
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -186,7 +189,7 @@ export function Bidding({
         <View style={{ width: '100%', maxWidth: short ? 980 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 12, flexDirection: short ? 'row' : 'column', alignItems: short ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: short ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
-            <AuctionView large dense={tight} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <AuctionView large dense={tight} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>
