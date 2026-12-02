@@ -243,7 +243,7 @@ export function Bidding({
               </View>
             )}
             {p.tips && viewer && !cover ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('bid.points', { n: hcp(fresh.deal[viewer]) })}</Text> : null}
-            {viewer && !cover ? <HandRow key={viewer} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : 104} /> : null}
+            {viewer && !cover ? <HandRow key={viewer} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
           </View>
         </View>
       </ScrollView>
