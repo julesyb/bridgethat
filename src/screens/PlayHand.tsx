@@ -395,7 +395,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                   {setup.level}
                   <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
                   {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
-                  <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}> {t('bid.by', { seat: seatName(setup.declarer ?? 'S') })}</Text>
+                  <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })}</Text>
                 </Text>
                 <View style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: good ? c.goodSoft : c.badSoft }}>
                   <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: good ? c.good : c.bad }}>

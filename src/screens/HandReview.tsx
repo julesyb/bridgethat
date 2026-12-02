@@ -51,7 +51,7 @@ export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => v
         <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
           {s.level}
           <Text style={{ color: s.strain !== 'NT' && isRed(s.strain) ? c.heart : c.ink }}>{strainText}</Text>
-          {s.doubled === 2 ? t('review.redoubled') : s.doubled === 1 ? t('review.doubled') : ''} {t('bid.by', { seat: seatName(declarer) })}
+          {s.doubled === 2 ? t('review.redoubled') : s.doubled === 1 ? t('review.doubled') : ''} {declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(declarer) })}
         </Text>
         <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, marginTop: 6 }}>
           {result}{' '}
