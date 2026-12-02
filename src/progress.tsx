@@ -1,5 +1,6 @@
 import type { Level } from './engine/robots';
 import type { LoggedHand } from './engine/review';
+import { newAvatarSeed } from './ui/Avatar';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -28,6 +29,8 @@ export interface Progress {
   path: PathMode;
   dailyGoal: number;
   unlockAll: boolean;
+  /** set once hints moved to the in-game bulb button (they start off) */
+  controlsV2?: boolean;
   theme: ThemePref;
   haptics: boolean;
   sounds: boolean;
@@ -71,13 +74,13 @@ export const freshProgress = (): Progress => ({
   version: 1,
   onboarded: false,
   placement: 'skipped',
-  path: 'quick',
+  path: 'deep',
   dailyGoal: 50,
-  unlockAll: false,
+  unlockAll: true,
   theme: 'system',
   haptics: true,
   sounds: true,
-  tips: true,
+  tips: false,
   showScore: true,
   robots: 'intermediate',
   avatar: '',
@@ -162,7 +165,14 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
-        if (raw) setP({ ...freshProgress(), ...JSON.parse(raw) });
+        if (raw) {
+          const saved = JSON.parse(raw);
+          // one path with every module open, and hints off until the player turns them on in a game
+          const moved = saved.controlsV2 ? {} : { tips: false, controlsV2: true };
+          setP({ ...freshProgress(), ...saved, ...moved, unlockAll: true, path: 'deep' });
+        }
+        // everyone gets a character to start with; change it in Settings
+        setP((x) => (x.avatar ? x : { ...x, avatar: newAvatarSeed() }));
       })
       .catch(() => {})
       .finally(() => {

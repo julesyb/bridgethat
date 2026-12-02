@@ -34,7 +34,8 @@ export function hintFor(hand: Card[], a: Auction): { call: string; why: string }
     const long = (['S', 'H', 'D', 'C'] as const).map((s) => ({ s, n: hand.filter((c) => c.suit === s).length })).sort((x, y) => y.n - x.n)[0];
     why = `You hold ${hcp(hand)} high-card points and ${words[long.n] ?? long.n} ${names[long.s]}.`;
   }
-  return { call, why };
+  // full words, not abbreviations
+  return { call, why: why.replace(/\bHCP\b/g, 'high-card points') };
 }
 
 

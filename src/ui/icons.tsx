@@ -127,3 +127,15 @@ export const GlyphFriends = ({ size = 30, color }: P) => (
     <Path d="M8 84c0-17 12.5-29 28-29s28 12 28 29zM60 84c0-10-3-18-9-24 4.5-2.5 10-4 17-4 13 0 24 10 24 28z" />
   </Svg>
 );
+export const IconBulb = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M9 18h6M10 21h4" />
+    <Path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z" />
+  </Svg>
+);
+export const IconSound = ({ size = 24, color, off }: P & { off?: boolean }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M4 9h3l5-4v14l-5-4H4z" />
+    {off ? <Path d="M16 9l5 6M21 9l-5 6" /> : <Path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}
+  </Svg>
+);

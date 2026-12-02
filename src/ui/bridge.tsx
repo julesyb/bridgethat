@@ -76,46 +76,42 @@ export function AuctionView({ a, large, board, vul }: { a: AuctionDisplay; large
   const [explain, setExplain] = useState(false);
   return (
     <View style={{ backgroundColor: c.surface, borderRadius: 16, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
-      {large && board !== undefined ? (
-        // tap for what the words mean (a phone has no hover)
-        <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityHint="Explains board, dealer and vulnerable" style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, minHeight: 44 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Board {board}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2 }}>
-                Dealer: {names[a.dealer]} {'\u00b7'} Vulnerable: {vul === 'NS' ? 'North-South' : vul === 'EW' ? 'East-West' : vul}
-              </Text>
-            </View>
-            <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: c.inkSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: 14, color: c.inkSoft }}>{explain ? '\u00d7' : 'i'}</Text>
-            </View>
-          </View>
-          {explain ? (
-            <View style={{ marginTop: 10, gap: 4 }}>
-              <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>Board: the number of this deal.</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>Dealer: the player who calls first.</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>Vulnerable: games and slams score more, and going down costs more. Vulnerable players are underlined in red. D marks the dealer.</Text>
-            </View>
-          ) : null}
-        </Pressable>
-      ) : null}
-      <View style={{ flexDirection: 'row', paddingVertical: large ? 10 : 6, borderBottomWidth: 1, borderBottomColor: c.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? 10 : 6, borderBottomWidth: explain ? 0 : 1, borderBottomColor: c.line }}>
         {order.map((seat) => {
           const red = large && isVul(seat);
           return (
             <View key={seat} style={{ flex: 1, alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 3, borderBottomWidth: red ? 3 : 0, borderBottomColor: c.heart }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === 'S' ? c.ink : c.inkSoft }}>{names[seat]}</Text>
-                {large && seat === a.dealer ? (
-                  <View accessibilityLabel="Dealer" style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: font.semibold, fontSize: 11, color: c.surface }}>D</Text>
+              <View style={{ alignItems: 'center', paddingBottom: 3, borderBottomWidth: red ? 3 : 0, borderBottomColor: c.heart }}>
+                {large && seat === 'S' ? (
+                  <View style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2 }}>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>You</Text>
                   </View>
-                ) : null}
+                ) : (
+                  <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === 'S' ? c.ink : c.inkSoft }}>{names[seat]}</Text>
+                )}
+                {large && seat === a.dealer ? <Text accessibilityLabel="Dealer" style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 1 }}>Dealer</Text> : null}
               </View>
             </View>
           );
         })}
+        {large && board !== undefined ? (
+          // a phone has no hover: tap for what the marks mean
+          <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? 'Hide explanation' : 'What do the marks mean?'} style={{ width: 44, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: c.inkSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 13, color: c.inkSoft }}>{explain ? '\u00d7' : 'i'}</Text>
+            </View>
+          </Pressable>
+        ) : null}
       </View>
+      {large && explain ? (
+        <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: c.line }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>Board {board}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>The dealer, {names[a.dealer]}, calls first.</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>
+            {vul === 'None' ? 'Nobody is vulnerable.' : `Underlined in red: vulnerable (${vul === 'NS' ? 'North-South' : vul === 'EW' ? 'East-West' : 'both sides'}). Games and slams score more, and going down costs more.`}
+          </Text>
+        </View>
+      ) : null}
       <View style={{ paddingVertical: large ? 6 : 4 }}>
         {rows.map((r, i) => (
           <View key={i} style={{ flexDirection: 'row', paddingVertical: large ? 6 : 3, minHeight: large ? callSize * 1.7 : undefined, alignItems: 'center' }}>
@@ -132,6 +128,7 @@ export function AuctionView({ a, large, board, vul }: { a: AuctionDisplay; large
                 )}
               </View>
             ))}
+            {large && board !== undefined ? <View style={{ width: 44 }} /> : null}
           </View>
         ))}
       </View>
