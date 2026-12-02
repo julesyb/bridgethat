@@ -12,7 +12,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.jbi.bridgethat",
       "associatedDomains": [
-        "applinks:bridgethat.vercel.app"
+        "applinks:bridgethat.app"
       ],
       "infoPlist": {
         "CFBundleDisplayName": "Bridge That",
@@ -65,7 +65,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "bridgethat.vercel.app"
+              "host": "bridgethat.app"
             }
           ],
           "category": [

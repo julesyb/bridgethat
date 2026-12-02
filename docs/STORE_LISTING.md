@@ -2,9 +2,9 @@
 
 Copy for the App Store and Google Play. Character counts are in brackets. Last checked against the app on December 2, 2026.
 
-- Support URL: https://bridgethat.vercel.app/support
-- Privacy policy URL: https://bridgethat.vercel.app/privacy
-- Marketing URL: https://bridgethat.vercel.app/about
+- Support URL: https://bridgethat.app/support
+- Privacy policy URL: https://bridgethat.app/privacy
+- Marketing URL: https://bridgethat.app/about
 - Copyright: 2026 JBI
 - Price: Free. No in-app purchases. No ads.
 
@@ -131,7 +131,7 @@ Expected rating: Everyone / PEGI 3, with the interactive element "Users Interact
 
 ## Privacy answers
 
-These match https://bridgethat.vercel.app/privacy and the iOS privacy manifest in app.json (no tracking, no collected data types).
+These match https://bridgethat.app/privacy and the iOS privacy manifest in app.json (no tracking, no collected data types).
 
 ### App Store (App Privacy)
 
