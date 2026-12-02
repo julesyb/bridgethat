@@ -22,6 +22,8 @@ export interface HeaderChip {
 const SOFT = 'rgba(255,255,255,0.55)';
 
 export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = t('common.home'), right }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode }) {
+  // "by you", not "by You": the seat name for the player is a label, not a word inside a sentence
+  const byText = by === t('seat.you') ? t('bid.byYou') : t('bid.by', { seat: by });
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { height, width, big, short } = useLayout();
@@ -36,14 +38,14 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
       {level}
       <Text style={{ color: strain !== 'NT' && isRed(strain) ? '#A0001C' : c.tableInk }}>{strain === 'NT' ? strainText(strain) : SUIT_SYMBOL[strain]}</Text>
       {doubled === 2 ? 'XX' : doubled === 1 ? 'X' : ''}
-      {short ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny }}>{`  ${t('bid.by', { seat: by })}`}</Text> : null}
+      {short ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny }}>{`  ${byText}`}</Text> : null}
     </Text>
   );
   const contract = (
     <Brackets color={c.cardBack} arm={short ? 10 : 14} weight={2.5} pad={short ? 4 : 6} style={{ paddingHorizontal: short ? 12 : 18 }}>
-      <View accessibilityLabel={t('table.contractSpoken', { contract: `${level}${strainText(strain)}${doubled === 2 ? t('bid.redoubled') : doubled === 1 ? t('bid.doubled') : ''}`, by: t('bid.by', { seat: by }) })} style={{ alignItems: 'center' }}>
+      <View accessibilityLabel={t('table.contractSpoken', { contract: `${level}${strainText(strain)}${doubled === 2 ? t('bid.redoubled') : doubled === 1 ? t('bid.doubled') : ''}`, by: byText })} style={{ alignItems: 'center' }}>
         {contractText}
-        {short ? null : <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.tableInk, opacity: 0.75 }}>{t('bid.by', { seat: by })}</Text>}
+        {short ? null : <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.tableInk, opacity: 0.75 }}>{byText}</Text>}
       </View>
     </Brackets>
   );

@@ -6,8 +6,10 @@
  * every language must be checked by players of that language before it ships.
  * Lessons are not translated yet: Learn stays in English in every language.
  */
-import { en, type Key } from './en';
+import { en } from './en';
 import { fr } from './fr';
+import { coachEn } from './coach.en';
+import { coachFr } from './coach.fr';
 import { STRAIN_SYMBOL, SUIT_SYMBOL, parseCall, rankLabel, type Seat, type Strain, type Suit } from '../engine/cards';
 
 export type Lang = 'en' | 'fr';
@@ -16,7 +18,10 @@ export const LANGS: { id: Lang; label: string }[] = [
   { id: 'fr', label: 'Français' },
 ];
 
-const DICTS: Record<Lang, Partial<Record<Key, string>>> = { en, fr };
+/** Every key: the screens' words (en.ts) and what the engine writes (coach.en.ts). */
+export type Key = keyof typeof en | keyof typeof coachEn;
+const EN: Record<Key, string> = { ...en, ...coachEn };
+const DICTS: Record<Lang, Partial<Record<Key, string>>> = { en: EN, fr: { ...fr, ...coachFr } };
 
 /** The device's language if the app speaks it, else English. */
 export function deviceLang(): Lang {
@@ -40,7 +45,7 @@ export function getLang(): Lang {
 
 /** Look up a word; fills {name} slots from vars; falls back to English, then to the key. */
 export function t(key: Key, vars?: Record<string, string | number>, lang: Lang = current): string {
-  const s = DICTS[lang][key] ?? en[key] ?? key;
+  const s = DICTS[lang][key] ?? EN[key] ?? key;
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
 }
 
@@ -78,4 +83,12 @@ export function callText(call: string, lang: Lang = current): string {
   }
 }
 
-export type { Key };
+/** A suit's name inside a sentence: plural (spades, piques). `frSingular` when French grammar wants the singular (à pique, as de pique). */
+export function suitWord(suit: Suit, frSingular = false, lang: Lang = current): string {
+  return t(frSingular && lang === 'fr' ? `coach.suitSg.${suit}` : `coach.suitPl.${suit}`, undefined, lang);
+}
+
+/** "12 high-card points", in full. */
+export function hcpWords(p: number, lang: Lang = current): string {
+  return t(p === 1 || (lang === 'fr' && p === 0) ? 'coach.hcpOne' : 'coach.hcpMany', { p }, lang);
+}

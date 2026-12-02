@@ -6,13 +6,14 @@ import { useMemo, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { font, radius, size, useTheme } from './theme';
 import { CallText, CardFace, FanHand, HandView } from './bridge';
-import { parseHand, parseCard, partnerOf, SEAT_NAME, type Card, type Seat, sameCard } from '../engine/cards';
+import { parseHand, parseCard, partnerOf, type Card, type Seat, sameCard } from '../engine/cards';
+import { t, seatName } from '../i18n';
 
 
 /** Role names from one player's point of view (pass and play hands the device around). */
 function roleFor(seat: Seat, viewer: Seat): string {
-  if (seat === viewer) return 'You';
-  return seat === partnerOf(viewer) ? 'Partner' : 'Opponent';
+  if (seat === viewer) return t('seat.you');
+  return t(seat === partnerOf(viewer) ? 'table.partner' : 'table.opponent');
 }
 
 type HandInput = string | Card[] | undefined;
@@ -60,16 +61,16 @@ function SeatTag({ seat, viewer, highlight, turn, bid, onPress, winner }: { seat
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      accessibilityLabel={`${SEAT_NAME[seat]} (${roleFor(seat, viewer)})`}
+      accessibilityLabel={`${seatName(seat)} (${roleFor(seat, viewer)})`}
       style={{ alignItems: 'center', gap: 4 }}
     >
       <View style={{ flexDirection: side ? 'column' : 'row', alignItems: 'center', gap: side ? 2 : 6, backgroundColor: highlight ? c.accentSoft : c.surface, borderRadius: side ? 16 : radius.chip, paddingVertical: side ? 8 : 5, paddingLeft: side ? 8 : 6, paddingRight: side ? 8 : 12, minWidth: side ? 64 : undefined, minHeight: 44, justifyContent: 'center', borderWidth: highlight ? 2 : 1, borderColor: highlight ? c.accent : c.line }}>
         <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: you || partner ? c.primarySoft : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.bold, fontSize: 11, color: dot }}>{seat}</Text>
+          <Text style={{ fontFamily: font.bold, fontSize: 11, color: dot }}>{seatName(seat)[0]}</Text>
         </View>
         <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.ink }}>{roleFor(seat, viewer)}</Text>
         {turn ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.accent }} /> : null}
-        {winner ? <Text style={{ fontFamily: font.medium, fontSize: 11, color: c.accent }}>won</Text> : null}
+        {winner ? <Text style={{ fontFamily: font.medium, fontSize: 11, color: c.accent }}>{t('table.won')}</Text> : null}
       </View>
       {bid ? (
         <View style={{ backgroundColor: c.surface, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 2, borderWidth: 1, borderColor: c.line }}>
@@ -137,11 +138,11 @@ export function Table(props: TableProps) {
               {props.centerNote ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, opacity: trick.length ? 0.25 : 1 }}>{props.centerNote}</Text> : null}
             </View>
           ) : null}
-          {trick.map((t) => {
-            const card = typeof t.card === 'string' ? parseCard(t.card) : t.card;
+          {trick.map((tr) => {
+            const card = typeof tr.card === 'string' ? parseCard(tr.card) : tr.card;
             return (
-              <View key={t.seat} style={[{ position: 'absolute' }, pos[t.seat]]}>
-                <CardFace card={card} ring={props.winner === t.seat ? c.accent : undefined} />
+              <View key={tr.seat} style={[{ position: 'absolute' }, pos[tr.seat]]}>
+                <CardFace card={card} ring={props.winner === tr.seat ? c.accent : undefined} />
               </View>
             );
           })}

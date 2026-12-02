@@ -8,6 +8,7 @@ import { units } from '../content/index';
 import { useProgress } from '../progress';
 import { lessonUnlocked, lessonDone } from '../content/curriculum';
 import { IconCheck, IconLock } from '../ui/icons';
+import { t } from '../i18n';
 
 export function Browse({ openLesson, onBack }: { openLesson: (id: string) => void; onBack: () => void }) {
   const c = useTheme();
@@ -20,20 +21,20 @@ export function Browse({ openLesson, onBack }: { openLesson: (id: string) => voi
   }, [q]);
 
   return (
-    <Screen title="Glossary and lessons" onBack={onBack}>
+    <Screen title={t('browse.title')} onBack={onBack}>
       <View style={{ marginTop: 12, marginBottom: 12 }}>
-        <Seg options={[{ label: 'GLOSSARY', value: 'glossary' as const }, { label: 'ALL LESSONS', value: 'lessons' as const }]} value={tab} onChange={setTab} />
+        <Seg options={[{ label: t('browse.glossary'), value: 'glossary' as const }, { label: t('browse.allLessons'), value: 'lessons' as const }]} value={tab} onChange={setTab} />
       </View>
       {tab === 'glossary' ? (
         <>
           <TextInput
             value={q}
             onChangeText={setQ}
-            placeholder="Search terms..."
+            placeholder={t('browse.search')}
             placeholderTextColor={c.inkSoft}
             style={{ backgroundColor: c.surface, borderRadius: 12, borderWidth: 1, borderColor: c.line, padding: 12, fontSize: size.body, fontFamily: font.regular, color: c.ink, marginBottom: 8 }}
           />
-          <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.tiny, marginBottom: 6 }}>{terms.length} terms</Text>
+          <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.tiny, marginBottom: 6 }}>{t(terms.length === 1 ? 'browse.termOne' : 'browse.terms', { n: terms.length })}</Text>
           <Card>
             {terms.map((g, i) => (
               <View key={g.term} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
@@ -47,7 +48,7 @@ export function Browse({ openLesson, onBack }: { openLesson: (id: string) => voi
         units.map((u) => (
           <View key={u.id} style={{ marginBottom: 14 }}>
             <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.inkSoft, marginBottom: 6, marginTop: 8 }}>
-              Module {u.number} · {u.title}
+              {t('learn.module', { n: u.number })} · {u.title}
             </Text>
             <Card pad={4}>
               {u.lessons.map((l, i) => {
@@ -58,7 +59,7 @@ export function Browse({ openLesson, onBack }: { openLesson: (id: string) => voi
                     <View style={{ flex: 1 }}>
                       <Rich text={l.title} style={{ fontFamily: font.semibold, fontSize: size.small }} />
                     </View>
-                    {l.core ? <Text style={{ fontFamily: font.bold, fontSize: 10, color: c.primary }}>QUICK</Text> : null}
+                    {l.core ? <Text style={{ fontFamily: font.bold, fontSize: 10, color: c.primary }}>{t('browse.quick')}</Text> : null}
                   </Pressable>
                 );
               })}

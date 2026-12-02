@@ -18,7 +18,7 @@ import type { NavIntent } from '../nav';
 
 function notify(msg: string) {
   if (Platform.OS === 'web') window.alert(msg);
-  else Alert.alert('Not yet', msg);
+  else Alert.alert(t('learn.notYet'), msg);
 }
 
 /** A folded section: a tappable header, its content shown only when open. */
@@ -112,7 +112,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
             <Rich text={unit.subtitle} style={{ fontSize: size.small, color: c.inkSoft, marginBottom: 10 }} />
             {!open ? (
               <Pressable onPress={() => go({ type: 'testOut', unitId: unit.id })} style={{ alignSelf: 'flex-start', marginBottom: 12, backgroundColor: c.accentSoft, borderRadius: radius.chip, paddingVertical: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent }}>Already know this? Test out</Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent }}>{t('learn.testOut')}</Text>
               </Pressable>
             ) : null}
             <Card pad={4}>
@@ -123,7 +123,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                 return (
                   <Pressable
                     key={l.id}
-                    onPress={() => (unlocked ? go({ type: 'lesson', id: l.id }) : notify(open ? 'Finish the lesson before this one first.' : 'Pass the previous module\u2019s test, or test out of this one.'))}
+                    onPress={() => (unlocked ? go({ type: 'lesson', id: l.id }) : notify(t(open ? 'learn.finishPrevious' : 'learn.passPrevious')))}
                     accessibilityLabel={l.title}
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 68, borderTopWidth: idx ? 1 : 0, borderTopColor: c.line, backgroundColor: current ? c.primarySoft : pressed ? c.surfaceAlt : 'transparent', borderRadius: current ? 16 : 0, opacity: unlocked ? 1 : 0.5 })}
                   >
@@ -144,17 +144,17 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                 const current = currentId === `test:${unit.id}`;
                 return (
                   <Pressable
-                    onPress={() => (tOpen ? go({ type: 'test', unitId: unit.id }) : notify('Finish every lesson in this module to open its test.'))}
-                    accessibilityLabel={`Module ${unit.number} test`}
+                    onPress={() => (tOpen ? go({ type: 'test', unitId: unit.id }) : notify(t('learn.finishModule')))}
+                    accessibilityLabel={t('learn.moduleTestN', { n: unit.number })}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 68, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: current ? c.accentSoft : 'transparent', borderRadius: current ? 16 : 0, opacity: tOpen ? 1 : 0.5 }}
                   >
                     <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: passed ? c.accent : c.accentSoft }}>
                       <IconStar color={passed ? c.onPrimary : c.accent} size={18} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Module test</Text>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('learn.moduleTest')}</Text>
                       <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
-                        {passed ? `Passed \u00b7 best ${pct(best ?? 0)}` : best !== undefined ? `Best ${pct(best)}, need ${pct(PASS_MARK)}` : `Off the table. ${pct(PASS_MARK)} to pass.`}
+                        {passed ? t('learn.testPassed', { pct: pct(best ?? 0) }) : best !== undefined ? t('learn.testBest', { pct: pct(best), need: pct(PASS_MARK) }) : t('learn.testNew', { need: pct(PASS_MARK) })}
                       </Text>
                     </View>
                   </Pressable>

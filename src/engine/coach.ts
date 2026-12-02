@@ -1,9 +1,10 @@
 /**
  * The coach for Play the computer: live counts, in-play tips, and the after-hand debrief.
  */
-import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, cardLabel, tricksNeeded, JACK, SEAT_NAME } from './cards';
+import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, tricksNeeded, JACK } from './cards';
 import { type PlayState, beats, currentWinner, legalCards, playCard, playedCards, isMaster, isOver } from './play';
 import { ddTricks } from './dds';
+import { t, cardText, seatName } from '../i18n';
 
 const sym = (s: Suit) => SUIT_SYMBOL[s];
 
@@ -45,13 +46,13 @@ export function tipFor(s: PlayState): string | null {
       const dum = partnerOf(decl);
       const ruffsNeeded = SUITS.some((x) => x !== s.trump && suitCards(s.hands[dum], x).length <= 1 && suitCards(s.hands[decl], x).filter((c) => !isMaster(s, c, ours)).length >= 2);
       if (!onlyTheirMasterLeft && !ruffsNeeded && ourTrumps.length > trumpsOut)
-        return `The defenders still hold ${trumpsOut} trump${trumpsOut > 1 ? 's' : ''}. Drawing them now stops them ruffing your winners later.`;
-      if (ruffsNeeded) return 'Dummy is short in a suit where you have losers. Ruff those losers in dummy before you draw all the trumps.';
+        return t(trumpsOut > 1 ? 'coach.tip.drawMany' : 'coach.tip.drawOne', { n: trumpsOut });
+      if (ruffsNeeded) return t('coach.tip.ruffFirst');
     }
     const masters = legal.filter((c) => c.suit !== s.trump && isMaster(s, c, ours));
     if (masters.length)
-      return `Your ${cardLabel(masters[0])} is the highest ${sym(masters[0].suit)} left${s.trump && trumpsOut ? ', a sure trick once trumps are drawn' : ': a sure trick whenever you need it'}. Count before you cash.`;
-    return 'You are on lead. Which suit can give you the extra tricks you need? Leading toward your high cards usually works best.';
+      return t('coach.tip.master', { card: cardText(masters[0]), sym: sym(masters[0].suit), when: t(s.trump && trumpsOut ? 'coach.tip.masterTrumps' : 'coach.tip.masterAny') });
+    return t('coach.tip.lead');
   }
   const led = s.trick[0].card.suit;
   const win = currentWinner(s.trick, s.trump);
@@ -60,22 +61,41 @@ export function tipFor(s: PlayState): string | null {
   const safe = sideWinning && (position === 4 || isMaster(s, win.card, [...ours, win.card]));
   const following = hand.some((c) => c.suit === led);
   if (!following) {
-    if (safe) return 'Your side has this trick won. Throw away a card you won\u2019t need.';
-    if (s.trump && hand.some((c) => c.suit === s.trump && beats(c, win.card, led, s.trump))) return `You have no ${sym(led)} left, so you can ruff with a trump and win the trick.`;
-    if (s.trump && hand.some((c) => c.suit === s.trump)) return 'You can\u2019t win this trick even by ruffing. Discard a loser instead of wasting a trump.';
-    return `You have no ${sym(led)}. Discard from a suit where your cards can\u2019t win tricks.`;
+    if (safe) return t('coach.tip.throwSafe');
+    if (s.trump && hand.some((c) => c.suit === s.trump && beats(c, win.card, led, s.trump))) return t('coach.tip.ruffWin', { sym: sym(led) });
+    if (s.trump && hand.some((c) => c.suit === s.trump)) return t('coach.tip.cantRuff');
+    return t('coach.tip.discard', { sym: sym(led) });
   }
-  if (safe) return 'Your side has this trick won. Play low and save your high cards.';
-  if (position === 4) return 'You play last: win as cheaply as you can, or play your lowest card if you can\u2019t win.';
-  if (position === 2) return 'Playing second, low is usually right: the last player still has to commit. Exceptions: cover an honor with an honor, or win when it costs nothing.';
+  if (safe) return t('coach.tip.playLow');
+  if (position === 4) return t('coach.tip.fourth');
+  if (position === 2) return t('coach.tip.second');
   if (position === 3 && partnerOf(seat) !== win.seat) {
     // leading toward an honor: when second hand plays low, the honor goes up now
     const partnerLed = s.trick[0].seat === partnerOf(seat);
     const unsupportedHonor = hand.some((c) => c.suit === led && c.rank >= JACK && !hand.some((d) => d.suit === led && d.rank === c.rank - 1));
-    if (partnerLed && unsupportedHonor) return 'You led toward this hand so the honor here could score. If it can win now, play it.';
-    return 'Third to play: play high enough to beat what\u2019s showing, but no higher than you need.';
+    if (partnerLed && unsupportedHonor) return t('coach.tip.toward');
+    return t('coach.tip.third');
   }
   return null;
+}
+
+/**
+ * The plan before trick one, for declarer North-South: count sure winners in notrump, losers in a suit contract.
+ * Text with **bold** markers.
+ */
+export function planText(strain: Suit | 'NT', declarer: 'N' | 'S', need: number, winners: Record<Suit, number>, losers: Record<Suit, number>): string {
+  const seat = seatName(declarer === 'N' ? 'E' : 'W');
+  if (strain === 'NT') {
+    const total = SUITS.reduce((n, x) => n + winners[x], 0);
+    const list = SUITS.map((x) => `${SUIT_SYMBOL[x]} ${winners[x]}`).join(', ');
+    const verdict = total >= need ? t('coach.plan.ntEnough') : t('coach.plan.ntShort', { n: need - total });
+    return t('coach.plan.nt', { seat, need, total, list, verdict });
+  }
+  const canLose = 13 - need;
+  const count = SUITS.reduce((n, x) => n + losers[x], 0);
+  const list = SUITS.map((x) => `${SUIT_SYMBOL[x]} ${losers[x]}`).join(', ');
+  const verdict = count <= canLose ? t('coach.plan.suitOk') : t('coach.plan.suitOver', { n: count - canLose });
+  return t('coach.plan.suit', { seat, canLose, losers: count, list, verdict });
 }
 
 /** A decision the human made during the hand. */
@@ -148,14 +168,15 @@ export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | 
 export function explainReview(r: DecisionReview, need: number): string {
   if (r.defending) {
     // "Trick 7: you played ♥7. The ♥A would have held declarer to 8 tricks; the ♥7 let them take 9."
-    const beat = r.bestTotal < need && r.afterTotal >= need ? ' That was the difference between beating the contract and letting it make.' : '';
-    const held = r.better ? `The ${cardLabel(r.better)} would have held declarer to ${r.bestTotal} tricks` : `A different card would have held declarer to ${r.bestTotal} tricks`;
-    return `Trick ${r.trickIndex + 1}: you played ${cardLabel(r.card)}. ${held}; the ${cardLabel(r.card)} let them take ${r.afterTotal}.${beat}`;
+    const beat = r.bestTotal < need && r.afterTotal >= need ? t('coach.rev.defBeat') : '';
+    const held = r.better ? t('coach.rev.defHeld', { better: cardText(r.better), n: r.bestTotal }) : t('coach.rev.defHeldAny', { n: r.bestTotal });
+    return t('coach.rev.def', { n: r.trickIndex + 1, card: cardText(r.card), held, after: r.afterTotal, beat });
   }
-  const who = `from ${SEAT_NAME[r.seat]}`;
   const lost = r.bestTotal - r.afterTotal;
-  const contractNote = r.bestTotal >= need && r.afterTotal < need ? ' That was the difference between making and going down.' : '';
-  return `Trick ${r.trickIndex + 1}: you played ${cardLabel(r.card)} ${who}.${r.better ? ` ${cardLabel(r.better)} would have kept ${r.bestTotal} tricks within reach` : ` A different card would have kept ${r.bestTotal} tricks within reach`}, and this one cost ${lost === 1 ? 'a trick' : `${lost} tricks`} with all four hands visible.${contractNote}`;
+  const note = r.bestTotal >= need && r.afterTotal < need ? t('coach.rev.declNote') : '';
+  const kept = r.better ? t('coach.rev.kept', { better: cardText(r.better), n: r.bestTotal }) : t('coach.rev.keptAny', { n: r.bestTotal });
+  const cost = lost === 1 ? t('coach.rev.costOne') : t('coach.rev.costMany', { n: lost });
+  return t('coach.rev.decl', { n: r.trickIndex + 1, card: cardText(r.card), seat: seatName(r.seat), kept, cost, note });
 }
 
 /**

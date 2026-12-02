@@ -17,7 +17,7 @@ import { partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore } from '../engine/scoring';
-import { liveCount, tipFor, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
+import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
@@ -339,19 +339,12 @@ function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void })
   const c = useTheme();
   const need = tricksNeeded(setup.level);
   const w = useMemo(() => sureWinners(setup.deal.N, setup.deal.S), [setup]);
-  const total = SUITS.reduce((t, s) => t + w[s], 0);
   const l = useMemo(() => losersBySuit(setup.deal.N, setup.deal.S), [setup]);
-  const losers = SUITS.reduce((t, s) => t + l[s], 0);
-  const canLose = 13 - need;
   return (
     <View>
       <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>{t('play.planTitle')}</Text>
       <Rich
-        text={
-          setup.strain === 'NT'
-            ? `${setup.declarer === 'N' ? 'East' : 'West'} has led and dummy is down. Before you play a card, count.\n\nYou need **${need} tricks**. Sure winners (top cards you can cash right now): **${total}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${w[s]}`).join(', ')}). ${total >= need ? 'Enough on top: take them safely and don\u2019t give the lead away needlessly.' : `You need ${need - total} more. Which suit can you set up, and do you have the entries to reach it?`}`
-            : `${setup.declarer === 'N' ? 'East' : 'West'} has led and dummy is down. In a suit contract, count **losers**.\n\nYou can afford **${canLose}**. Quick count, top three cards of each suit: **${losers}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${l[s]}`).join(', ')}). ${losers <= canLose ? 'Within budget: draw trumps when it\u2019s safe and take your tricks.' : `That's ${losers - canLose} too many. Look for losers to ruff in dummy, to throw on extra winners, or a finesse.`}`
-        }
+        text={planText(setup.strain, setup.declarer === 'N' ? 'N' : 'S', need, w, l)}
         style={{ fontSize: size.small, marginTop: 6 }}
       />
       <View style={{ marginTop: 14 }}>

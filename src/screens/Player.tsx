@@ -15,7 +15,8 @@ import { AuctionView, BidBox, CallText, CardHand, HandView } from '../ui/bridge'
 import { Table, cardIn } from '../ui/Table';
 import type { Session, SessionItem, SessionStep } from '../session';
 import type { AuctionDisplay, DealDiagram, TableStep, Seat } from '../content/types';
-import { parseHand, parseCard, cardId, sameCard, normCall, callLabel, cardLabel, nextSeat, SEATS, type Card } from '../engine/cards';
+import { parseHand, parseCard, cardId, sameCard, normCall, nextSeat, SEATS, type Card } from '../engine/cards';
+import { t, callText, cardText } from '../i18n';
 import { cue } from '../ui/feedback';
 import { useProgress } from '../progress';
 
@@ -32,13 +33,13 @@ function answerText(step: SessionStep): string {
     case 'mcq':
       return step.choices[step.answer];
     case 'truefalse':
-      return step.answer ? 'True' : 'False';
+      return t(step.answer ? 'player.true' : 'player.false');
     case 'number':
       return String(step.answer);
     case 'bid':
-      return callLabel(step.answer);
+      return callText(step.answer);
     case 'pickcard':
-      return cardLabel(parseCard(step.answer));
+      return cardText(parseCard(step.answer));
     default:
       return '';
   }
@@ -87,7 +88,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   const showContinue = (step.kind === 'teach' || (onTable && (!tableNeedsAction || ready))) && !fb;
   const progress = (i + (showContinue || fb ? 1 : 0)) / session.items.length;
   const answeredQuiz = answers.current.length;
-  const headerSub = onTable ? 'At the table' : quizTotal ? `${answeredQuiz} of ${quizTotal} answered` : '';
+  const headerSub = onTable ? t('player.atTable') : quizTotal ? t('player.answered', { n: answeredQuiz, total: quizTotal }) : '';
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -105,7 +106,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
           <TableStage key={i} step={step} onRecord={record} onCue={(ok) => cue(ok ? 'right' : 'wrong', p)} onReady={() => setReady(true)} />
         ) : (
           <>
-            {item.tag || step.kind !== 'teach' ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? 'Question'}</Text> : null}
+            {item.tag || step.kind !== 'teach' ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? t('player.question')}</Text> : null}
             <QuizStep key={i} step={step} feedback={fb} onAnswer={submitQuiz} />
           </>
         )}
@@ -113,7 +114,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
       {showContinue ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 16 + insets.bottom, backgroundColor: c.bg }}>
           <View style={{ maxWidth: space.maxContent - 32, width: '100%', alignSelf: 'center' }}>
-            <Btn title="Continue" onPress={next} />
+            <Btn title={t('common.continue')} onPress={next} />
           </View>
         </View>
       ) : null}
@@ -157,7 +158,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
     setPicked(pick);
     if (graded && tries === 0) onRecord(ok);
     onCue(ok);
-    setTries((t) => t + 1);
+    setTries((n) => n + 1);
     if (ok) {
       setState('right');
       onReady();
@@ -169,7 +170,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
     const a = step.auction;
     return (
       <View>
-        <Coach title={step.title} text={step.body + (step.tip ? `\n\n**Remember:** ${step.tip}` : '')} />
+        <Coach title={step.title} text={step.body + (step.tip ? `\n\n**${t('player.remember')}** ${step.tip}` : '')} />
         <Table hands={diagramHands(step.diagram, step.hand)} bids={lastBids(a)} contract={step.diagram?.contract} centerNote={step.diagram?.lead} compactSides />
         {a && a.calls.length > 3 ? <AuctionView a={a} /> : null}
         {step.diagram?.caption ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 8 }}>{step.diagram.caption}</Text> : null}
@@ -179,19 +180,19 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
 
   // ---- scripted table moment
   if (step.kind === 'table') {
-    const t = step as TableStep;
-    const exp = t.expect;
-    const glowSeats = state === 'wrong' && exp?.type === 'seat' ? exp.seats : t.highlight;
-    const coach = state === 'right' ? t.after ?? 'That’s it.' : state === 'wrong' ? t.hint ?? 'Have another look. The right one is glowing.' : t.coach;
+    const ts = step as TableStep;
+    const exp = ts.expect;
+    const glowSeats = state === 'wrong' && exp?.type === 'seat' ? exp.seats : ts.highlight;
+    const coach = state === 'right' ? ts.after ?? t('player.thatsIt') : state === 'wrong' ? ts.hint ?? t('player.glowing') : ts.coach;
     return (
       <View>
         <Coach text={coach} tone={TONE[state]} />
         <Table
-          hands={t.hands}
-          hidden={t.hidden}
-          trick={t.trick}
-          bids={t.bids}
-          contract={t.contract}
+          hands={ts.hands}
+          hidden={ts.hidden}
+          trick={ts.trick}
+          bids={ts.bids}
+          contract={ts.contract}
           highlight={glowSeats}
           onSeat={exp?.type === 'seat' ? (s) => attempt(exp.seats.includes(s), s, false) : undefined}
           onCard={exp?.type === 'card' ? (_s, cd) => attempt(cardIn(exp.cards, cd), cardId(cd), false) : undefined}
@@ -211,7 +212,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
   // ---- make a call, in your seat
   if (step.kind === 'bid') {
     const ok = [step.answer, ...(step.accept ?? [])].map(normCall);
-    const coach = state === 'right' ? `**${callLabel(picked!)}.** ${step.explain}` : state === 'wrong' ? `Have another look. ${step.explain}\n\nTap the glowing call.` : step.prompt;
+    const coach = state === 'right' ? `**${callText(picked!)}.** ${step.explain}` : state === 'wrong' ? `${t('player.lookAgain')} ${step.explain}\n\n${t('player.tapCall')}` : step.prompt;
     return (
       <View>
         <Coach text={coach} tone={TONE[state]} />
@@ -232,7 +233,7 @@ function TableStage({ step, onRecord, onCue, onReady }: { step: SessionStep; onR
     const isOk = (cd: Card) => ok.some((o) => sameCard(o, cd));
     const hands = diagramHands(step.diagram);
     hands.S = step.hand;
-    const coach = state === 'right' ? `**${cardLabel(parseCard(picked!))}.** ${step.explain}` : state === 'wrong' ? `Have another look. ${step.explain}\n\nTap the glowing card.` : step.prompt;
+    const coach = state === 'right' ? `**${cardText(parseCard(picked!))}.** ${step.explain}` : state === 'wrong' ? `${t('player.lookAgain')} ${step.explain}\n\n${t('player.tapCardGlow')}` : step.prompt;
     return (
       <View>
         <Coach text={coach} tone={TONE[state]} />
@@ -265,12 +266,12 @@ function FeedbackSheet({ fb, onNext, bottom }: { fb: Feedback | null; onNext: ()
       <ScrollView>
         <Coach
           tone={fb.correct ? 'good' : 'nudge'}
-          title={fb.correct ? 'Correct' : 'Not quite'}
-          text={(fb.correct ? '' : `You chose **${fb.picked}**. Better: **${fb.answer}**.\n\n`) + fb.explain}
+          title={t(fb.correct ? 'player.correct' : 'player.notQuite')}
+          text={(fb.correct ? '' : `${t('player.youChose', { picked: fb.picked, answer: fb.answer })}\n\n`) + fb.explain}
         />
       </ScrollView>
       <View style={{ marginTop: 6 }}>
-        <Btn title="Continue"  onPress={onNext} />
+        <Btn title={t('common.continue')} onPress={onNext} />
       </View>
     </View>
   );
@@ -311,7 +312,7 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
   const c = useTheme();
   const [picked, setPicked] = useState<string | null>(null);
   const [num, setNum] = useState('');
-  const prompt = (t: string) => <Rich text={t} style={{ fontFamily: font.medium, fontSize: size.heading + 1, lineHeight: 27 }} />;
+  const prompt = (text: string) => <Rich text={text} style={{ fontFamily: font.medium, fontSize: size.heading + 1, lineHeight: 27 }} />;
 
   switch (step.kind) {
     case 'teach':
@@ -345,12 +346,12 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
     case 'truefalse':
       return (
         <View>
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginBottom: 4 }}>True or false?</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginBottom: 4 }}>{t('player.trueOrFalse')}</Text>
           {prompt(step.statement)}
           <QuizContext step={step} />
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             {[true, false].map((v) => (
-              <Choice key={String(v)} label={v ? 'True' : 'False'} state={feedback ? (v === step.answer ? 'right' : picked === String(v) ? 'wrong' : 'dim') : 'idle'} style={{ flex: 1 }} onPress={feedback ? undefined : () => { setPicked(String(v)); onAnswer(v === step.answer, v ? 'True' : 'False'); }} />
+              <Choice key={String(v)} label={t(v ? 'player.true' : 'player.false')} state={feedback ? (v === step.answer ? 'right' : picked === String(v) ? 'wrong' : 'dim') : 'idle'} style={{ flex: 1 }} onPress={feedback ? undefined : () => { setPicked(String(v)); onAnswer(v === step.answer, t(v ? 'player.true' : 'player.false')); }} />
             ))}
           </View>
         </View>
@@ -362,17 +363,17 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
           <QuizContext step={step} />
           <TextInput
             value={num}
-            onChangeText={(t) => setNum(t.replace(/[^0-9-]/g, ''))}
+            onChangeText={(v) => setNum(v.replace(/[^0-9-]/g, ''))}
             keyboardType="number-pad"
             inputMode="numeric"
-            placeholder="Your answer"
+            placeholder={t('player.yourAnswer')}
             placeholderTextColor={c.inkSoft}
             editable={!feedback}
             onSubmitEditing={() => num && onAnswer(Number(num) === step.answer, num)}
             style={{ backgroundColor: c.surface, borderWidth: 1.5, borderColor: feedback ? (Number(num) === step.answer ? c.good : c.bad) : c.line, borderRadius: 16, fontSize: 28, fontFamily: font.semibold, textAlign: 'center', paddingVertical: 14, marginTop: 12, color: c.ink }}
           />
           <View style={{ marginTop: 14 }}>
-            <Btn title="Check" disabled={!num || !!feedback} onPress={() => onAnswer(Number(num) === step.answer, num)} />
+            <Btn title={t('player.check')} disabled={!num || !!feedback} onPress={() => onAnswer(Number(num) === step.answer, num)} />
           </View>
         </View>
       );
@@ -387,11 +388,11 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
           </View>
           {picked && feedback ? (
             <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-              <Text style={{ fontFamily: font.regular, color: c.inkSoft }}>You bid</Text>
+              <Text style={{ fontFamily: font.regular, color: c.inkSoft }}>{t('player.youBid')}</Text>
               <CallText call={picked} size={size.heading} />
             </View>
           ) : null}
-          <BidBox auction={step.auction} result={feedback && picked ? { picked, answer: normCall(step.answer) } : undefined} onBid={(call) => { setPicked(call); onAnswer(ok.includes(normCall(call)), callLabel(call)); }} />
+          <BidBox auction={step.auction} result={feedback && picked ? { picked, answer: normCall(step.answer) } : undefined} onBid={(call) => { setPicked(call); onAnswer(ok.includes(normCall(call)), callText(call)); }} />
         </View>
       );
     }
@@ -402,12 +403,12 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
         <View>
           {prompt(step.prompt)}
           <QuizContext step={step} />
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 10, marginBottom: 8 }}>Tap a card</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 10, marginBottom: 8 }}>{t('player.tapCard')}</Text>
           <CardHand
             cards={cards}
             isEnabled={() => !feedback}
             ringFor={(cd) => (feedback ? (ok.some((o) => sameCard(o, cd)) ? c.good : picked === cardId(cd) ? c.bad : undefined) : undefined)}
-            onPick={(cd) => { setPicked(cardId(cd)); onAnswer(ok.some((o) => sameCard(o, cd)), cardLabel(cd)); }}
+            onPick={(cd) => { setPicked(cardId(cd)); onAnswer(ok.some((o) => sameCard(o, cd)), cardText(cd)); }}
           />
         </View>
       );

@@ -16,7 +16,8 @@ import { shareOrCopy } from '../ui/share';
 import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
 import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../net/table';
-import { partnerOf, sideOf, SEAT_NAME, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
+import { partnerOf, sideOf, type Card as C, type Seat, type Strain } from '../engine/cards';
+import { t, seatName, strainText } from '../i18n';
 import { auctionOver, contractOf, type Call } from '../engine/auction';
 import { legalCards, isOver } from '../engine/play';
 import { duplicateScore } from '../engine/scoring';
@@ -36,7 +37,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const c = useTheme();
   const { p, update } = useProgress();
   const back = resume?.code === code && resume.host === host ? resume : undefined;
-  const me = useMemo<Player>(() => ({ id: back?.id ?? newId(), name: name || (host ? 'Host' : 'Guest'), host, joinedAt: back?.joinedAt ?? Date.now(), avatar: p.avatar || undefined, seat: back?.seat }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const me = useMemo<Player>(() => ({ id: back?.id ?? newId(), name: name || t(host ? 'room.host' : 'room.guest'), host, joinedAt: back?.joinedAt ?? Date.now(), avatar: p.avatar || undefined, seat: back?.seat }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const room = useRef<Room | null>(null);
   const [status, setStatus] = useState<RoomStatus>('connecting');
   const [people, setPeople] = useState<Player[]>([]);
@@ -120,7 +121,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
     const id = setTimeout(() => setHostAway(true), 6000);
     return () => clearTimeout(id);
   }, [hostHere, status]); // eslint-disable-line react-hooks/exhaustive-deps
-  const notice = status !== 'live' ? 'Reconnecting' : hostAway && table.phase !== 'lobby' ? 'The host is not connected. Waiting for them to come back.' : undefined;
+  const notice = status !== 'live' ? t('room.reconnecting') : hostAway && table.phase !== 'lobby' ? t('room.hostAway') : undefined;
 
   // short pause on each finished trick, everywhere
   const { pause, trick: showTrick, winner: lastWinner } = useTrickPause(st);
@@ -128,15 +129,15 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   // the host runs the robots in empty seats, and moves on from a finished auction after a moment to read it
   useEffect(() => {
     if (!host) return;
-    const t = tableRef.current;
-    if (t.phase === 'auction' && t.auction && auctionOver(t.auction)) {
+    const tb = tableRef.current;
+    if (tb.phase === 'auction' && tb.auction && auctionOver(tb.auction)) {
       const id = setTimeout(() => commit(finishAuction(tableRef.current)), 2500);
       return () => clearTimeout(id);
     }
     if (pause) return;
-    const seat = seatToAct(t);
-    if (!seat || controllerOf(t, seat) !== ROBOT) return;
-    const id = setTimeout(() => commit(robotMove(tableRef.current)), t.phase === 'auction' ? 750 : 700);
+    const seat = seatToAct(tb);
+    if (!seat || controllerOf(tb, seat) !== ROBOT) return;
+    const id = setTimeout(() => commit(robotMove(tableRef.current)), tb.phase === 'auction' ? 750 : 700);
     return () => clearTimeout(id);
   }, [table, pause]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -172,8 +173,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
         seat={viewer}
         onCall={mySeat ? call : undefined}
         onExit={onExit}
-        exitLabel="Leave the table"
-        waiting={over ? (contractOf(table.auction) ? 'Play begins in a moment.' : 'The next board is dealt in a moment.') : undefined}
+        exitLabel={t('room.leave')}
+        waiting={over ? t(contractOf(table.auction) ? 'room.playBegins' : 'room.nextBoard') : undefined}
         notice={notice}
       />
     );
@@ -185,28 +186,28 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
     // guests sit West, East, then North in the order they join; seats past the invite count are robots
     const invited = (seat: Seat) => (['W', 'E', 'N'] as Seat[]).indexOf(seat) < (host ? expect : 3);
     const share = async () => {
-      const r = await shareOrCopy(`Come join us in Bridge That.\nhttps://bridgethat.app/r/${code}\n(Game PIN ${code})`);
-      if (r === 'copied') setNote('Copied. Paste it into a message to your friends.');
+      const r = await shareOrCopy(t('room.shareText', { url: `https://bridgethat.app/r/${code}`, code }));
+      if (r === 'copied') setNote(t('room.copied'));
     };
     return (
-      <Screen title="Waiting room" onBack={onExit}>
+      <Screen title={t('room.waitingRoom')} onBack={onExit}>
         <Card pad={24} style={{ alignItems: 'center' }}>
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>Game PIN</Text>
-          <Text accessibilityLabel={`Table code ${code.split('').join(' ')}`} style={{ fontFamily: font.bold, fontSize: 48, letterSpacing: 10, color: c.ink, marginVertical: 6 }}>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>{t('friends.pin')}</Text>
+          <Text accessibilityLabel={t('room.tableCode', { code: code.split('').join(' ') })} style={{ fontFamily: font.bold, fontSize: 48, letterSpacing: 10, color: c.ink, marginVertical: 6 }}>
             {code}
           </Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' ? c.bad : c.inkSoft, textAlign: 'center' }}>
-            {status === 'connecting' ? 'Connecting...' : status === 'error' ? "Can't reach the table. Reconnecting." : host ? (friendsIn >= expect ? "Everyone's here." : `${friendsIn} of ${expect} ${expect === 1 ? 'friend' : 'friends'} here. They join from Play with friends with this PIN.`) : 'Connected. Waiting for the host to start.'}
+            {status === 'connecting' ? t('room.connecting') : status === 'error' ? t('room.cantReach') : host ? (friendsIn >= expect ? t('room.everyone') : t(expect === 1 ? 'room.friendsHereOne' : 'room.friendsHere', { n: friendsIn, expect })) : t('room.connected')}
           </Text>
           {host ? (
             <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
-              <Btn title="Share" kind="ghost" onPress={share} />
+              <Btn title={t('room.share')} kind="ghost" onPress={share} />
               {note ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.good, textAlign: 'center', marginTop: 8 }}>{note}</Text> : null}
             </View>
           ) : null}
         </Card>
 
-        <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: 22, marginBottom: 10, marginHorizontal: 4 }}>At the table</Text>
+        <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: 22, marginBottom: 10, marginHorizontal: 4 }}>{t('player.atTable')}</Text>
         <Card pad={6}>
           {SEAT_ORDER.map((seat, i) => {
             const who = lobbySeats[seat];
@@ -216,16 +217,16 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
                   <Avatar seed={who?.avatar || (who ? who.id : ROBOT_AVATAR[seat])} size={40} />
                 ) : (
                   <View style={{ width: 40, height: 40, borderRadius: 12, borderWidth: 2, borderStyle: 'dashed', borderColor: c.lineControl, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: font.semibold, color: c.inkSoft }}>{seat}</Text>
+                    <Text style={{ fontFamily: font.semibold, color: c.inkSoft }}>{seatName(seat)[0]}</Text>
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: who ? c.ink : c.inkSoft }}>
-                    {who ? `${who.name}${who.id === me.id ? ' (you)' : ''}` : invited(seat) ? 'Waiting for a friend' : 'Robot'}
+                    {who ? `${who.name}${who.id === me.id ? t('room.youSuffix') : ''}` : t(invited(seat) ? 'room.waitingFriend' : 'room.robot')}
                   </Text>
                   <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
-                    {SEAT_NAME[seat]} {'·'} partner {SEAT_NAME[partnerOf(seat)]}
-                    {who ? '' : invited(seat) ? ' · a robot plays if they don’t come' : ''}
+                    {t('room.seatPartner', { seat: seatName(seat), partner: seatName(partnerOf(seat)) })}
+                    {who ? '' : invited(seat) ? t('room.robotIfAbsent') : ''}
                   </Text>
                 </View>
               </View>
@@ -234,7 +235,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
         </Card>
         {host ? (
           <View style={{ marginTop: 20 }}>
-            <Btn title={friendsIn >= expect ? 'Play' : 'Play now, robots fill in'} disabled={status !== 'live'} onPress={start} />
+            <Btn title={t(friendsIn >= expect ? 'room.play' : 'room.playNow')} disabled={status !== 'live'} onPress={start} />
           </View>
         ) : null}
       </Screen>
@@ -256,7 +257,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
     else send({ t: 'play', seat, card, from: me.id });
   };
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
-  const nameOf = (seat: Seat) => (seat === mySeat ? 'You' : seats?.[seat] ? `${seat} · ${seats[seat]!.name}` : SEAT_NAME[seat]);
+  const nameOf = (seat: Seat) => (seat === mySeat ? t('seat.you') : seats?.[seat] ? `${seatName(seat)[0]} · ${seats[seat]!.name}` : seatName(seat));
   const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
   // your own hand, and dummy once the opening lead is made (someone without a seat sees only dummy)
   const faceUp: Seat[] = [...(mySeat ? [viewer] : []), ...(dummyDown ? [dummy] : [])];
@@ -264,7 +265,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const ns = sideOf(declarer) === 'NS' ? st.declarerTricks : st.defenderTricks;
   const ew = sideOf(declarer) === 'NS' ? st.defenderTricks : st.declarerTricks;
   return (
-    <RoomTable setup={setup} by={nameOf(declarer)} code={code} tricks={p.showScore ? `NS ${ns}  ·  EW ${ew}` : undefined} onExit={onExit}>
+    <RoomTable setup={setup} by={nameOf(declarer)} code={code} tricks={p.showScore ? `${t('side.NS')} ${ns}  ·  ${t('side.EW')} ${ew}` : undefined} onExit={onExit}>
       <GameTable
         trump={setup.strain}
         {...tableProps({
@@ -281,7 +282,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
         })}
         center={
           <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, textAlign: 'center' }}>
-            {done ? '' : pause ? `${nameOf(lastWinner ?? 'S')} won the trick` : myTurn ? (st.turn !== viewer ? 'Your turn: play from dummy' : 'Your turn') : `${nameOf(st.turn)} to play`}
+            {done ? '' : pause ? t('room.wonTrick', { name: nameOf(lastWinner ?? 'S') }) : myTurn ? (st.turn !== viewer ? t('room.yourTurnDummy') : t('bid.yourTurn')) : t('room.toPlay', { name: nameOf(st.turn) })}
           </Text>
         }
       />
@@ -295,12 +296,12 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
       {done ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 22 }}>
           <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
-            {setup.level}{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''} by {SEAT_NAME[declarer]} {st.declarerTricks >= need ? (st.declarerTricks > need ? `made +${st.declarerTricks - need}` : 'made') : `down ${need - st.declarerTricks}`} {'·'} {st.declarerTricks} tricks
+            {setup.level}{strainText(setup.strain)}{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''} {t('bid.by', { seat: seatName(declarer) })} {'·'} {st.declarerTricks >= need ? (st.declarerTricks > need ? t('play.madePlus', { n: st.declarerTricks - need }) : t('play.made')) : t('play.down', { n: need - st.declarerTricks })} {'·'} {t('debrief.tricks', { n: st.declarerTricks })}
           </Text>
           <Text style={{ display: p.showScore ? 'flex' : 'none', fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginVertical: 8 }}>
-            Score {duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, st.declarerTricks, setup.vul)} for declarer's side.
+            {t('room.score', { n: duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, st.declarerTricks, setup.vul) })}
           </Text>
-          {host ? <Btn title="Deal another hand" onPress={start} /> : <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>Waiting for the host to deal again.</Text>}
+          {host ? <Btn title={t('room.dealAnother')} onPress={start} /> : <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t('room.waitDeal')}</Text>}
         </View>
       ) : null}
     </RoomTable>
@@ -312,7 +313,7 @@ function RoomTable({ setup, by, code, tricks, onExit, children }: { setup: { lev
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
-      <TableHeader level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel="Leave the table" chips={[{ text: `Table ${code}` }, ...(tricks ? [{ text: tricks }] : [])]} />
+      <TableHeader level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel={t('room.leave')} chips={[{ text: t('room.table', { code }) }, ...(tricks ? [{ text: tricks }] : [])]} />
       <View style={{ flex: 1, paddingBottom: insets.bottom }}>{children}</View>
     </View>
   );

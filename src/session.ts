@@ -9,6 +9,7 @@ import { generate } from './engine/drills';
 import { shuffle, type Rng } from './engine/cards';
 import { dueKeys } from './srs';
 import type { Progress } from './progress';
+import { t } from './i18n';
 
 export type SessionStep = Exclude<Step, { kind: 'drill' }>;
 
@@ -46,7 +47,7 @@ function keyToItem(key: string, rng: Rng, tag?: string): SessionItem | null {
   }
   const f = stepForKey(key);
   if (!f) return null;
-  return { step: f.step as SessionStep, key, tag: tag ?? `From Module ${f.unit.number}` };
+  return { step: f.step as SessionStep, key, tag: tag ?? t('session.fromModule', { n: f.unit.number }) };
 }
 
 /** All question keys from lessons you've finished (optionally limited to some units). */
@@ -79,7 +80,7 @@ function expandSteps(lessonId: string, steps: Step[], rng: Rng): SessionItem[] {
   const out: SessionItem[] = [];
   steps.forEach((s, i) => {
     if (s.kind === 'drill') {
-      for (let k = 0; k < s.count; k++) out.push({ step: generate(s.drill, rng), key: `drill:${s.drill}`, tag: 'Fresh hand' });
+      for (let k = 0; k < s.count; k++) out.push({ step: generate(s.drill, rng), key: `drill:${s.drill}`, tag: t('session.freshHand') });
     } else out.push({ step: s, key: isQuestion(s) ? `${lessonId}#${i}` : undefined });
   });
   return out;
@@ -89,12 +90,12 @@ export function lessonSession(p: Progress, lessonId: string, rng: Rng = Math.ran
   const f = findLesson(lessonId)!;
   const pool = learnedKeys(p).filter((k) => !k.startsWith(lessonId + '#'));
   const warm = pickReview(p, pool, 3, rng)
-    .map((k) => keyToItem(k, rng, 'Warm-up'))
+    .map((k) => keyToItem(k, rng, t('session.warmUp')))
     .filter((x): x is SessionItem => !!x)
     .slice(0, pool.length >= 6 ? 3 : 2);
   const items: SessionItem[] = [];
   if (warm.length) {
-    items.push(banner('Warm-up', 'Before something new, a quick look back at what you already know. Old skills stay sharp when you use them.'));
+    items.push(banner(t('session.warmUp'), t('session.warmUpBody')));
     items.push(...warm);
   }
   // authored teach/table/bid/pickcard steps happen at the table; questions and fresh drill hands are the check
@@ -106,8 +107,8 @@ export function lessonSession(p: Progress, lessonId: string, rng: Rng = Math.ran
   }
   items.push(...table);
   if (quiz.length) {
-    items.push(banner('Check yourself', `Away from the table now. ${quiz.length} quick question${quiz.length === 1 ? '' : 's'} on what you just did. Anything you miss comes back in your reviews.`));
-    items.push(...quiz.map((it) => ({ ...it, tag: it.tag ?? 'Check yourself' })));
+    items.push(banner(t('session.check'), t(quiz.length === 1 ? 'session.checkBodyOne' : 'session.checkBody', { n: quiz.length })));
+    items.push(...quiz.map((it) => ({ ...it, tag: it.tag ?? t('session.check') })));
   }
   return { kind: 'lesson', title: f.lesson.title, items, lessonId, unitId: f.unit.id };
 }
@@ -122,9 +123,9 @@ export function unitTestSession(p: Progress, unitId: string, rng: Rng = Math.ran
   const older = pickReview(p, olderPool, 4, rng);
   const drills = [...new Set(lessons.flatMap((l) => l.steps.filter((s) => s.kind === 'drill').map((s) => (s as { drill: DrillId }).drill)))].slice(0, 3);
 
-  const ownItems = own.map((k) => keyToItem(k, rng, `Module ${unit.number}`)).filter((x): x is SessionItem => !!x);
+  const ownItems = own.map((k) => keyToItem(k, rng, t('learn.module', { n: unit.number }))).filter((x): x is SessionItem => !!x);
   const olderItems = older.map((k) => keyToItem(k, rng)).filter((x): x is SessionItem => !!x);
-  const drillItems = drills.map((d) => ({ step: generate(d, rng), key: `drill:${d}`, tag: 'Fresh hand' }) as SessionItem);
+  const drillItems = drills.map((d) => ({ step: generate(d, rng), key: `drill:${d}`, tag: t('session.freshHand') }) as SessionItem);
   // interleave: every third question is an older or fresh one
   const mixed: SessionItem[] = [];
   const extra = [...olderItems, ...drillItems];
@@ -135,9 +136,9 @@ export function unitTestSession(p: Progress, unitId: string, rng: Rng = Math.ran
   mixed.push(...extra);
   return {
     kind: 'unitTest',
-    title: `Module ${unit.number} Final Test`,
+    title: t('session.finalTest', { n: unit.number }),
     items: [
-      banner(`Module ${unit.number} Final Test`, `Everything from **${unit.title}**, with a few questions from earlier modules mixed back in. Score ${Math.round(PASS_MARK * 100)}% to open the next module. Retake it as often as you like.`),
+      banner(t('session.finalTest', { n: unit.number }), t('session.finalTestBody', { title: unit.title, pct: Math.round(PASS_MARK * 100) })),
       ...mixed,
     ],
     unitId,
@@ -161,21 +162,21 @@ export function roundSession(p: Progress, count: number, diff: Difficulty, rng: 
   }
   while (items.length < count) {
     const d = usable[Math.floor(rng() * usable.length)];
-    items.push({ step: generate(d, rng), key: `drill:${d}`, tag: 'Fresh hand' });
+    items.push({ step: generate(d, rng), key: `drill:${d}`, tag: t('session.freshHand') });
   }
-  return { kind: 'round', title: 'Quick Round', items: shuffle(rng, items).slice(0, count) };
+  return { kind: 'round', title: t('session.quickRound'), items: shuffle(rng, items).slice(0, count) };
 }
 
 export function reviewSession(p: Progress, rng: Rng = Math.random): Session {
   const keys = dueKeys(p).slice(0, 15);
-  const items = keys.map((k) => keyToItem(k, rng, 'Review')).filter((x): x is SessionItem => !!x);
-  return { kind: 'review', title: 'Review', items };
+  const items = keys.map((k) => keyToItem(k, rng, t('session.review'))).filter((x): x is SessionItem => !!x);
+  return { kind: 'review', title: t('session.review'), items };
 }
 
 export function drillSession(drill: DrillId, count = 10, rng: Rng = Math.random): Session {
   const items: SessionItem[] = [];
   for (let i = 0; i < count; i++) items.push({ step: generate(drill, rng), key: `drill:${drill}` });
-  return { kind: 'drill', title: 'Drill', items, drill };
+  return { kind: 'drill', title: t('session.drill'), items, drill };
 }
 
 export function dueCount(p: Progress): number {
@@ -187,8 +188,8 @@ export function dueCount(p: Progress): number {
 export function testOutSession(p: Progress, unitId: string, rng: Rng = Math.random): Session {
   const s = unitTestSession(p, unitId, rng);
   const unit = findUnit(unitId)!;
-  s.items[0] = banner(`Test out of Module ${unit.number}`, `Already know **${unit.title}**? Score ${Math.round(PASS_MARK * 100)}% and the whole module is marked complete, so you can jump ahead. Miss it and nothing is lost.`);
-  return { ...s, kind: 'testOut', title: `Test out: Module ${unit.number}` };
+  s.items[0] = banner(t('session.testOutOf', { n: unit.number }), t('session.testOutBody', { title: unit.title, pct: Math.round(PASS_MARK * 100) }));
+  return { ...s, kind: 'testOut', title: t('session.testOut', { n: unit.number }) };
 }
 
 /**
@@ -196,7 +197,7 @@ export function testOutSession(p: Progress, unitId: string, rng: Rng = Math.rand
  * You're placed at the first unit where you miss a question.
  */
 export function placementSession(rng: Rng = Math.random): Session {
-  const items: SessionItem[] = [banner('Placement quiz', "Let's find where you should start. Questions get harder as you go. Guess if you're not sure, and tap the X whenever you've had enough: we'll place you based on what you've answered.")];
+  const items: SessionItem[] = [banner(t('session.placement'), t('session.placementBody'))];
   const unitOf: (string | null)[] = [null];
   for (const u of units.slice(0, 10)) {
     const core = u.lessons.filter((l) => l.core);
@@ -212,12 +213,12 @@ export function placementSession(rng: Rng = Math.random): Session {
       if (qs.length) keys.push(qs[qs.length - 1 - Math.floor(rng() * Math.min(2, qs.length))]);
     }
     for (const k of keys.slice(0, 2)) {
-      const it = keyToItem(k, rng, `Module ${u.number}`);
+      const it = keyToItem(k, rng, t('learn.module', { n: u.number }));
       if (it) {
         items.push(it);
         unitOf.push(u.id);
       }
     }
   }
-  return { kind: 'placement', title: 'Placement quiz', items, unitOf };
+  return { kind: 'placement', title: t('session.placement'), items, unitOf };
 }

@@ -1,4 +1,5 @@
 /** Core card types, parsing, dealing and hand measurement. */
+import { t, suitWord, type Key } from '../i18n';
 
 export type Suit = 'S' | 'H' | 'D' | 'C';
 export type Strain = Suit | 'NT';
@@ -71,10 +72,10 @@ export function cardId(c: Card): string {
   return c.suit + rankChar(c.rank);
 }
 
-const RANK_WORD: Record<number, string> = { 11: 'jack', 12: 'queen', 13: 'king', 14: 'ace' };
-/** What a screen reader says for a card: "queen of hearts", "7 of clubs". */
+/** What a screen reader says for a card: "queen of hearts", "7 of clubs" (French: "dame de cœur", "7 de trèfle"). */
 export function cardSpoken(c: Card): string {
-  return `${RANK_WORD[c.rank] ?? String(c.rank)} of ${SUIT_NAME[c.suit]}`;
+  const rank = c.rank >= 11 ? t(`coach.spoken.${c.rank}` as Key) : String(c.rank);
+  return t('coach.spoken.card', { rank, suit: suitWord(c.suit, true) });
 }
 
 export function cardLabel(c: Card): string {
