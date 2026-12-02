@@ -290,7 +290,7 @@ function TipBubble({ text, onClose, onOff }: { text: string; onClose: () => void
         <View style={{ flex: 1, paddingTop: 2 }}>
           <Rich text={text} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} />
           {onOff ? (
-            <Pressable onPress={onOff} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', marginTop: 2 }}>
+            <Pressable onPress={onOff} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 2 }}>
               <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textDecorationLine: 'underline' }}>Turn tips off</Text>
             </Pressable>
           ) : null}

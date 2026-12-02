@@ -155,7 +155,7 @@ export const board: Palette = {
   surfaceAlt: 'rgba(255,255,255,0.55)',
   ink: '#0B0B0D',
   inkSoft: '#1E2A4A',
-  inkFaint: '#2B3A63',
+  inkFaint: '#1E2A4A',
   line: 'rgba(11,11,13,0.14)',
   lineControl: 'rgba(11,11,13,0.45)',
   track: 'rgba(11,11,13,0.25)',
@@ -167,9 +167,9 @@ export const board: Palette = {
   accentSoft: 'rgba(255,255,255,0.55)',
   brand: '#0F1B47',
   brandText: '#0F1B47',
-  good: '#0E5C2F',
-  bad: '#8A0E1F',
-  heart: '#A0001C',
+  good: '#08401F',
+  bad: '#6A0012',
+  heart: '#7A0016', //       deep red: 3.6:1 on the blue for large text, 11:1 on white cards,
   spade: '#0B0B0D',
 };
 

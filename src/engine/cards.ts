@@ -71,6 +71,12 @@ export function cardId(c: Card): string {
   return c.suit + rankChar(c.rank);
 }
 
+const RANK_WORD: Record<number, string> = { 11: 'jack', 12: 'queen', 13: 'king', 14: 'ace' };
+/** What a screen reader says for a card: "queen of hearts", "7 of clubs". */
+export function cardSpoken(c: Card): string {
+  return `${RANK_WORD[c.rank] ?? String(c.rank)} of ${SUIT_NAME[c.suit]}`;
+}
+
 export function cardLabel(c: Card): string {
   return SUIT_SYMBOL[c.suit] + rankLabel(c.rank);
 }

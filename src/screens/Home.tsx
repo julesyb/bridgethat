@@ -110,7 +110,7 @@ export function Home({ go }: { go: (a: NavIntent) => void }) {
         <Pressable
           onPress={() => go({ type: 'play', level: 'intermediate', daily: true, coached: true })}
           accessibilityRole="button"
-          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ borderWidth: 1, borderColor: c.line, borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
+          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ borderWidth: 1, borderColor: c.line, borderRadius: radius.chip, minHeight: 44, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 14, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
         >
           <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Today's hand {'\u203a'}</Text>
         </Pressable>

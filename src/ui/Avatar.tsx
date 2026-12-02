@@ -3,7 +3,7 @@
  * Made on the device from a short seed string, so nothing is fetched and nothing leaves the phone.
  * The same seed always draws the same avatar, so a seed is all that needs storing or sending to friends.
  */
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Rect } from 'react-native-svg';
 import { useTheme } from './theme';
@@ -30,7 +30,7 @@ export const ROBOT_AVATAR: Record<'N' | 'E' | 'S' | 'W', string> = { N: 'j02', E
 /** A random character from the cast (used when someone hasn't picked one). */
 export const newAvatarSeed = () => CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
 
-export function Avatar({ seed, size: S = 40, ring }: { seed: string; size?: number; ring?: string }) {
+export const Avatar = memo(function Avatar({ seed, size: S = 40, ring }: { seed: string; size?: number; ring?: string }) {
   const shapes = useMemo(() => {
     const r = rngFrom(seed || 'bridge');
     const pick = (avoid: string[] = []) => {
@@ -77,7 +77,7 @@ export function Avatar({ seed, size: S = 40, ring }: { seed: string; size?: numb
       </Svg>
     </View>
   );
-}
+});
 
 /** The 30 characters to choose from. */
 export function AvatarPicker({ value, onChange }: { value: string; onChange: (seed: string) => void }) {

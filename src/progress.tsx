@@ -2,6 +2,7 @@ import type { Level } from './engine/robots';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState, Platform } from 'react-native';
 
 export type PathMode = 'deep' | 'quick';
 
@@ -172,6 +173,19 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     const t = setTimeout(() => AsyncStorage.setItem(KEY, JSON.stringify(p)).catch(() => {}), 400);
     return () => clearTimeout(t);
   }, [p]);
+  // and right away when the app goes to the background or the tab is hidden, so nothing is lost if it's closed
+  const latest = useRef(p);
+  latest.current = p;
+  useEffect(() => {
+    const flush = () => loaded.current && AsyncStorage.setItem(KEY, JSON.stringify(latest.current)).catch(() => {});
+    const sub = AppState.addEventListener('change', (st) => st !== 'active' && flush());
+    const onHide = () => document.visibilityState === 'hidden' && flush();
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.addEventListener('visibilitychange', onHide);
+    return () => {
+      sub.remove();
+      if (Platform.OS === 'web' && typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHide);
+    };
+  }, []);
 
   const update = useCallback((fn: (p: Progress) => Progress) => setP((old) => fn(old)), []);
   const reset = useCallback(() => setP({ ...freshProgress(), onboarded: false }), []);

@@ -1,6 +1,6 @@
 import { LEVELS } from '../engine/robots';
-import { AvatarPicker } from '../ui/Avatar';
-import type { ReactNode } from 'react';
+import { Avatar, AvatarPicker } from '../ui/Avatar';
+import { useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Screen } from '../ui/Screen';
@@ -51,11 +51,21 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const c = useTheme();
   const { p, update, reset } = useProgress();
   const set = <K extends keyof Progress>(k: K, v: Progress[K]) => update((x) => ({ ...x, [k]: v }));
+  const [picking, setPicking] = useState(false);
   return (
     <Screen title="Settings" onBack={onBack}>
       <Eyebrow>Your avatar</Eyebrow>
       <Card pad={16}>
-        <AvatarPicker value={p.avatar} onChange={(v) => set('avatar', v)} />
+        {picking ? (
+          <AvatarPicker value={p.avatar} onChange={(v) => { set('avatar', v); setPicking(false); }} />
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            <Avatar seed={p.avatar} size={64} />
+            <Pressable onPress={() => setPicking(true)} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: c.lineControl, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Change</Text>
+            </Pressable>
+          </View>
+        )}
       </Card>
       <Eyebrow>Comfort</Eyebrow>
       <Card pad={16}>

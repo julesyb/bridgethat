@@ -9,9 +9,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
+import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
-import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId } from '../engine/cards';
+import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId, cardSpoken } from '../engine/cards';
 
 export interface SeatInfo {
   name: string;
@@ -111,12 +112,12 @@ function FanCard({ card, x, y, rot, w, h, z, onPress, dim, inline, raised }: { c
   const lift = useRef(new Animated.Value(0)).current;
   const up = useRef(new Animated.Value(raised ? 1 : 0)).current;
   useEffect(() => {
-    Animated.timing(up, { toValue: raised ? 1 : 0, duration: motion.base, easing: ease, useNativeDriver: native }).start();
+    Animated.timing(up, { toValue: raised ? 1 : 0, duration: dur(motion.base), easing: ease, useNativeDriver: native }).start();
   }, [raised, up]);
   useEffect(() => {
-    Animated.timing(ax, { toValue: x, duration: motion.card, easing: ease, useNativeDriver: native }).start();
+    Animated.timing(ax, { toValue: x, duration: dur(motion.card), easing: ease, useNativeDriver: native }).start();
   }, [x, ax]);
-  const raise = (on: boolean) => Animated.timing(lift, { toValue: on ? 1 : 0, duration: motion.fast, easing: ease, useNativeDriver: native }).start();
+  const raise = (on: boolean) => Animated.timing(lift, { toValue: on ? 1 : 0, duration: dur(motion.fast), easing: ease, useNativeDriver: native }).start();
   return (
     <Animated.View
       style={{
@@ -131,7 +132,7 @@ function FanCard({ card, x, y, rot, w, h, z, onPress, dim, inline, raised }: { c
         onPress={onPress}
         disabled={!onPress}
         accessibilityRole="button"
-        accessibilityLabel={cardId(card)}
+        accessibilityLabel={cardSpoken(card)}
         onPressIn={() => onPress && raise(true)}
         onPressOut={() => raise(false)}
         onHoverIn={() => onPress && raise(true)}
@@ -151,11 +152,11 @@ function TrickCard({ card, from, to, seat, w, h, sweep, ring }: { card: Card; fr
   const t = useRef(new Animated.Value(0)).current;
   const gone = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(t, { toValue: 1, duration: motion.card, easing: ease, useNativeDriver: native }).start();
+    Animated.timing(t, { toValue: 1, duration: dur(motion.card), easing: ease, useNativeDriver: native }).start();
   }, [t]);
   useEffect(() => {
     if (!sweep) return;
-    const a = Animated.sequence([Animated.delay(520), Animated.timing(gone, { toValue: 1, duration: 260, easing: Easing.in(Easing.cubic), useNativeDriver: native })]);
+    const a = Animated.sequence([Animated.delay(520), Animated.timing(gone, { toValue: 1, duration: dur(260), easing: Easing.in(Easing.cubic), useNativeDriver: native })]);
     a.start();
     return () => a.stop();
   }, [sweep, gone]);
@@ -216,7 +217,12 @@ export function GameTable(p: GameTableProps) {
   const c = useTheme();
   const { short, big: bigScreen } = useLayout();
   const [box, setBox] = useState({ w: 360, h: 600 });
-  const onLayout = (e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+  // cards are drawn only once the table has its real size, so they never slide in from a guessed position
+  const [measured, setMeasured] = useState(false);
+  const onLayout = (e: LayoutChangeEvent) => {
+    setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+    setMeasured(true);
+  };
   const W = box.w;
   const H = box.h;
   /** where each card last sat in a fan, in table coordinates, so a played card leaves from there */
@@ -375,6 +381,8 @@ export function GameTable(p: GameTableProps) {
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden' }}>
+      {measured ? (
+        <>
       {/* North: dummy face up once it's down, otherwise backs */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
         {p.faceUp.N ? fan('N', p.hands.N, dW, dH, W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
@@ -436,6 +444,8 @@ export function GameTable(p: GameTableProps) {
           ring={p.winner === t.seat ? c.cardBack : undefined}
         />
       ))}
+        </>
+      ) : null}
     </View>
   );
 }
