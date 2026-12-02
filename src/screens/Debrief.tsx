@@ -59,6 +59,8 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
   const done = studied >= decisions.length;
   const mistakes = reviews.map((r, i) => ({ r, i })).filter((x): x is { r: DecisionReview; i: number } => !!x.r && tricksCost(x.r) > 0);
   const flagged = new Set(mistakes.map((m) => m.r.trickIndex));
+  // the tricks with a note, in order: a chip for each jumps straight to it
+  const noted = [...flagged].sort((a, b) => a - b);
   const made = final.declarerTricks >= need;
   const declarer = setup.declarer ?? 'S';
   const defending = sideOf(declarer) === 'EW';
@@ -115,6 +117,23 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
       {/* one panel: the note for this trick, then the arrows and a dot per trick (red where the coach found a better card) */}
       <View style={side ? { width: 360, backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderBottomLeftRadius: radius.xl, marginVertical: 12, paddingHorizontal: 20, paddingVertical: 20, justifyContent: 'center' } : { backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 16, paddingHorizontal: 18, paddingBottom: 14 + insets.bottom }}>
         <View style={{ maxWidth: 640, width: '100%', alignSelf: 'center', gap: side ? 22 : 14 }}>
+          {/* notes at a glance: how many, and a chip for each that jumps to its trick */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>
+              {!done ? t('debrief.studying') : noted.length === 0 ? t('debrief.noNotes') : noted.length === 1 ? t('debrief.oneNote') : t('debrief.nNotes', { n: noted.length })}
+            </Text>
+            {noted.map((i) => (
+              <Pressable
+                key={i}
+                onPress={() => go(i)}
+                accessibilityRole="button"
+                accessibilityLabel={t('debrief.goToNote', { n: i + 1 })}
+                style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: i === trick ? c.badMark : c.badSoft, opacity: pressed ? 0.85 : 1 })}
+              >
+                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: i === trick ? '#FFFFFF' : c.bad }}>{t('debrief.trickN', { n: i + 1 })}</Text>
+              </Pressable>
+            ))}
+          </View>
           <FadeIn key={`${trick}-${pending}-${notes.length}`} rise={4} style={{ minHeight: 48, justifyContent: 'center' }}>
             {notes.length ? (
               notes.map((n) => (
@@ -143,8 +162,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
 
           <View style={{ alignItems: 'center', gap: 6 }}>
             <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>
-              {made ? t('play.made') : t('play.down', { n: need - final.declarerTricks })}, {defending ? t('debrief.tricksFor', { n: final.declarerTricks, seat: seatName(declarer) }) : t('debrief.tricks', { n: final.declarerTricks })}.{' '}
-              {!done ? t('debrief.studying') : mistakes.length ? (mistakes.length > 1 ? t('debrief.redMany', { n: mistakes.length }) : t('debrief.redOne')) : decisions.length ? t('debrief.noBetter') : ''}
+              {made ? t('play.made') : t('play.down', { n: need - final.declarerTricks })}, {defending ? t('debrief.tricksFor', { n: final.declarerTricks, seat: seatName(declarer) }) : t('debrief.tricks', { n: final.declarerTricks })}.
             </Text>
             {!done ? (
               <View style={{ width: 160 }}>
