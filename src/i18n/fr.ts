@@ -187,7 +187,7 @@ export const fr: Partial<Record<Key, string>> = {
   'you.showScore': 'Afficher la marque',
   'you.showScoreSub': 'Levées et points sur la table.',
   'you.language': 'Langue',
-  'you.languageSub': 'Les leçons sont en anglais pour l’instant.',
+  'you.languageSub': 'Toute l’application, leçons comprises.',
   'you.system': 'Système d’enchères',
   'you.systemSub': 'Les enchères de l’ordinateur et les conseils du coach.',
   'you.standardAmerican': 'Standard américain',

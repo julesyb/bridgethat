@@ -191,7 +191,7 @@ export const en = {
   'you.showScore': 'Show score',
   'you.showScoreSub': 'Tricks and points on the table.',
   'you.language': 'Language',
-  'you.languageSub': 'Lessons are in English for now.',
+  'you.languageSub': 'The whole app, lessons included.',
   'you.system': 'Bidding system',
   'you.systemSub': "How the computer bids, and the coach's advice.",
   'you.standardAmerican': 'Standard American',
