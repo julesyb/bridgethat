@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, size, space, useTheme } from './theme';
 import { IconClose } from './icons';
+import { t } from '../i18n';
 
 /**
  * The one top bar for full-screen pages. It owns the safe-area top inset.
@@ -15,11 +16,11 @@ export function Header({ title, sub, onBack, onClose, children }: { title?: Reac
     <View style={{ paddingTop: insets.top, backgroundColor: c.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 56, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
         {onBack ? (
-          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={{ padding: 10, minWidth: 64, minHeight: 48, justifyContent: 'center' }}>
-            <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.primary }}>{'‹'} Back</Text>
+          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('common.back')} style={{ padding: 10, minWidth: 64, minHeight: 48, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.primary }}>{'‹'} {t('common.back')}</Text>
           </Pressable>
         ) : onClose ? (
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={{ padding: 12, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} style={{ padding: 12, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
             <IconClose color={c.inkSoft} />
           </Pressable>
         ) : null}

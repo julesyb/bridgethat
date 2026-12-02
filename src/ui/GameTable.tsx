@@ -12,7 +12,8 @@ import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
-import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, rankLabel, suitCards, cardId, cardSpoken } from '../engine/cards';
+import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
+import { rankText } from '../i18n';
 
 export interface SeatInfo {
   name: string;
@@ -37,7 +38,7 @@ export interface GameTableProps {
   active?: Seat | null;
   /** safe-area space below your hand */
   bottomInset?: number;
-  /** the contract's strain (kept for callers; dummy now sorts like your own hand) */
+  /** the contract's strain: trumps sit on the left of every face-up hand */
   trump?: Strain;
   /** something to float just above your hand (the coach's tip), clear of dummy and the trick */
   aboveHand?: ReactNode;
@@ -50,6 +51,13 @@ const ease = Easing.out(Easing.cubic);
 
 /** Suit order on a fanned hand alternates colours so suits are easy to tell apart. */
 const FAN_ORDER = ['S', 'H', 'C', 'D'] as const;
+/** With a trump suit, trumps go on the left as players hold them; the other suits still alternate colours. */
+const TRUMP_ORDER: Record<string, readonly ('S' | 'H' | 'D' | 'C')[]> = {
+  S: ['S', 'H', 'C', 'D'],
+  H: ['H', 'S', 'D', 'C'],
+  D: ['D', 'S', 'H', 'C'],
+  C: ['C', 'H', 'S', 'D'],
+};
 
 /** Each trick card rests at a slight, fixed angle, like cards dropped on a real table. */
 const REST_ANGLE: Record<Seat, number> = { N: 3, E: -4, S: -2, W: 4 };
@@ -96,12 +104,12 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
       {inline ? (
         // dummy's columns overlap, so rank and suit sit side by side in the strip that shows
         <Text style={{ fontFamily: font.number, fontSize: w * 0.34, lineHeight: w * 0.4, color: ink }}>
-          {rankLabel(card.rank)}
+          {rankText(card.rank)}
           <Text style={{ fontSize: w * 0.3 }}>{SUIT_SYMBOL[card.suit]}</Text>
         </Text>
       ) : (
         <>
-          <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankLabel(card.rank)}</Text>
+          <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankText(card.rank)}</Text>
           <Text style={{ fontSize: w * 0.34, lineHeight: w * 0.38, color: ink }}>{SUIT_SYMBOL[card.suit]}</Text>
         </>
       )}
@@ -280,7 +288,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const cy = northBottom + avail / 2;
   const bottom = bottom0;
 
-  const sorted = (cs: Card[]) => FAN_ORDER.flatMap((s) => suitCards(cs, s));
+  const order = (p.trump && TRUMP_ORDER[p.trump]) || FAN_ORDER;
+  const sorted = (cs: Card[]) => order.flatMap((s) => suitCards(cs, s));
 
   /** A fanned hand across the full table width. `top` is where the fan sits in table coordinates. */
   const fan = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number, top: number, arc: boolean) => {

@@ -4,6 +4,7 @@ import { Btn, Card } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
 import { useProgress, today } from '../progress';
 import type { NavIntent } from '../nav';
+import { t } from '../i18n';
 
 export function PracticeHands({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
@@ -12,15 +13,15 @@ export function PracticeHands({ go }: { go: (a: NavIntent) => void }) {
   return (
     <View style={{ gap: 14 }}>
       <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4 }}>
-        Play a full hand with the coach beside you: a plan before trick one, tips as you go, and a debrief afterwards showing which cards made the difference.
+        {t('practiceHands.intro')}
       </Text>
-      <Btn title="Deal a practice hand" onPress={() => go({ type: 'play', level: 'beginner', coached: true })} />
+      <Btn title={t('practiceHands.deal')} onPress={() => go({ type: 'play', level: 'beginner', coached: true })} />
       <Card pad={20}>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Today's hand</Text>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>{t('play.today')}</Text>
         <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, marginBottom: 14, lineHeight: size.small * 1.4 }}>
-          {todays !== undefined ? `You took ${todays} tricks today. A new deal arrives tomorrow.` : 'One deal a day, the same for every player.'}
+          {todays !== undefined ? t('practiceHands.took', { n: todays }) : t('practiceHands.oneADay')}
         </Text>
-        <Btn title={todays !== undefined ? 'Play it again' : "Play today's hand"} kind="ghost" onPress={() => go({ type: 'play', level: 'intermediate', daily: true, coached: true })} />
+        <Btn title={t(todays !== undefined ? 'practiceHands.again' : 'practiceHands.playToday')} kind="ghost" onPress={() => go({ type: 'play', level: 'intermediate', daily: true, coached: true })} />
       </Card>
     </View>
   );

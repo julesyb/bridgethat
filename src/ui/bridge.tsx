@@ -4,7 +4,8 @@ import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from
 import { font, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
 import {
-  type Card, type Suit, SUITS, SUIT_SYMBOL, isRed, parseHand, rankLabel, hcp, suitCards, parseCall, bidRank, STRAINS, STRAIN_SYMBOL, callLabel, cardId, cardSpoken } from '../engine/cards';
+  type Card, type Suit, SUITS, SUIT_SYMBOL, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken } from '../engine/cards';
+import { callText, rankText, seatName, strainText, t } from '../i18n';
 
 
 export function SuitSym({ suit, size: s = 18 }: { suit: Suit; size?: number }) {
@@ -32,11 +33,11 @@ export function HandView({ hand, compact, showHcp, label, style }: { hand: strin
             <View style={{ width: s }}>
               <SuitSym suit={st} size={s} />
             </View>
-            <Text style={{ fontFamily: font.number, fontSize: s, color: c.ink, letterSpacing: compact ? 0.5 : 2, lineHeight: s * 1.45 }}>{cs.length ? cs.map((x) => rankLabel(x.rank)).join(' ') : 'void'}</Text>
+            <Text style={{ fontFamily: font.number, fontSize: s, color: c.ink, letterSpacing: compact ? 0.5 : 2, lineHeight: s * 1.45 }}>{cs.length ? cs.map((x) => rankText(x.rank)).join(' ') : t('hand.void')}</Text>
           </View>
         );
       })}
-      {showHcp ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>{hcp(cards)} high-card points</Text> : null}
+      {showHcp ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>{t('bid.points', { n: hcp(cards) })}</Text> : null}
     </View>
   );
 }
@@ -48,7 +49,7 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
   let red = false;
   try {
     const p = parseCall(call);
-    label = callLabel(call);
+    label = callText(call);
     red = p.type === 'bid' && isRed(p.strain!);
   } catch {
     /* raw */
@@ -67,7 +68,7 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
 export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }: { a: AuctionDisplay; large?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
-  const names: Record<string, string> = { W: 'West', N: 'North', E: 'East', S: 'South' };
+  const names: Record<string, string> = { W: seatName('W'), N: seatName('N'), E: seatName('E'), S: seatName('S') };
   const pad = order.indexOf(a.dealer);
   const cells: (string | null)[] = [...Array(pad).fill(null), ...a.calls];
   const rows: (string | null)[][] = [];
@@ -85,7 +86,7 @@ export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }
               <View style={{ height: large ? 34 : 22, justifyContent: 'center', paddingHorizontal: 2, borderBottomWidth: large ? 3 : 0, borderBottomColor: red ? c.heart : 'transparent' }}>
                 {large && seat === you ? (
                   <View style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingHorizontal: 12, height: 26, justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>You</Text>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>{t('seat.you')}</Text>
                   </View>
                 ) : (
                   <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === (you ?? 'S') ? c.ink : c.inkSoft }}>{names[seat]}</Text>
@@ -93,7 +94,7 @@ export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }
               </View>
               {large ? (
                 <View style={{ height: 20, justifyContent: 'center', marginTop: 4 }}>
-                  {seat === a.dealer ? <Text accessibilityLabel="Dealer" style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>Dealer</Text> : null}
+                  {seat === a.dealer ? <Text accessibilityLabel={t('seat.dealer')} style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('seat.dealer')}</Text> : null}
                 </View>
               ) : null}
             </View>
@@ -102,10 +103,10 @@ export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }
       </View>
       {large && explain ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: c.line }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>Board {board}</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>The dealer, {names[a.dealer]}, calls first.</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('bid.explainBoard', { n: board ?? '' })}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>{t('bid.explainDealer', { seat: names[a.dealer] })}</Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>
-            {vul === 'None' ? 'Nobody is vulnerable.' : `Underlined in red: vulnerable (${vul === 'NS' ? 'North-South' : vul === 'EW' ? 'East-West' : 'both sides'}). Games and slams score more, and going down costs more.`}
+            {vul === 'None' ? t('bid.explainNoVul') : t('bid.explainVul', { side: t(vul === 'NS' ? 'vul.NS' : vul === 'EW' ? 'vul.EW' : 'vul.both') })}
           </Text>
         </View>
       ) : null}
@@ -115,9 +116,9 @@ export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }
             {[0, 1, 2, 3].map((j) => (
               <View key={j} style={{ flex: 1, alignItems: 'center' }}>
                 {r[j] === '?' ? (
-                  <View accessibilityLabel="Your call" style={{ width: callSize * 2.6, height: callSize * 1.5, borderRadius: 10, borderWidth: 2, borderColor: c.primary, borderStyle: 'dashed' }} />
+                  <View accessibilityLabel={t('bid.yourCall')} style={{ width: callSize * 2.6, height: callSize * 1.5, borderRadius: 10, borderWidth: 2, borderColor: c.primary, borderStyle: 'dashed' }} />
                 ) : r[j] === 'P' ? (
-                  <Text style={{ fontFamily: font.medium, fontSize: callSize - 4, color: c.inkSoft }}>Pass</Text>
+                  <Text style={{ fontFamily: font.medium, fontSize: callSize - 4, color: c.inkSoft }}>{t('call.pass')}</Text>
                 ) : r[j] ? (
                   <CallText call={r[j]!} size={callSize} />
                 ) : (
@@ -167,7 +168,7 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
         disabled={!enabled || !!result}
         onPress={() => onBid(call)}
         accessibilityRole="button"
-        accessibilityLabel={call === 'P' ? 'Pass' : call === 'X' ? 'Double' : call === 'XX' ? 'Redouble' : call}
+        accessibilityLabel={call === 'P' ? t('call.pass') : call === 'X' ? t('call.doubleSpoken') : call === 'XX' ? t('call.redoubleSpoken') : callText(call)}
         style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
       >
         {label}
@@ -189,16 +190,16 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
             `${level}${s}`,
             <Text style={{ fontFamily: font.semibold, fontSize: large ? size.heading + 1 : size.body, color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
               {level}
-              {STRAIN_SYMBOL[s]}
+              {strainText(s)}
             </Text>,
             bidRank(level, s) > st.last,
           ),
         )}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>Pass</Text>, true, { flex: 2 })}
-        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>Dbl</Text>, st.canDouble)}
-        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>Rdbl</Text>, st.canRedouble)}
+        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.pass')}</Text>, true, { flex: 2 })}
+        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.double')}</Text>, st.canDouble)}
+        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.redouble')}</Text>, st.canRedouble)}
       </View>
     </View>
   );
@@ -221,7 +222,7 @@ export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, l
         style,
       ]}
     >
-      <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankLabel(card.rank)}</Text>
+      <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankText(card.rank)}</Text>
       <Text style={{ fontSize: small ? 13 : 16, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_SYMBOL[card.suit]}</Text>
       {dimmed ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: radius.playingCard - 1, backgroundColor: c.dark ? 'rgba(11,11,13,0.55)' : 'rgba(255,255,255,0.6)' }} /> : null}
     </Pressable>

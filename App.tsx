@@ -11,6 +11,8 @@ import { useLayout } from './src/ui/layout';
 import { useThemeColor } from './src/ui/themeColor';
 import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
+import { deviceLang, setLang } from './src/i18n';
+import { applyContentLang } from './src/content/lang';
 import { Home } from './src/screens/Home';
 import type { NavIntent, Page } from './src/nav';
 import { Learn } from './src/screens/Learn';
@@ -194,11 +196,24 @@ function Themed() {
   // tablets and desktops get a step larger text on top of the player's own text-size setting
   const { big, huge } = useLayout();
   const scale = (p.textScale ?? 1) * (huge ? 1.35 : big ? 1.2 : 1);
-  // A new palette object whenever colors or text size change re-renders every themed component, which re-reads `size`.
+  const lang = p.lang ?? deviceLang();
+  // lessons and glossary follow the language too; the French text is fetched the first time it's needed
+  const [contentLang, setContentLang] = useState('en');
+  useEffect(() => {
+    let live = true;
+    applyContentLang(lang)
+      .then(() => live && setContentLang(lang))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [lang]);
+  // A new palette object whenever colors, text size or language change re-renders every themed component, which re-reads `size` and t().
   const palette = useMemo(() => {
     applyTextScale(scale);
+    setLang(lang);
     return { ...(isDark ? dark : light) };
-  }, [isDark, scale]);
+  }, [isDark, scale, lang, contentLang]);
   useThemeColor(palette.bg);
   const [fontsLoaded, fontError] = useAppFonts();
   // never hold the app on a blank screen for fonts: after a few seconds, or on an error, go on with the system font

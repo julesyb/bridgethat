@@ -18,16 +18,20 @@ import { GameControls } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, radius, size, space, useTheme } from '../ui/theme';
-import { SEAT_NAME, SUIT_SYMBOL, hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
+import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
 import { auctionOver, contractOf, robotCall, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
 import { dealerFor, setupFromAuction, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { useProgress } from '../progress';
 import { cue } from '../ui/feedback';
+import { callText, rankText, seatName, strainText, t } from '../i18n';
 
 
 /** Your thirteen cards in one row, sized to the screen. */
-function HandRow({ cards, maxCard = 104 }: { cards: Card[]; maxCard?: number }) {
+/** High-card points per card: ace 4, king 3, queen 2, jack 1. */
+const HCP_OF: Record<number, number> = { 14: 4, 13: 3, 12: 2, 11: 1 };
+
+function HandRow({ cards, maxCard = 104, counted = false }: { cards: Card[]; maxCard?: number; counted?: boolean }) {
   const [w, setW] = useState(360);
   const list = (['S', 'H', 'C', 'D'] as const).flatMap((s) => suitCards(cards, s));
   const cw = Math.min(maxCard, w / 5.2);
@@ -37,10 +41,24 @@ function HandRow({ cards, maxCard = 104 }: { cards: Card[]; maxCard?: number }) 
       {list.map((cd, i) => (
         <View key={`${cd.suit}${cd.rank}`} style={{ position: 'absolute', left: (w - (cw + step * (list.length - 1))) / 2 + i * step, top: 0, zIndex: i }}>
           <PlayingCard card={cd} w={cw} h={cw * 1.4} />
+          {counted && HCP_OF[cd.rank] ? (
+            // the card's points, in the strip of the card that stays visible
+            <View style={{ position: 'absolute', left: Math.max(2, Math.min(step, cw) / 2 - 11), bottom: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: '#0F1B47', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 13, color: '#FFFFFF' }}>{HCP_OF[cd.rank]}</Text>
+            </View>
+          ) : null}
         </View>
       ))}
     </View>
   );
+}
+
+/** "A 4 + K 3 + Q 2 = 9 high-card points", in the order the cards sit in the hand. */
+function countLine(cards: Card[]): string {
+  const list = (['S', 'H', 'C', 'D'] as const).flatMap((s) => suitCards(cards, s)).filter((c) => HCP_OF[c.rank]);
+  const total = list.reduce((n, c) => n + HCP_OF[c.rank], 0);
+  if (!list.length) return t('bid.countNone');
+  return t('bid.countSum', { sum: list.map((c) => `${rankText(c.rank)} ${HCP_OF[c.rank]}`).join(' + '), n: total });
 }
 
 const LEADER: Record<Seat, Seat> = { N: 'E', E: 'S', S: 'W', W: 'N' };
@@ -83,7 +101,7 @@ export function Bidding({
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { short, big, huge, height } = useLayout();
-  const { p } = useProgress();
+  const { p, update } = useProgress();
   const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerFor(fresh.board), calls: [] });
   useEffect(() => {
     if (!auction) onChange?.(own);
@@ -102,7 +120,6 @@ export function Bidding({
   const viewer: Seat | null = live ? (onCall ? seat : null) : passing ? (over ? null : holder || null) : 'S';
   const myTurn = !over && !cover && humans.includes(turn);
   const you: Seat | null = live ? (onCall ? seat : null) : passing ? null : 'S';
-  const label = (s: Seat) => (s === you ? 'you' : SEAT_NAME[s]);
 
   // a soft ding when the auction comes round to you
   useEffect(() => {
@@ -112,8 +129,8 @@ export function Bidding({
   // robots call one at a time, so you can follow the auction (a live room's host runs its robots)
   useEffect(() => {
     if (live || over || humans.includes(turn)) return;
-    const t = setTimeout(() => setA((x) => ({ ...x, calls: [...x.calls, robotCall(fresh.deal[toCall(x)], x, p.system ?? 'standard')] })), 750);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setA((x) => ({ ...x, calls: [...x.calls, robotCall(fresh.deal[toCall(x)], x, p.system ?? 'standard')] })), 750);
+    return () => clearTimeout(timer);
   }, [a, over, turn, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hints are the player's choice, from the bulb button: off unless they turn it on
@@ -137,7 +154,7 @@ export function Bidding({
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <HomeButton onPress={onExit} label={exitLabel} />
             {/* a phone has no hover: tap for what Dealer and the red lines mean */}
-            <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? 'Hide explanation' : 'What do the marks mean?'} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.chip, backgroundColor: explain ? c.cardBack : 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+            <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? t('bid.hideExplain') : t('bid.marks')} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.chip, backgroundColor: explain ? c.cardBack : 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
               <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: explain ? '#FFFFFF' : c.ink }}>i</Text>
             </Pressable>
           </View>
@@ -159,8 +176,8 @@ export function Bidding({
             <AuctionView large board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Coach would bid {hint!.call === 'P' ? 'Pass' : hint!.call === 'X' ? 'Dbl' : hint!.call.replace(/[CDHS]$/, (m) => SUIT_SYMBOL[m as 'S'])}</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{hint!.why}</Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
               </FadeIn>
             ) : null}
           </View>
@@ -170,41 +187,41 @@ export function Bidding({
               <FadeIn style={{ backgroundColor: c.surface, borderRadius: radius.xl, paddingTop: 22, paddingBottom: 20, paddingHorizontal: 20, alignItems: 'center' }}>
                 {contract && setup ? (
                   <>
-                    <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.5, color: c.inkSoft }}>CONTRACT</Text>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.5, color: c.inkSoft }}>{t('bid.contract')}</Text>
                     <View style={{ marginTop: 10 }}>
                       <Brackets color={c.ink} arm={18} weight={3} pad={10}>
                         <Text style={{ fontFamily: font.display, fontSize: 52, lineHeight: 58, color: c.ink, textAlign: 'center' }}>
                           {contract.level}
-                          <Text style={{ color: contract.strain !== 'NT' && isRed(contract.strain) ? c.heart : c.ink }}>{contract.strain === 'NT' ? 'NT' : SUIT_SYMBOL[contract.strain]}</Text>
+                          <Text style={{ color: contract.strain !== 'NT' && isRed(contract.strain) ? c.heart : c.ink }}>{strainText(contract.strain)}</Text>
                           {contract.doubled === 2 ? 'XX' : contract.doubled === 1 ? 'X' : ''}
                         </Text>
                       </Brackets>
                     </View>
                     <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkSoft, marginTop: 10 }}>
-                      by {label(contract.declarer)}
-                      {contract.doubled === 2 ? ', redoubled' : contract.doubled === 1 ? ', doubled' : ''}
+                      {contract.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(contract.declarer) })}
+                      {contract.doubled === 2 ? t('bid.redoubled') : contract.doubled === 1 ? t('bid.doubled') : ''}
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 14 }}>
                       {[
-                        LEADER[contract.declarer] === you ? 'You lead' : `${SEAT_NAME[LEADER[contract.declarer]]} leads`,
+                        LEADER[contract.declarer] === you ? t('bid.youLead') : t('bid.leads', { seat: seatName(LEADER[contract.declarer]) }),
                         you !== 'S' || live
                           ? partnerOf(contract.declarer) === you
-                            ? 'You are dummy'
-                            : `${SEAT_NAME[partnerOf(contract.declarer)]} is dummy`
+                            ? t('bid.youDummy')
+                            : t('bid.isDummy', { seat: seatName(partnerOf(contract.declarer)) })
                           : sideOf(contract.declarer) === 'EW'
-                            ? 'You defend'
+                            ? t('bid.youDefend')
                             : contract.declarer === 'N'
-                              ? 'You play both hands'
-                              : 'Partner is dummy',
-                      ].map((t) => (
-                        <View key={t} style={{ backgroundColor: 'rgba(91,140,255,0.16)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 }}>
-                          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>{t}</Text>
+                              ? t('bid.youPlayBoth')
+                              : t('bid.partnerDummy'),
+                      ].map((line) => (
+                        <View key={line} style={{ backgroundColor: 'rgba(91,140,255,0.16)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 }}>
+                          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>{line}</Text>
                         </View>
                       ))}
                     </View>
                     <View style={{ marginTop: 18, alignSelf: 'stretch' }}>
                       {onDone ? (
-                        <Btn title={you && sideOf(contract.declarer) !== sideOf(you) ? 'Defend' : 'Play the hand'} onPress={() => onDone(setup)} />
+                        <Btn title={you && sideOf(contract.declarer) !== sideOf(you) ? t('bid.defend') : t('bid.playHand')} onPress={() => onDone(setup)} />
                       ) : (
                         <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{waiting}</Text>
                       )}
@@ -212,12 +229,12 @@ export function Bidding({
                   </>
                 ) : (
                   <>
-                    <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.5, color: c.inkSoft }}>NO CONTRACT</Text>
-                    <Text style={{ fontFamily: font.display, fontSize: 40, color: c.ink, marginTop: 8 }}>Passed out</Text>
-                    <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>Four passes. No score.</Text>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.5, color: c.inkSoft }}>{t('bid.noContract')}</Text>
+                    <Text style={{ fontFamily: font.display, fontSize: 40, color: c.ink, marginTop: 8 }}>{t('bid.passedOut')}</Text>
+                    <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>{t('bid.fourPasses')}</Text>
                     <View style={{ marginTop: 18, alignSelf: 'stretch' }}>
                       {onDone ? (
-                        <Btn title="Next hand" onPress={() => onDone(null)} />
+                        <Btn title={t('play.nextHand')} onPress={() => onDone(null)} />
                       ) : (
                         <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{waiting}</Text>
                       )}
@@ -231,7 +248,7 @@ export function Bidding({
               <View style={{ alignItems: 'center', minHeight: 36, justifyContent: 'center' }}>
                 {myTurn ? (
                   <FadeIn key={a.calls.length} rise={4} style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 16 }}>
-                    <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: '#FFFFFF' }}>Your turn</Text>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: '#FFFFFF' }}>{t('bid.yourTurn')}</Text>
                   </FadeIn>
                 ) : null}
               </View>
@@ -242,12 +259,30 @@ export function Bidding({
               </Brackets>
               </View>
             )}
-            {p.tips && viewer && !cover ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{hcp(fresh.deal[viewer])} high-card points</Text> : null}
-            {viewer && !cover ? <HandRow key={viewer} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : 104} /> : null}
+            {viewer && !cover ? (
+              <View style={{ alignItems: 'center', gap: 6 }}>
+                {/* count the high-card points for you: a mark on each honour and the sum */}
+                <Pressable
+                  onPress={() => update((x) => ({ ...x, countPoints: !x.countPoints }))}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: !!p.countPoints }}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: p.countPoints ? c.cardBack : 'rgba(255,255,255,0.55)', opacity: pressed ? 0.8 : 1 })}
+                >
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: p.countPoints ? '#FFFFFF' : c.ink }}>{'\u2211'}</Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.countPoints ? '#FFFFFF' : c.ink }}>{t('bid.count')}</Text>
+                </Pressable>
+                {p.countPoints ? (
+                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{countLine(fresh.deal[viewer])}</Text>
+                ) : p.tips ? (
+                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('bid.points', { n: hcp(fresh.deal[viewer]) })}</Text>
+                ) : null}
+              </View>
+            ) : null}
+            {viewer && !cover ? <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
           </View>
         </View>
       </ScrollView>
-      {cover ? <PassCover who={SEAT_NAME[turn]} bottom={insets.bottom} onReady={() => setHolder(turn)} /> : null}
+      {cover ? <PassCover who={seatName(turn)} bottom={insets.bottom} onReady={() => setHolder(turn)} /> : null}
     </View>
   );
 }

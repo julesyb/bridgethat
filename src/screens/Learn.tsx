@@ -7,7 +7,8 @@ import { Card, Progress as Bar, Rich } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { IconCheck, IconChevron, IconLock, IconStar } from '../ui/icons';
 import { useProgress, today } from '../progress';
-import { SEAT_NAME, SUIT_SYMBOL, isRed } from '../engine/cards';
+import { SUIT_SYMBOL, isRed } from '../engine/cards';
+import { seatName, strainText, t } from '../i18n';
 import { replayHand } from '../engine/review';
 
 const replayTricks = (h: Parameters<typeof replayHand>[0]) => replayHand(h).final.declarerTricks;
@@ -17,7 +18,7 @@ import type { NavIntent } from '../nav';
 
 function notify(msg: string) {
   if (Platform.OS === 'web') window.alert(msg);
-  else Alert.alert('Not yet', msg);
+  else Alert.alert(t('learn.notYet'), msg);
 }
 
 /** A folded section: a tappable header, its content shown only when open. */
@@ -71,25 +72,25 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
     });
 
   return (
-    <Screen title="Learn" onBack={onBack}>
-      <Fold open={openSet.has('today')} onToggle={() => toggle('today')} title="Learn from today's hands" right={todays.length ? `${todays.length} played` : undefined}>
+    <Screen title={t('home.learn')} onBack={onBack}>
+      <Fold open={openSet.has('today')} onToggle={() => toggle('today')} title={t('learn.today')} right={todays.length ? t('learn.played', { n: todays.length }) : undefined}>
         {todays.length ? (
           <Card pad={4}>
             {todays.map(({ h, i }, k) => {
               const d = h.setup.declarer ?? 'S';
               const need = h.setup.level + 6;
               const got = h.cards.length ? replayTricks(h) : 0;
-              const res = got >= need ? (got === need ? 'Made' : `Made +${got - need}`) : `Down ${need - got}`;
+              const res = got >= need ? (got === need ? t('play.made') : t('learn.madePlus', { n: got - need })) : t('play.down', { n: need - got });
               return (
                 <Pressable key={i} onPress={() => go({ type: 'handReview', index: i })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 64, borderTopWidth: k ? 1 : 0, borderTopColor: c.line, backgroundColor: pressed ? c.surfaceAlt : 'transparent' })}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
-                      {h.setup.board ? `Board ${h.setup.board}` : 'Hand'}: {h.setup.level}
-                      <Text style={{ color: h.setup.strain !== 'NT' && isRed(h.setup.strain) ? c.heart : c.ink }}>{h.setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[h.setup.strain]}</Text>
-                      {h.setup.doubled === 2 ? 'XX' : h.setup.doubled === 1 ? 'X' : ''} by {SEAT_NAME[d]}
+                      {h.setup.board ? t('bid.explainBoard', { n: h.setup.board }) : t('learn.hand')}: {h.setup.level}
+                      <Text style={{ color: h.setup.strain !== 'NT' && isRed(h.setup.strain) ? c.heart : c.ink }}>{h.setup.strain === 'NT' ? strainText(h.setup.strain) : SUIT_SYMBOL[h.setup.strain]}</Text>
+                      {h.setup.doubled === 2 ? 'XX' : h.setup.doubled === 1 ? 'X' : ''} {t('bid.by', { seat: seatName(d) })}
                     </Text>
                     <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
-                      {res} {'\u00b7'} North-South {h.score > 0 ? `+${h.score}` : h.score}
+                      {res} {'\u00b7'} {t('review.nsScore', { score: h.score > 0 ? `+${h.score}` : h.score })}
                     </Text>
                   </View>
                   <IconChevron color={c.inkSoft} />
@@ -98,7 +99,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
             })}
           </Card>
         ) : (
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>Hands you play today show here, with a review of your bidding and play.</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>{t('learn.todayEmpty')}</Text>
         )}
       </Fold>
       {units.map(({ unit, lessons }) => {
@@ -107,11 +108,11 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
         const m = mastery(p, lessons.flatMap(lessonKeys));
         const passed = unitTestPassed(p, unit.id);
         return (
-          <Fold key={unit.id} open={openSet.has(unit.id)} onToggle={() => toggle(unit.id)} eyebrow={`Module ${unit.number}`} title={unit.title} right={`${done} of ${lessons.length}${m > 0 ? ` \u00b7 ${pct(m)} remembered` : ''}`} bar={done / lessons.length}>
+          <Fold key={unit.id} open={openSet.has(unit.id)} onToggle={() => toggle(unit.id)} eyebrow={t('learn.module', { n: unit.number })} title={unit.title} right={`${t('learn.doneOf', { done, n: lessons.length })}${m > 0 ? ` \u00b7 ${t('learn.remembered', { pct: pct(m) })}` : ''}`} bar={done / lessons.length}>
             <Rich text={unit.subtitle} style={{ fontSize: size.small, color: c.inkSoft, marginBottom: 10 }} />
             {!open ? (
               <Pressable onPress={() => go({ type: 'testOut', unitId: unit.id })} style={{ alignSelf: 'flex-start', marginBottom: 12, backgroundColor: c.accentSoft, borderRadius: radius.chip, paddingVertical: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent }}>Already know this? Test out</Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent }}>{t('learn.testOut')}</Text>
               </Pressable>
             ) : null}
             <Card pad={4}>
@@ -122,7 +123,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                 return (
                   <Pressable
                     key={l.id}
-                    onPress={() => (unlocked ? go({ type: 'lesson', id: l.id }) : notify(open ? 'Finish the lesson before this one first.' : 'Pass the previous module\u2019s test, or test out of this one.'))}
+                    onPress={() => (unlocked ? go({ type: 'lesson', id: l.id }) : notify(t(open ? 'learn.finishPrevious' : 'learn.passPrevious')))}
                     accessibilityLabel={l.title}
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 68, borderTopWidth: idx ? 1 : 0, borderTopColor: c.line, backgroundColor: current ? c.primarySoft : pressed ? c.surfaceAlt : 'transparent', borderRadius: current ? 16 : 0, opacity: unlocked ? 1 : 0.5 })}
                   >
@@ -131,7 +132,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                     </View>
                     <View style={{ flex: 1 }}>
                       <Rich text={l.title} style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: size.body * 1.25 }} />
-                      {l.core ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.primary, marginTop: 2 }}>Essential</Text> : null}
+                      {l.core ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.primary, marginTop: 2 }}>{t('learn.essential')}</Text> : null}
                       {current ? <Rich text={l.summary} style={{ fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.35, marginTop: 2 }} /> : null}
                     </View>
                   </Pressable>
@@ -143,17 +144,17 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                 const current = currentId === `test:${unit.id}`;
                 return (
                   <Pressable
-                    onPress={() => (tOpen ? go({ type: 'test', unitId: unit.id }) : notify('Finish every lesson in this module to open its test.'))}
-                    accessibilityLabel={`Module ${unit.number} test`}
+                    onPress={() => (tOpen ? go({ type: 'test', unitId: unit.id }) : notify(t('learn.finishModule')))}
+                    accessibilityLabel={t('learn.moduleTestN', { n: unit.number })}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 68, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: current ? c.accentSoft : 'transparent', borderRadius: current ? 16 : 0, opacity: tOpen ? 1 : 0.5 }}
                   >
                     <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: passed ? c.accent : c.accentSoft }}>
                       <IconStar color={passed ? c.onPrimary : c.accent} size={18} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Module test</Text>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('learn.moduleTest')}</Text>
                       <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
-                        {passed ? `Passed \u00b7 best ${pct(best ?? 0)}` : best !== undefined ? `Best ${pct(best)}, need ${pct(PASS_MARK)}` : `Off the table. ${pct(PASS_MARK)} to pass.`}
+                        {passed ? t('learn.testPassed', { pct: pct(best ?? 0) }) : best !== undefined ? t('learn.testBest', { pct: pct(best), need: pct(PASS_MARK) }) : t('learn.testNew', { need: pct(PASS_MARK) })}
                       </Text>
                     </View>
                   </Pressable>
@@ -163,10 +164,10 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
           </Fold>
         );
       })}
-      <Fold open={openSet.has('skills')} onToggle={() => toggle('skills')} title="Skills">
+      <Fold open={openSet.has('skills')} onToggle={() => toggle('skills')} title={t('learn.skills')}>
         <PracticeBody go={go} />
       </Fold>
-      <Fold open={openSet.has('hands')} onToggle={() => toggle('hands')} title="Practice hands">
+      <Fold open={openSet.has('hands')} onToggle={() => toggle('hands')} title={t('learn.practiceHands')}>
         <PracticeHands go={go} />
       </Fold>
     </Screen>

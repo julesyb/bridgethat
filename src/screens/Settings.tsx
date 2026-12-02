@@ -6,6 +6,7 @@ import { Screen } from '../ui/Screen';
 import { Card, Divider, Eyebrow, Seg } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
 import { useProgress, type ThemePref, type Progress } from '../progress';
+import { LANGS, getLang, t, type Lang } from '../i18n';
 
 const SITE = 'https://bridgethat.app';
 
@@ -42,7 +43,7 @@ function Toggle({ label, sub, value, onChange }: { label: string; sub?: string; 
 function confirm(msg: string, yes: () => void) {
   if (Platform.OS === 'web') {
     if (window.confirm(msg)) yes();
-  } else Alert.alert('Are you sure?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Yes', style: 'destructive', onPress: yes }]);
+  } else Alert.alert(t('you.sure'), msg, [{ text: t('you.cancel'), style: 'cancel' }, { text: t('you.yes'), style: 'destructive', onPress: yes }]);
 }
 
 export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlossary?: () => void }) {
@@ -51,16 +52,16 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
   const set = <K extends keyof Progress>(k: K, v: Progress[K]) => update((x) => ({ ...x, [k]: v }));
   const [picking, setPicking] = useState(false);
   return (
-    <Screen title="You" onBack={onBack}>
+    <Screen title={t('you.title')} onBack={onBack}>
       {/* your games, in four numbers */}
-      <Eyebrow>Your games</Eyebrow>
+      <Eyebrow>{t('you.games')}</Eyebrow>
       <Card pad={0}>
         <View style={{ flexDirection: 'row' }}>
           {([
-            ['Played', p.record.won + p.record.lost + p.record.tied],
-            ['Won', p.record.won],
-            ['Lost', p.record.lost],
-            ['Contracts made', p.hands.made],
+            [t('you.played'), p.record.won + p.record.lost + p.record.tied],
+            [t('you.won'), p.record.won],
+            [t('you.lost'), p.record.lost],
+            [t('you.contractsMade'), p.hands.made],
           ] as [string, number][]).map(([label, n], i) => (
             <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 16, paddingHorizontal: 4, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
               <Text style={{ fontFamily: font.number, fontSize: size.title, color: c.ink }}>{n}</Text>
@@ -69,7 +70,7 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           ))}
         </View>
       </Card>
-      <Eyebrow>Your avatar</Eyebrow>
+      <Eyebrow>{t('you.avatar')}</Eyebrow>
       <Card pad={16}>
         {picking ? (
           <AvatarPicker value={p.avatar} onChange={(v) => { set('avatar', v); setPicking(false); }} />
@@ -77,57 +78,61 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <Avatar seed={p.avatar} size={64} />
             <Pressable onPress={() => setPicking(true)} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: c.lineControl, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Change</Text>
+              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>{t('you.change')}</Text>
             </Pressable>
           </View>
         )}
       </Card>
-      <Eyebrow>Comfort</Eyebrow>
+      <Eyebrow>{t('you.comfort')}</Eyebrow>
       <Card pad={16}>
-        <Block label="Text size" sub="Size of all text.">
-          <Seg options={[{ label: 'Standard', value: 1 }, { label: 'Large', value: 1.15 }, { label: 'Largest', value: 1.3 }]} value={p.textScale} onChange={(v) => set('textScale', v)} />
+        <Block label={t('you.textSize')} sub={t('you.textSizeSub')}>
+          <Seg options={[{ label: t('you.standard'), value: 1 }, { label: t('you.large'), value: 1.15 }, { label: t('you.largest'), value: 1.3 }]} value={p.textScale} onChange={(v) => set('textScale', v)} />
         </Block>
         <Divider />
-        <Block label="Appearance">
-          <Seg options={[{ label: 'Auto', value: 'system' as ThemePref }, { label: 'Light', value: 'light' as ThemePref }, { label: 'Dark', value: 'dark' as ThemePref }]} value={p.theme} onChange={(v) => set('theme', v)} />
+        <Block label={t('you.appearance')}>
+          <Seg options={[{ label: t('you.auto'), value: 'system' as ThemePref }, { label: t('you.light'), value: 'light' as ThemePref }, { label: t('you.dark'), value: 'dark' as ThemePref }]} value={p.theme} onChange={(v) => set('theme', v)} />
         </Block>
         <Divider />
-        <Block label="Bidding system" sub="How the computer bids, and the coach's advice.">
-          <Seg options={[{ label: 'Standard American', value: 'standard' as Progress['system'] }, { label: 'Acol', value: 'acol' as Progress['system'] }]} value={p.system} onChange={(v) => set('system', v)} />
+        <Block label={t('you.language')} sub={t('you.languageSub')}>
+          <Seg options={LANGS.map((l) => ({ label: l.label, value: l.id as Lang }))} value={p.lang ?? getLang()} onChange={(v) => set('lang', v)} />
+        </Block>
+        <Divider />
+        <Block label={t('you.system')} sub={t('you.systemSub')}>
+          <Seg options={[{ label: t('you.standardAmerican'), value: 'standard' as Progress['system'] }, { label: 'Acol', value: 'acol' as Progress['system'] }]} value={p.system} onChange={(v) => set('system', v)} />
         </Block>
         <Divider />
         {Platform.OS !== 'web' ? (
           <>
-            <Toggle label="Vibration" sub="When you answer or play a card." value={p.haptics} onChange={(v) => set('haptics', v)} />
+            <Toggle label={t('you.vibration')} sub={t('you.vibrationSub')} value={p.haptics} onChange={(v) => set('haptics', v)} />
             <Divider />
           </>
         ) : null}
-        <Toggle label="Show score" sub="Tricks and points on the table." value={p.showScore} onChange={(v) => set('showScore', v)} />
+        <Toggle label={t('you.showScore')} sub={t('you.showScoreSub')} value={p.showScore} onChange={(v) => set('showScore', v)} />
       </Card>
 
       {openGlossary ? (
         <Pressable onPress={openGlossary} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', marginTop: 8 }}>
-          <Text style={{ fontFamily: font.medium, color: c.primary, fontSize: size.body }}>Bridge terms and all lessons {'\u203a'}</Text>
+          <Text style={{ fontFamily: font.medium, color: c.primary, fontSize: size.body }}>{t('you.terms')} {'\u203a'}</Text>
         </Pressable>
       ) : null}
-      <Eyebrow>About</Eyebrow>
+      <Eyebrow>{t('you.about')}</Eyebrow>
       <Card pad={16}>
         <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.45 }}>
-          Bridge That is free. No ads, no subscriptions, no paywalled lessons, no account. Your progress stays on this device.
+          {t('you.aboutText')}
         </Text>
         {[
-          ['Privacy policy', '/privacy'],
-          ['Support', '/support'],
-          ['Terms of use', '/terms'],
+          [t('you.privacy'), '/privacy'],
+          [t('you.support'), '/support'],
+          [t('you.termsOfUse'), '/terms'],
         ].map(([l, path]) => (
           <Pressable key={path} onPress={() => Linking.openURL(`${SITE}${path}`)} style={{ paddingVertical: 12, minHeight: 48 }}>
             <Text style={{ fontFamily: font.medium, color: c.primary, fontSize: size.body }}>{l}</Text>
           </Pressable>
         ))}
-        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>Version {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>{t('you.version')} {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
       </Card>
-      <Pressable onPress={() => confirm('This erases all your progress on this device: lessons, practice and hands played.', reset)} style={{ alignSelf: 'center', padding: 16, marginTop: 10, minHeight: 48 }}>
-        <Text style={{ fontFamily: font.medium, color: c.bad, fontSize: size.body }}>Reset all progress</Text>
+      <Pressable onPress={() => confirm(t('you.resetConfirm'), reset)} style={{ alignSelf: 'center', padding: 16, marginTop: 10, minHeight: 48 }}>
+        <Text style={{ fontFamily: font.medium, color: c.bad, fontSize: size.body }}>{t('you.reset')}</Text>
       </Pressable>
     </Screen>
   );

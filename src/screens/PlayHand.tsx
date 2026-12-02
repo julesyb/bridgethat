@@ -13,11 +13,11 @@ import { GameControls } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
 import { HomeButton } from '../ui/HomeButton';
-import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
+import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore } from '../engine/scoring';
-import { liveCount, tipFor, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
+import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
@@ -25,10 +25,11 @@ import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
-import { PassCover, Sheet } from '../ui/Sheet';
+import { PassCover } from '../ui/Sheet';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { clearHand, saveHand, type SavedHand } from '../savedHand';
 import type { Auction } from '../engine/auction';
+import { seatName, strainText, t } from '../i18n';
 
 /** Holds the deal; each new or replayed deal remounts a fresh Game, so no state needs resetting by hand. */
 /**
@@ -158,7 +159,8 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
   // hints (the bulb button) bring the coach: the plan before trick one, tips, and the live count
   const hints = p.tips;
   const planning = hints && !defending && dummyDown && st.tricks.length === 0 && !planSeen;
-  const myTurn = phase === 'play' && !pause && !cover && !planning && !!controller(st.turn) && !over;
+  // the plan is a tip, not a stop: you can play straight away
+  const myTurn = phase === 'play' && !pause && !cover && !!controller(st.turn) && !over;
   // a soft ding each time play comes round to you
   useEffect(() => {
     if (myTurn) cue('turn', p);
@@ -175,9 +177,15 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
 
   const declarerTurn = !defending && sideOf(st.turn) === 'NS';
   const played = st.tricks.length * 4 + st.trick.length;
-  const tip = useMemo(() => (hints && myTurn && declarerTurn ? tipFor(st) : null), [hints, myTurn, declarerTurn, st]);
-  // with hints on, each turn's tip shows above your hand; X closes it for this turn
-  const tipShown = !!tip && tipClosedAt !== played;
+  const plan = useMemo(() => {
+    if (!planning) return null;
+    const need = tricksNeeded(setup.level);
+    return planText(setup.strain, setup.declarer === 'N' ? 'N' : 'S', need, sureWinners(setup.deal.N, setup.deal.S), losersBySuit(setup.deal.N, setup.deal.S));
+  }, [planning, setup]);
+  const turnTip = useMemo(() => (hints && myTurn && declarerTurn ? tipFor(st) : null), [hints, myTurn, declarerTurn, st]);
+  // with hints on, one small tip shows above your hand (before trick one, the plan); X closes it
+  const tip = plan ?? turnTip;
+  const tipShown = plan ? true : !!turnTip && tipClosedAt !== played;
   // whose eyes are on the screen: you, or in pass and play whoever holds the device. It changes hands only at the cover,
   // so through a trick pause and a hand-over the next person's hand is never shown early.
   const viewer: Seat = lastPerson.current || 'S';
@@ -188,7 +196,7 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
   if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
 
   // against the computer your seat reads You, so you can find yourself at a glance
-  const nameOf = (seat: Seat): string => (seat === 'S' && !people.length ? 'You' : SEAT_NAME[seat]);
+  const nameOf = (seat: Seat): string => (seat === 'S' && !people.length ? t('seat.you') : seatName(seat));
   const avatarFor = (seat: Seat) => (seat === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[seat]);
   // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
   const faceUp: Seat[] = [...(blind ? [] : [viewer]), ...(!blind && declarer !== viewer && controller(declarer) === viewer ? [declarer] : []), ...(dummyDown ? [dummy] : [])];
@@ -205,11 +213,11 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
           onExit={onExit}
           score={p.showScore ? { we: session.we, they: session.they } : undefined}
           chips={[
-            ...(setup.daily ? [{ text: "Today's hand" }] : []),
-            ...(setup.challenge ? [{ text: `Challenge from ${setup.challenge.name ?? 'a friend'}` }] : []),
+            ...(setup.daily ? [{ text: t('play.today') }] : []),
+            ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
             ...(p.showScore && phase === 'play'
               ? [
-                  { text: `Tricks  NS ${defending ? st.defenderTricks : st.declarerTricks}  \u00b7  EW ${defending ? st.declarerTricks : st.defenderTricks}` },
+                  { text: t('play.tricksChip', { ns: defending ? st.defenderTricks : st.declarerTricks, ew: defending ? st.declarerTricks : st.defenderTricks }) },
                 ]
               : []),
           ]}
@@ -235,16 +243,17 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
           })}
           bottomInset={insets.bottom}
           aboveHand={
-            (tipShown && !planning) || claimable ? (
+            tipShown || claimable ? (
               <View style={{ width: '100%', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
-                {tipShown && !planning ? (
+                {tipShown ? (
                   <TipBubble
+                    key={plan ? 'plan' : played}
                     text={tip!}
-                    onClose={() => setTipClosedAt(played)}
+                    onClose={() => (plan ? setPlanSeen(true) : setTipClosedAt(played))}
                     onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
                   />
                 ) : null}
-                {claimable ? <Btn title="Claim the rest" kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: c.surface }} /> : null}
+                {claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: c.surface }} /> : null}
               </View>
             ) : null
           }
@@ -259,18 +268,14 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
       {/* sheets over the table */}
       {cover ? (
         <PassCover
-          who={controller(cover) === declarer ? 'declarer' : SEAT_NAME[controller(cover)!]}
+          who={seatName(controller(cover)!)}
+          declarer={controller(cover) === declarer}
           bottom={insets.bottom}
           onReady={() => {
             lastPerson.current = controller(cover)!;
             setCover(null);
           }}
         />
-      ) : null}
-      {phase === 'play' && planning ? (
-        <Sheet bottom={insets.bottom}>
-          <PlanCard setup={setup} onStart={() => setPlanSeen(true)} />
-        </Sheet>
       ) : null}
       {phase === 'done' ? (
         <ResultScreen
@@ -287,24 +292,31 @@ function Game({ setup, people, level: fixedLevel, session, initialPlay, onChange
 }
 
 /** A small tip that floats above your hand. Close it for this turn, or turn hints off. */
-function TipBubble({ text, onClose, onOff: offProp }: { text: string; onClose: () => void; onOff?: () => void }) {
+function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff?: () => void }) {
   const c = useTheme();
-  // a phone held sideways has little height: a narrower tip in smaller type, without the link (the Hints button is up top)
   const { short } = useLayout();
-  const onOff = short ? undefined : offProp;
+  // small by default: the first sentence, with More for the rest
+  const [open, setOpen] = useState(false);
+  const firstEnd = (() => {
+    const m = text.search(/(\.\s|\n)/);
+    return m > 0 ? m + 1 : text.length;
+  })();
+  const head = text.slice(0, firstEnd).trim();
+  const more = text.length - firstEnd > 2;
+  const fs = short ? size.tiny : size.small;
   return (
     <FadeIn rise={6} style={{ width: '100%', alignItems: 'center' }}>
-      <View style={{ width: '100%', maxWidth: short ? 340 : 520, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
-        <View style={{ flex: 1, paddingTop: 2 }}>
-          <Rich text={text} style={{ fontSize: short ? size.tiny : size.small, lineHeight: (short ? size.tiny : size.small) * 1.35 }} />
-          {onOff ? (
-            <Pressable onPress={onOff} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 2 }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textDecorationLine: 'underline' }}>Turn hints off</Text>
+      <View style={{ maxWidth: short ? 340 : 440, backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: 8, paddingLeft: 14, paddingRight: 2, flexDirection: 'row', alignItems: 'center', gap: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
+        <View style={{ flexShrink: 1, paddingVertical: 2 }}>
+          <Rich text={open ? text : head} style={{ fontSize: fs, lineHeight: fs * 1.35 }} />
+          {more && !open ? (
+            <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8}>
+              <Text style={{ fontFamily: font.semibold, fontSize: fs, color: c.primary, marginTop: 2 }}>{t('play.more')}</Text>
             </Pressable>
           ) : null}
         </View>
-        <Pressable onPress={onClose} accessibilityLabel="Close tip" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <IconClose color={c.inkSoft} size={18} />
+        <Pressable onPress={onClose} accessibilityLabel={t('play.closeTip')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+          <IconClose color={c.inkSoft} size={16} />
         </Pressable>
       </View>
     </FadeIn>
@@ -322,40 +334,9 @@ function CountStrip({ count }: { count: LiveCount }) {
   );
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, paddingBottom: 2 }}>
-      {item('Won', String(count.won))}
-      {item(toGo ? 'Still need' : 'Made', toGo ? String(toGo) : '\u2713')}
-      {item('Lost', String(count.lost))}
-      {count.trumpsOut !== null ? item('Trumps out', String(count.trumpsOut)) : null}
-      <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.tableInk, opacity: 0.85 }}>
-        Out: {SUITS.map((x) => `${SUIT_SYMBOL[x]}${count.outBySuit[x]}`).join(' ')}
-      </Text>
-    </View>
-  );
-}
-
-function PlanCard({ setup, onStart }: { setup: PlaySetup; onStart: () => void }) {
-  const c = useTheme();
-  const need = tricksNeeded(setup.level);
-  const w = useMemo(() => sureWinners(setup.deal.N, setup.deal.S), [setup]);
-  const total = SUITS.reduce((t, s) => t + w[s], 0);
-  const l = useMemo(() => losersBySuit(setup.deal.N, setup.deal.S), [setup]);
-  const losers = SUITS.reduce((t, s) => t + l[s], 0);
-  const canLose = 13 - need;
-  return (
-    <View>
-      <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: c.ink }}>Plan before trick one</Text>
-      <Rich
-        text={
-          setup.strain === 'NT'
-            ? `${setup.declarer === 'N' ? 'East' : 'West'} has led and dummy is down. Before you play a card, count.\n\nYou need **${need} tricks**. Sure winners (top cards you can cash right now): **${total}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${w[s]}`).join(', ')}). ${total >= need ? 'Enough on top: take them safely and don\u2019t give the lead away needlessly.' : `You need ${need - total} more. Which suit can you set up, and do you have the entries to reach it?`}`
-            : `${setup.declarer === 'N' ? 'East' : 'West'} has led and dummy is down. In a suit contract, count **losers**.\n\nYou can afford **${canLose}**. Quick count, top three cards of each suit: **${losers}** (${SUITS.map((s) => `${SUIT_SYMBOL[s]} ${l[s]}`).join(', ')}). ${losers <= canLose ? 'Within budget: draw trumps when it\u2019s safe and take your tricks.' : `That's ${losers - canLose} too many. Look for losers to ruff in dummy, to throw on extra winners, or a finesse.`}`
-        }
-        style={{ fontSize: size.small, marginTop: 6 }}
-      />
-      <View style={{ marginTop: 14 }}>
-        <Btn title="I have a plan" onPress={onStart} />
-        <Btn title="Skip" kind="ghost" small onPress={onStart} style={{ marginTop: 8 }} />
-      </View>
+      {/* just the two numbers that matter: tricks still needed, and trumps the defenders hold */}
+      {item(toGo ? t('count.stillNeed') : t('play.made'), toGo ? String(toGo) : '\u2713')}
+      {count.trumpsOut !== null ? item(t('count.trumpsOut'), String(count.trumpsOut)) : null}
     </View>
   );
 }
@@ -390,8 +371,8 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   const numbers: [string, string][] = [
     // declarer's tricks, the score from North-South's side, and the running totals, as a score card shows them
-    ['Tricks', String(final.declarerTricks)],
-    ...(p.showScore ? ([['Score NS', signed(score)], ['Total NS', String(session.we)], ['Total EW', String(session.they)]] as [string, string][]) : []),
+    [t('play.tricks'), String(final.declarerTricks)],
+    ...(p.showScore ? ([[t('play.scoreNS'), signed(score)], [t('play.totalNS'), String(session.we)], [t('play.totalEW'), String(session.they)]] as [string, string][]) : []),
   ];
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
@@ -404,26 +385,27 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
           <View style={{ backgroundColor: c.surface, borderRadius: radius.xl, overflow: 'hidden' }}>
             <View style={{ alignItems: 'center', paddingTop: 22, paddingBottom: 18, paddingHorizontal: 16 }}>
               <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
-                {setup.board ? `Board ${setup.board}` : setup.daily ? "Today's hand" : 'Result'}
+                {setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result')}
               </Text>
-              <Text style={{ fontFamily: font.display, fontSize: 44, color: c.ink, marginTop: 4 }}>
-                {setup.level}
-                <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}</Text>
-                {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
-                <Text style={{ fontFamily: font.regular, fontSize: size.heading, color: c.inkSoft }}> by {SEAT_NAME[setup.declarer ?? 'S']}</Text>
-              </Text>
-              <View style={{ marginTop: 10, paddingVertical: 6, paddingHorizontal: 16, borderRadius: 999, backgroundColor: good ? c.goodSoft : c.badSoft }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: good ? c.good : c.bad }}>
-                  {defending
-                    ? made
-                      ? 'They made it'
-                      : `You beat it by ${need - final.declarerTricks}`
-                    : made
-                      ? final.declarerTricks > need
-                        ? `Made, +${final.declarerTricks - need}`
-                        : 'Made'
-                      : `Down ${need - final.declarerTricks}`}
+              {/* first the answer to "did we win?", in plain words and colour */}
+              <Text style={{ fontFamily: font.display, fontSize: 40, color: good ? c.good : c.bad, marginTop: 6 }}>{good ? t('play.youWon') : t('play.youLost')}</Text>
+              {/* then the contract and the result as a scorecard writes it */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+                <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
+                  {setup.level}
+                  <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
+                  {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
+                  <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })}</Text>
                 </Text>
+                <View style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: good ? c.goodSoft : c.badSoft }}>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: good ? c.good : c.bad }}>
+                    {made
+                      ? final.declarerTricks > need
+                        ? t('play.madePlus', { n: final.declarerTricks - need })
+                        : t('play.made')
+                      : t('play.down', { n: need - final.declarerTricks })}
+                  </Text>
+                </View>
               </View>
             </View>
             <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.line }}>
@@ -437,13 +419,13 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
           </View>
           {ch ? (
             <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textAlign: 'center', marginTop: 14 }}>
-              {ch.name ?? 'Friend'}: {ch.tricks} tricks. You: {final.declarerTricks} tricks. {final.declarerTricks > ch.tricks ? 'Won.' : final.declarerTricks === ch.tricks ? 'Tied.' : 'Lost.'}
+              {t('play.challengeLine', { name: ch.name ?? t('play.friend'), theirs: ch.tricks, mine: final.declarerTricks })} {final.declarerTricks > ch.tricks ? t('play.won') : final.declarerTricks === ch.tricks ? t('play.tied') : t('play.lost')}
             </Text>
           ) : null}
 
           <View style={{ gap: 10, marginTop: 28 }}>
-            <Btn title="Next hand" onPress={onNew} />
-            {onDebrief ? <Btn title="Review this hand" kind="ghost" onPress={onDebrief} /> : null}
+            <Btn title={t('play.nextHand')} onPress={onNew} />
+            {onDebrief ? <Btn title={t('play.review')} kind="ghost" onPress={onDebrief} /> : null}
           </View>
 
         </View>

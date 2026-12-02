@@ -5,6 +5,7 @@ import { addXp, type Progress } from './progress';
 import { recordAnswer } from './srs';
 import { PASS_MARK, findUnit } from './content/curriculum';
 import { units } from './content/index';
+import { t } from './i18n';
 
 export interface Outcome {
   xp: number;
@@ -20,8 +21,8 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
   for (const a of r.answers) if (a.key) p = recordAnswer(p, a.key, a.correct);
   const pct = r.total ? r.correct / r.total : 1;
   let xp = 0;
-  let headline = 'Round complete';
-  let sub = `${r.correct} of ${r.total} right`;
+  let headline = t('outcome.round');
+  let sub = t('outcome.right', { n: r.correct, total: r.total });
   let passed: boolean | undefined;
   let firstTime: boolean | undefined;
 
@@ -32,8 +33,8 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
       firstTime = !old?.done;
       xp = r.correct * 5 + (firstTime ? 15 : 5) + (pct === 1 ? 5 : 0);
       p = { ...p, lessons: { ...p.lessons, [id]: { done: true, best: Math.max(old?.best ?? 0, pct), attempts: (old?.attempts ?? 0) + 1 } } };
-      headline = pct === 1 ? 'Flawless lesson' : 'Lesson complete';
-      sub = r.total ? `${r.correct} of ${r.total} right. Missed ones will come back in your reviews.` : 'Nicely done.';
+      headline = t(pct === 1 ? 'outcome.lessonAll' : 'outcome.lesson');
+      sub = r.total ? t('outcome.lessonSub', { n: r.correct, total: r.total }) : t('outcome.lessonDone');
       break;
     }
     case 'unitTest': {
@@ -43,10 +44,10 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
       firstTime = passed && !old?.passed;
       xp = r.correct * 4 + (firstTime ? 50 : passed ? 10 : 0);
       p = { ...p, unitTests: { ...p.unitTests, [id]: { passed: !!old?.passed || passed, best: Math.max(old?.best ?? 0, pct), attempts: (old?.attempts ?? 0) + 1 } } };
-      headline = passed ? 'Module passed' : 'Not yet';
+      headline = t(passed ? 'outcome.modulePassed' : 'outcome.notPassed');
       sub = passed
-        ? `${Math.round(pct * 100)}%. The next module is open.`
-        : `${Math.round(pct * 100)}%. You need ${Math.round((s.passMark ?? PASS_MARK) * 100)}%. The questions you missed are now in Review. Brush up and try again.`;
+        ? t('outcome.nextOpen', { pct: Math.round(pct * 100) })
+        : t('outcome.needPct', { pct: Math.round(pct * 100), need: Math.round((s.passMark ?? PASS_MARK) * 100) });
       break;
     }
     case 'testOut': {
@@ -55,10 +56,10 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
       xp = r.correct * 3 + (passed ? 30 : 0);
       if (passed) p = completeUnits(p, [id]);
       const u = findUnit(id);
-      headline = passed ? 'Tested out' : 'Not this time';
+      headline = t(passed ? 'outcome.testedOut' : 'outcome.notTestedOut');
       sub = passed
-        ? `${Math.round(pct * 100)}%. Module ${u?.number} is marked complete and the next module is open.`
-        : `${Math.round(pct * 100)}%. No harm done: work through the lessons and you'll fly through them.`;
+        ? t('outcome.testedOutSub', { pct: Math.round(pct * 100), n: u?.number ?? '' })
+        : t('outcome.notTestedOutSub', { pct: Math.round(pct * 100) });
       break;
     }
     case 'placement': {
@@ -77,16 +78,16 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
       p = completeUnits(p, known);
       const start = units[known.length];
       xp = 10 + r.correct * 2;
-      headline = known.length ? 'You placed' : 'Fresh start';
+      headline = t(known.length ? 'outcome.placed' : 'outcome.fromStart');
       sub = known.length
-        ? `You already know Modules 1 to ${known.length}. You will start at Module ${start?.number ?? known.length}: ${start?.title ?? "the advanced material"}. Earlier modules stay open for review.`
-        : "You'll start at the very beginning, which is the best place to build strong habits. It moves quickly.";
+        ? t('outcome.placedSub', { n: known.length, start: start?.number ?? known.length, title: start?.title ?? t('outcome.advanced') })
+        : t('outcome.fromStartSub');
       break;
     }
     case 'review':
       xp = r.correct * 3 + 5;
-      headline = 'Review complete';
-      sub = `${r.correct} of ${r.total} remembered. Each right answer pushes that question further out.`;
+      headline = t('outcome.review');
+      sub = t('outcome.reviewSub', { n: r.correct, total: r.total });
       break;
     default:
       xp = r.correct * 2 + 2;

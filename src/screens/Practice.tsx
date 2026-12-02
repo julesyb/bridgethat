@@ -5,19 +5,18 @@ import { Tile } from '../ui/Tile';
 import { IconRepeat } from '../ui/icons';
 import { useProgress } from '../progress';
 import type { DrillId } from '../content/types';
-import { DRILL_INFO } from '../engine/drills';
+import { drillInfo } from '../engine/drills';
+import { t, type Key } from '../i18n';
 import { drillLesson, drillUnlocked } from '../content/curriculum';
 import { dueCount } from '../session';
 import type { NavIntent } from '../nav';
 
-const GROUPS: { title: string; help: string; drills: DrillId[] }[] = [
-  { title: 'Counting', help: 'Card play habits.', drills: ['hcp', 'balanced', 'tricksNeeded', 'winners'] },
-  { title: 'Bidding', help: 'Choosing calls.', drills: ['opening', 'respond1NT', 'respondMajor', 'overcall'] },
-  { title: 'Card play', help: 'Opening leads.', drills: ['leadcard'] },
-  { title: 'Scoring', help: 'Contract scores.', drills: ['score'] },
+const GROUPS: { id: string; glyph: string; drills: DrillId[] }[] = [
+  { id: 'counting', glyph: '#', drills: ['hcp', 'balanced', 'tricksNeeded', 'winners'] },
+  { id: 'bidding', glyph: '1♣', drills: ['opening', 'respond1NT', 'respondMajor', 'overcall'] },
+  { id: 'play', glyph: '♠', drills: ['leadcard'] },
+  { id: 'scoring', glyph: '+', drills: ['score'] },
 ];
-
-const GLYPH: Record<string, string> = { Counting: '#', Bidding: '1♣', 'Card play': '♠', Scoring: '+' };
 
 export function PracticeBody({ go }: { go: (a: NavIntent) => void }) {
   const c = useTheme();
@@ -25,28 +24,28 @@ export function PracticeBody({ go }: { go: (a: NavIntent) => void }) {
   const due = dueCount(p);
   return (
     <View>
-      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4, lineHeight: size.body * 1.4 }}>New hands each time. Each skill opens after its lesson.</Text>
+      <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4, lineHeight: size.body * 1.4 }}>{t('practice.intro')}</Text>
       <View style={{ marginTop: 14 }}>
-        <Btn title="Mixed practice: 10 hands" onPress={() => go({ type: 'round', count: 10, diff: 'medium' })} />
+        <Btn title={t('practice.mixed', { n: 10 })} onPress={() => go({ type: 'round', count: 10, diff: 'medium' })} />
       </View>
 
       <View style={{ marginTop: 12 }}>
-        <Tile icon={<IconRepeat color={c.primary} />} title="Review" sub={due ? `${due} due now` : 'Nothing due. Questions return as you learn.'} disabled={!due} onPress={() => go({ type: 'review' })} />
+        <Tile icon={<IconRepeat color={c.primary} />} title={t('session.review')} sub={due ? t('practice.due', { n: due }) : t('practice.nothingDue')} disabled={!due} onPress={() => go({ type: 'review' })} />
       </View>
 
       {GROUPS.map((g) => (
-        <View key={g.title}>
-          <Eyebrow>{g.title} {'·'} {g.help}</Eyebrow>
+        <View key={g.id}>
+          <Eyebrow>{t(`practice.group.${g.id}` as Key)} {'·'} {t(`practice.help.${g.id}` as Key)}</Eyebrow>
           {g.drills.map((d) => {
-            const info = DRILL_INFO[d];
+            const info = drillInfo(d);
             const open = drillUnlocked(p, d);
             const st = p.drills[d];
             return (
               <Tile
                 key={d}
-                icon={<Text style={{ fontFamily: font.bold, fontSize: size.body, color: c.primary }}>{GLYPH[g.title]}</Text>}
+                icon={<Text style={{ fontFamily: font.bold, fontSize: size.body, color: c.primary }}>{g.glyph}</Text>}
                 title={info.title}
-                sub={open ? (st ? `${info.blurb} ${Math.round((st.correct / st.played) * 100)}% right so far.` : info.blurb) : `Opens after the lesson "${drillLesson(d)?.title ?? ''}"`}
+                sub={open ? (st ? `${info.blurb} ${t('practice.rightSoFar', { pct: Math.round((st.correct / st.played) * 100) })}` : info.blurb) : t('practice.opensAfter', { title: drillLesson(d)?.title ?? '' })}
                 disabled={!open}
                 onPress={() => go({ type: 'drill', drill: d })}
               />

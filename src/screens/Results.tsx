@@ -6,6 +6,7 @@ import { Screen } from '../ui/Screen';
 import { Btn, Card, Title } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
 import type { Outcome } from '../outcome';
+import { t } from '../i18n';
 
 export function Results({ o, onContinue, onRetry }: { o: Outcome; onContinue: () => void; onRetry?: () => void }) {
   const c = useTheme();
@@ -22,10 +23,10 @@ export function Results({ o, onContinue, onRetry }: { o: Outcome; onContinue: ()
       </View>
       <Card style={{ marginVertical: 28, alignItems: 'center' }}>
         <Text style={{ fontFamily: font.display, fontSize: size.display, color: c.ink }}>{Math.round(o.pct * 100)}%</Text>
-        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>answered right</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t('results.answeredRight')}</Text>
       </Card>
-      {failed && onRetry ? <Btn title="Try again" onPress={onRetry} style={{ marginBottom: 14 }} /> : null}
-      <Btn title="Continue" kind={failed ? 'ghost' : 'primary'} onPress={onContinue} />
+      {failed && onRetry ? <Btn title={t('results.tryAgain')} onPress={onRetry} style={{ marginBottom: 14 }} /> : null}
+      <Btn title={t('common.continue')} kind={failed ? 'ghost' : 'primary'} onPress={onContinue} />
     </Screen>
   );
 }

@@ -4,12 +4,13 @@ import { Screen } from '../ui/Screen';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { LEVELS, type Level } from '../engine/robots';
 import { useProgress } from '../progress';
+import { t } from '../i18n';
 
 export function ComputerLevel({ onPick, onBack }: { onPick: (level: Level) => void; onBack: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
   return (
-    <Screen title="Play with computer" onBack={onBack}>
+    <Screen title={t('level.title')} onBack={onBack}>
       <View style={{ gap: 12, marginTop: 8 }}>
         {LEVELS.map((l) => {
           const last = l.id === p.robots;
@@ -32,7 +33,7 @@ export function ComputerLevel({ onPick, onBack }: { onPick: (level: Level) => vo
                 transform: [{ scale: pressed ? 0.985 : 1 }],
               })}
             >
-              <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{l.title}</Text>
+              <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t(`level.${l.id}`)}</Text>
             </Pressable>
           );
         })}
