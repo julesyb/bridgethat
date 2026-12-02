@@ -39,7 +39,7 @@ import { seatName, strainText, t } from '../i18n';
  */
 /**
  * `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings.
- * `resume`: an unfinished hand against the computer, picked up where it was left.
+ * `resume`: an unfinished game against the computer, picked up where it was left (mid-hand, or at the next board).
  */
 export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit: () => void; initial?: PlaySetup; level?: Level; coached?: boolean; resume?: SavedHand }) {
   const level = resume ? resume.level : levelProp;
@@ -56,19 +56,33 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
           fresh: bidFirst ? freshDeal() : null,
         },
   );
+  /** the next board, dealt as soon as a hand ends so the sitting (and its score sheet) is kept if you leave now */
+  const upcoming = useRef<FreshDeal | null>(null);
   const next = () =>
-    setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh: bidFirst ? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null }));
+    setGame((g) => {
+      const fresh = bidFirst ? upcoming.current ?? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null;
+      upcoming.current = null;
+      return { id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh };
+    });
   /** the score pad for this sitting: a row per board, points in the We or They column, like a bridge score sheet */
   const [session, setSession] = useState<Session>(() => resume?.session ?? newSession());
   const sessionNow = useRef(session);
   sessionNow.current = session;
+  /** after a board is scored, keep the sitting with the next deal waiting, so Continue picks up at the next board */
+  const keepSitting = (s: Session) => {
+    if (!keep) return;
+    upcoming.current = freshDeal(((game.fresh?.board ?? 0) % 16) + 1);
+    saveHand({ level, session: s, fresh: upcoming.current });
+  };
   const scored = (setup: PlaySetup, declarerTricks: number) => {
-    if (keep) clearHand();
-    setSession((x) => addPlayed(x, setup.board ?? game.fresh?.board ?? x.hands + 1, setup, declarerTricks));
+    const s = addPlayed(sessionNow.current, setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1, setup, declarerTricks);
+    setSession(s);
+    keepSitting(s);
   };
   const passedOut = () => {
-    if (keep) clearHand();
-    setSession((x) => addPassedOut(x, game.fresh?.board ?? x.hands + 1));
+    const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);
+    setSession(s);
+    keepSitting(s);
     next();
   };
   const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
@@ -76,15 +90,47 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const restart = () => next();
   // the saved auction or play belongs to the first deal only
   const resumed = game.id === 0 ? resume : undefined;
-  if (!game.setup)
-    return (
-      <FadeIn key={game.id} style={{ flex: 1 }}>
-        <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
-      </FadeIn>
-    );
-  return (
+  // leaving a game against the computer asks first: keep it for later, end it, or stay
+  const [leaving, setLeaving] = useState(false);
+  const exit = keep ? () => setLeaving(true) : onExit;
+  const body = !game.setup ? (
+    <FadeIn key={game.id} style={{ flex: 1 }}>
+      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+    </FadeIn>
+  ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={onExit} onRestart={restart} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={exit} onRestart={restart} />
+    </FadeIn>
+  );
+  return (
+    <View style={{ flex: 1 }}>
+      {body}
+      {leaving ? (
+        <LeaveCard
+          onSave={onExit}
+          onEnd={() => {
+            clearHand();
+            onExit();
+          }}
+          onStay={() => setLeaving(false)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** Asked when you leave a game against the computer: save it for later, end it, or keep playing. */
+function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () => void; onStay: () => void }) {
+  const c = useTheme();
+  return (
+    <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
+      <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
+        <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('play.leaveTitle')}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4, marginBottom: 8 }}>{t('play.leaveSub')}</Text>
+        <Btn title={t('play.saveLeave')} onPress={onSave} />
+        <Btn title={t('play.endGame')} kind="ghost" onPress={onEnd} />
+        <Btn title={t('play.keepPlaying')} kind="ghost" onPress={onStay} />
+      </View>
     </FadeIn>
   );
 }
