@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
-export type Cue = 'right' | 'wrong' | 'card' | 'tap' | 'complete' | 'turn';
+export type Cue = 'right' | 'wrong' | 'card' | 'tap' | 'complete' | 'deal';
 
 const SOURCES: Record<Cue, number> = {
   right: require('../../assets/sounds/right.wav'),
@@ -12,8 +12,8 @@ const SOURCES: Record<Cue, number> = {
   card: require('../../assets/sounds/card.wav'),
   tap: require('../../assets/sounds/tap.wav'),
   complete: require('../../assets/sounds/complete.wav'),
-  /** a soft two-note ding when it's your turn to call or play */
-  turn: require('../../assets/sounds/turn.wav'),
+  /** a soft riffle, like picking up your cards, once when a new hand is dealt */
+  deal: require('../../assets/sounds/deal.wav'),
 };
 
 const players: Partial<Record<Cue, AudioPlayer>> = {};
@@ -28,8 +28,8 @@ function player(cue: Cue): AudioPlayer | null {
     }
     if (!players[cue]) {
       const p = createAudioPlayer(SOURCES[cue]);
-      // the card swoosh and your-turn ding sit low, easy to miss; right/wrong stay clearer
-      p.volume = cue === 'card' ? 0.3 : cue === 'turn' ? 0.35 : cue === 'tap' ? 0.45 : 0.6;
+      // the card swoosh and the deal riffle sit low, easy to miss; right/wrong stay clearer
+      p.volume = cue === 'card' ? 0.3 : cue === 'deal' ? 0.35 : cue === 'tap' ? 0.45 : 0.6;
       players[cue] = p;
     }
     return players[cue]!;

@@ -204,10 +204,6 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const planning = hints && !defending && dummyDown && st.tricks.length === 0 && !planSeen;
   // the plan is a tip, not a stop: you can play straight away
   const myTurn = phase === 'play' && !pause && !!controller(st.turn) && !over;
-  // a soft ding each time play comes round to you
-  useEffect(() => {
-    if (myTurn) cue('turn', p);
-  }, [myTurn]); // eslint-disable-line react-hooks/exhaustive-deps
   const legal = useMemo(() => (myTurn ? legalCards(st.hands[st.turn], st.trick) : []), [myTurn, st]);
   const isLegal = (cd: C) => legal.some((l) => sameCard(l, cd));
   const play = (seat: Seat, card: C) => {
