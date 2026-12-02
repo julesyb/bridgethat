@@ -53,7 +53,7 @@ export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => v
           {s.doubled === 2 ? t('review.redoubled') : s.doubled === 1 ? t('review.doubled') : ''} {t('bid.by', { seat: seatName(declarer) })}
         </Text>
         <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: youWon ? c.good : c.bad, marginTop: 6 }}>
-          {defending ? (made ? t('review.theyMade') : t('review.youBeat', { n: -diff })) : result}{' '}
+          {result}{' '}
           {declarer === 'S' ? t('review.tricksForYou', { n: final.declarerTricks }) : t('review.tricksFor', { n: final.declarerTricks, seat: seatName(declarer) })}
         </Text>
         <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: youWon ? c.good : c.bad, marginTop: 4 }}>

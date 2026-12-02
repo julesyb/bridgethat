@@ -416,15 +416,12 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               </Text>
               <View style={{ marginTop: 10, paddingVertical: 6, paddingHorizontal: 16, borderRadius: 999, backgroundColor: good ? c.goodSoft : c.badSoft }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: good ? c.good : c.bad }}>
-                  {defending
-                    ? made
-                      ? t('play.theyMade')
-                      : t('play.youBeat', { n: need - final.declarerTricks })
-                    : made
-                      ? final.declarerTricks > need
-                        ? t('play.madePlus', { n: final.declarerTricks - need })
-                        : t('play.made')
-                      : t('play.down', { n: need - final.declarerTricks })}
+                  {/* scorecard wording for the contract; the colour says whether that's good for your side */}
+                  {made
+                    ? final.declarerTricks > need
+                      ? t('play.madePlus', { n: final.declarerTricks - need })
+                      : t('play.made')
+                    : t('play.down', { n: need - final.declarerTricks })}
                 </Text>
               </View>
             </View>
