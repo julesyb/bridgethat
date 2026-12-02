@@ -1,0 +1,84 @@
+/**
+ * Learn from your hands: the coach's view of your calls in an auction, and a finished hand replayed
+ * so the play can be studied again. Pure functions, no UI.
+ */
+import { hcp, sideOf, type Card } from './cards';
+import { parseBid, robotCall, seatAt, type Auction } from './auction';
+import { openingBid, respondTo1NT, respondToMajor, directAction } from './bidding';
+import { newPlay, playCard, type PlayState } from './play';
+import type { Decision } from './coach';
+import type { PlaySetup } from './setup';
+
+/** The coach's suggestion for your call, with the reason when it's a standard situation. */
+export function hintFor(hand: Card[], a: Auction): { call: string; why: string } {
+  const call = robotCall(hand, a);
+  const calls = a.calls.map((c, i) => ({ c, seat: seatAt(a, i) }));
+  const bids = calls.filter((x) => parseBid(x.c));
+  const mine = calls.filter((x) => x.seat === 'S' && x.c !== 'P');
+  const ours = calls.filter((x) => sideOf(x.seat) === 'NS' && x.c !== 'P');
+  const reasonIf = (adv: { call: string; reason: string }) => (adv.call === call && adv.reason ? adv.reason : '');
+  let why = '';
+  if (!bids.length) why = reasonIf(openingBid(hand));
+  else if (bids[0].seat === 'N' && !mine.length && bids.length === 1) {
+    const o = parseBid(bids[0].c)!;
+    if (o.level === 1 && o.strain === 'NT') why = reasonIf(respondTo1NT(hand));
+    else if (o.level === 1 && (o.strain === 'H' || o.strain === 'S')) why = reasonIf(respondToMajor(hand, o.strain));
+  } else if (sideOf(bids[0].seat) === 'EW' && !ours.length && bids.length === 1) {
+    const o = parseBid(bids[0].c)!;
+    if (o.level === 1 && o.strain !== 'NT') why = reasonIf(directAction(hand, o.strain));
+  }
+  if (!why) {
+    // no standard rule fits: say what the hand holds, plainly
+    const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+    const names = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' } as const;
+    const long = (['S', 'H', 'D', 'C'] as const).map((s) => ({ s, n: hand.filter((c) => c.suit === s).length })).sort((x, y) => y.n - x.n)[0];
+    why = `You hold ${hcp(hand)} high-card points and ${words[long.n] ?? long.n} ${names[long.s]}.`;
+  }
+  return { call, why };
+}
+
+
+export interface CallReview {
+  /** your call, and the coach's for the same moment */
+  mine: string;
+  coach: string;
+  why: string;
+  /** the auction up to (not including) this call */
+  before: Auction;
+}
+
+/** Each of South's calls in the auction, next to what the coach would have called. */
+export function reviewAuction(hand: Card[], a: Auction): CallReview[] {
+  const out: CallReview[] = [];
+  a.calls.forEach((call, i) => {
+    if (seatAt(a, i) !== 'S') return;
+    const before = { dealer: a.dealer, calls: a.calls.slice(0, i) };
+    const h = hintFor(hand, before);
+    out.push({ mine: call, coach: h.call, why: h.why, before });
+  });
+  return out;
+}
+
+/** A hand you played, kept on this device so you can learn from it later. */
+export interface LoggedHand {
+  /** yyyy-mm-dd */
+  date: string;
+  setup: PlaySetup;
+  /** every card in the order played */
+  cards: Card[];
+  /** points for North-South */
+  score: number;
+}
+
+/** Play the hand through again, collecting the decisions the player made as declarer. */
+export function replayHand(h: LoggedHand): { final: PlayState; decisions: Decision[]; defending: boolean } {
+  const declarer = h.setup.declarer ?? 'S';
+  const defending = sideOf(declarer) === 'EW';
+  let st = newPlay(h.setup.deal, h.setup.strain, declarer);
+  const decisions: Decision[] = [];
+  for (const card of h.cards) {
+    if (!defending && sideOf(st.turn) === 'NS') decisions.push({ before: st, card });
+    st = playCard(st, card);
+  }
+  return { final: st, decisions, defending };
+}

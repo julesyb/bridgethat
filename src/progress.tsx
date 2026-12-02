@@ -1,7 +1,9 @@
 import type { Level } from './engine/robots';
+import type { LoggedHand } from './engine/review';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState, Platform } from 'react-native';
 
 export type PathMode = 'deep' | 'quick';
 
@@ -55,6 +57,8 @@ export interface Progress {
   daily: Record<string, number>;
   /** Today's hand: tricks taken, by day */
   dailyHands: Record<string, number>;
+  /** hands played with the computer, newest last, kept on this device for Learn from today's hands */
+  handLog: LoggedHand[];
   rounds: { played: number; best: number };
   hands: { played: number; made: number };
   /** your side's results on finished hands: made it or beat it is a win; a tie only happens against a friend's challenge */
@@ -92,6 +96,7 @@ export const freshProgress = (): Progress => ({
   drills: {},
   daily: {},
   dailyHands: {},
+  handLog: [],
   rounds: { played: 0, best: 0 },
   hands: { played: 0, made: 0 },
   record: { won: 0, lost: 0, tied: 0 },
@@ -172,6 +177,19 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     const t = setTimeout(() => AsyncStorage.setItem(KEY, JSON.stringify(p)).catch(() => {}), 400);
     return () => clearTimeout(t);
   }, [p]);
+  // and right away when the app goes to the background or the tab is hidden, so nothing is lost if it's closed
+  const latest = useRef(p);
+  latest.current = p;
+  useEffect(() => {
+    const flush = () => loaded.current && AsyncStorage.setItem(KEY, JSON.stringify(latest.current)).catch(() => {});
+    const sub = AppState.addEventListener('change', (st) => st !== 'active' && flush());
+    const onHide = () => document.visibilityState === 'hidden' && flush();
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.addEventListener('visibilitychange', onHide);
+    return () => {
+      sub.remove();
+      if (Platform.OS === 'web' && typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHide);
+    };
+  }, []);
 
   const update = useCallback((fn: (p: Progress) => Progress) => setP((old) => fn(old)), []);
   const reset = useCallback(() => setP({ ...freshProgress(), onboarded: false }), []);

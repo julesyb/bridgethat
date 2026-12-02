@@ -16,7 +16,7 @@ export interface Advice {
 
 const sym = (s: Suit) => SUIT_SYMBOL[s];
 
-function goodSuit(hand: Hand, s: Suit): boolean {
+export function goodSuit(hand: Hand, s: Suit): boolean {
   // 2 of the top 3 honors, or 3 of the top 5
   return honorsIn(hand, s, 3) >= 2 || honorsIn(hand, s, 5) >= 3;
 }
@@ -109,7 +109,17 @@ export function respondTo1NT(hand: Hand): Advice {
     if (shapeIs4333(hand)) return { call: '2C', accept: [p <= 9 ? '2NT' : '3NT'], reason: '', ambiguous: true }; // many experts skip Stayman with 4-3-3-3
     return { call: '2C', accept: [], reason: `${p} HCP with a four-card major: Stayman (2♣) asks partner for a four-card major so you can find a 4-4 fit.` };
   }
-  if (Math.max(L.C, L.D) >= 6) return { call: 'P', accept: [], reason: '', ambiguous: true };
+  if (Math.max(L.C, L.D) >= 6) {
+    const m: Suit = L.C >= L.D ? 'C' : 'D';
+    if (p <= 7)
+      return {
+        call: '2S',
+        accept: [],
+        reason: `${p} HCP with six ${SUIT_NAME[m]}: 2♠ is a puppet to 3♣. Partner must bid 3♣; you pass${m === 'D' ? ' or correct to 3♦' : ''}, a sign-off in your long minor.`,
+      };
+    if (p <= 9) return { call: '2NT', accept: [], reason: '', ambiguous: true };
+    return { call: '3NT', accept: [], reason: '', ambiguous: true };
+  }
   if (p <= 7) return { call: 'P', accept: [], reason: `${p} HCP: partner has at most 17, so 25 for game is out of reach. Pass.` };
   if (p <= 9) return { call: '2NT', accept: [], reason: `${p} HCP, no four-card major: invite with 2NT. Partner bids 3NT with a maximum.` };
   if (p <= 15) return { call: '3NT', accept: [], reason: `${p} HCP plus partner's 15-17 is enough for game. Bid 3NT.` };
@@ -147,12 +157,19 @@ export function respondToMajor(hand: Hand, major: 'H' | 'S'): Advice {
     if (p >= 13) return { call: '2NT', accept: [], reason: '', ambiguous: true };
     // five trumps and shortness on a weak hand: the preemptive jump to game is standard
     if (sup >= 5 && p <= 9 && shortestOutside(hand, major) <= 1) return { call: '2' + major, accept: ['4' + major], reason: '', ambiguous: true };
-    if (dp === 10) return { call: '2' + major, accept: ['3' + major], reason: '', ambiguous: true }; // the 10-point overlap
+    if (dp === 10 && p < 10) return { call: '2' + major, accept: ['3' + major], reason: '', ambiguous: true }; // the 10-point overlap
     if (dp >= 6 && dp <= 9) return { call: '2' + major, accept: [], reason: `${dp} support points (high cards plus shortness), with support: a simple raise to 2${sym(major)} (6-10).` };
     if (dp >= 11 && dp <= 12) return { call: '3' + major, accept: [], reason: `${dp} support points (high cards plus shortness), with support: a limit raise to 3${sym(major)} (10-12). Partner bids game with extras.` };
-    return { call: '2' + major, accept: ['3' + major], reason: '', ambiguous: true };
+    // 10-12 high cards is a limit raise even when shortness pushes the count higher (or sits right on 10)
+    return { call: '3' + major, accept: ['2' + major], reason: '', ambiguous: true };
   }
   if (p < 6) return { call: 'P', accept: [], reason: `${p} HCP and no fit: pass. You need about 6 points to respond.` };
+  if (p >= 17) {
+    // far too strong for 1NT: a forcing new suit (a jump shift into spades over 1♥, else two over one)
+    if (major === 'H' && L.S >= 4) return { call: '2S', accept: [], reason: '', ambiguous: true };
+    const lower = (['D', 'C', ...(major === 'S' && L.H >= 5 ? ['H'] : [])] as Suit[]).sort((a, b) => L[b] - L[a] || (a === 'C' ? -1 : b === 'C' ? 1 : 0));
+    return { call: '2' + lower[0], accept: [], reason: '', ambiguous: true };
+  }
   if (major === 'H' && L.S >= 4 && p <= 16) return { call: '1S', accept: [], reason: `Show your four-card-plus spade suit at the one level: 1♠ (6+, forcing).` };
   if (p <= 9) return { call: '1NT', accept: [], reason: `${p} HCP, no fit${major === 'H' ? ' and no four spades' : ''}: 1NT (6-10).` };
   if (p >= 11 && p <= 16) {
@@ -166,8 +183,9 @@ export function respondToMajor(hand: Hand, major: 'H' | 'S'): Advice {
 }
 
 /** RHO opened 1 of `opened`. You are in direct seat. */
-export function directAction(hand: Hand, opened: Suit): Advice {
-  const p = hcp(hand);
+export function directAction(hand: Hand, opened: Suit, balancing = 0): Advice {
+  // in the pass-out seat, "borrow a king": act with about 3 fewer points (docs/BRIDGE_RULES.md 15.3)
+  const p = hcp(hand) + balancing;
   const L = lengths(hand);
   const unbid = SUITS.filter((s) => s !== opened);
   if (isBalanced(hand) && p >= 15 && p <= 18 && hasStopper(hand, opened))

@@ -61,8 +61,6 @@ export function Home({ go }: { go: (a: NavIntent) => void }) {
   const unitShare = unitLessons.length ? unitLessons.filter((l) => lessonDone(p, l.id)).length / unitLessons.length : 1;
   const fresh = up.type === 'lesson' && up.unit.number === 1 && !Object.keys(p.lessons).length;
   const learnSub = fresh ? 'Start with your first lesson' : up.type === 'lesson' ? `Next: ${up.lesson.title}` : up.type === 'test' ? `Next: the module ${up.unit.number} test` : 'All modules done';
-  const rec = p.record;
-  const played = rec.won + rec.lost + rec.tied;
 
   return (
     <Screen tabs={false}>
@@ -84,37 +82,10 @@ export function Home({ go }: { go: (a: NavIntent) => void }) {
 
       <View style={{ gap: 12, marginTop: 30 }}>
         <BigButton primary glyph={<GlyphLearn color={c.onPrimary} />} title="Learn" sub={learnSub} progress={fresh ? undefined : unitShare} onPress={() => go({ type: 'learn' })} />
-        <BigButton glyph={<GlyphComputer color={c.primary} />} title="Play with computer" sub="Bid and play a full hand" onPress={() => go({ type: 'computer' })} />
+        <BigButton glyph={<GlyphComputer color={c.primary} />} title="Play with computer" sub="Easy, medium, hard or expert" onPress={() => go({ type: 'computer' })} />
         <BigButton glyph={<GlyphFriends color={c.primary} />} title="Play with friends" sub="Share a game PIN" onPress={() => go({ type: 'friends' })} />
       </View>
 
-      {/* your record: hands your side won, lost, and ties against a friend's challenge */}
-      <View style={{ marginTop: 26, alignItems: 'center', gap: 14 }}>
-        {played ? (
-          <View accessibilityLabel={`Your record: ${played} hands played, ${rec.won} won, ${rec.lost} lost${rec.tied ? `, ${rec.tied} tied` : ''}`} style={{ flexDirection: 'row', alignSelf: 'stretch', borderWidth: 1, borderColor: c.line, borderRadius: radius.card, backgroundColor: c.surface }}>
-            {[
-              ['Played', played],
-              ['Won', rec.won],
-              ['Lost', rec.lost],
-              ...(rec.tied ? [['Tied', rec.tied]] : []),
-            ].map(([label, n], i) => (
-              <View key={label as string} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
-                <Text style={{ fontFamily: font.number, fontSize: size.title, color: label === 'Won' ? c.primary : c.ink }}>{n}</Text>
-                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
-              </View>
-            ))}
-          </View>
-        ) : (
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>Play a hand and your record starts here.</Text>
-        )}
-        <Pressable
-          onPress={() => go({ type: 'play', level: 'intermediate', daily: true, coached: true })}
-          accessibilityRole="button"
-          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ borderWidth: 1, borderColor: c.line, borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
-        >
-          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>Today's hand {'\u203a'}</Text>
-        </Pressable>
-      </View>
     </Screen>
   );
 }

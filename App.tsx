@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight';
 import { FadeIn } from './src/ui/motion';
+import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { GameMode } from './src/ui/GameMode';
 import { useLayout } from './src/ui/layout';
 import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
@@ -13,12 +14,13 @@ import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
 import type { NavIntent, Page } from './src/nav';
 import { Learn } from './src/screens/Learn';
+import { ComputerLevel } from './src/screens/ComputerLevel';
+import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
 import { RoomScreen } from './src/screens/RoomScreen';
 import { Stats } from './src/screens/Stats';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
-import { Onboarding } from './src/screens/Onboarding';
 import { Player, type SessionResult } from './src/screens/Player';
 import { Results } from './src/screens/Results';
 import { PlayHand } from './src/screens/PlayHand';
@@ -27,7 +29,7 @@ import type { Level } from './src/engine/robots';
 import { today } from './src/progress';
 import { parseChallenge, type Challenge } from './src/engine/challenge';
 import type { Seat } from './src/engine/cards';
-import { lessonSession, unitTestSession, testOutSession, placementSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
+import { lessonSession, unitTestSession, testOutSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -39,6 +41,7 @@ type Overlay =
   | { type: 'room'; code: string; host: boolean; name: string; expect?: number }
   | { type: 'glossary' }
   | { type: 'settings' }
+  | { type: 'handReview'; index: number }
   | null;
 
 function Main() {
@@ -87,8 +90,9 @@ function Main() {
       case 'play':
         return setOverlay({ type: 'play', level: a.level, coached: a.coached, setup: a.daily ? dailySetup(today()) : undefined });
       case 'computer':
-        // straight to the table: the robots' strength is a setting, remembered between hands
-        return setOverlay({ type: 'play' });
+        return setPage('computer');
+      case 'handReview':
+        return setOverlay({ type: 'handReview', index: a.index });
       case 'learn':
       case 'friends':
       case 'me':
@@ -116,10 +120,6 @@ function Main() {
     return () => sub.remove();
   }, [openChallenge]);
 
-  useEffect(() => {
-    if (p.onboarded && p.placement === 'pending' && !overlay) start(() => placementSession());
-  }, [p.onboarded, p.placement]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const home = () => setPage('home');
 
   const finish = (session: Session, make: () => Session, r: SessionResult) => {
@@ -128,7 +128,6 @@ function Main() {
     setOverlay({ type: 'results', outcome, make: outcome.passed === false ? make : undefined });
   };
 
-  if (!p.onboarded) return <Onboarding />;
 
   const screen = (() => {
     if (overlay?.type === 'session')
@@ -148,6 +147,7 @@ function Main() {
       );
     if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
     if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
+    if (overlay?.type === 'handReview' && p.handLog?.[overlay.index]) return <HandReview hand={p.handLog[overlay.index]} onBack={() => setOverlay(null)} />;
     return null;
   })();
   // every screen change fades in, so moving around never snaps or blinks
@@ -162,6 +162,7 @@ function Main() {
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
       {page === 'home' && <Home go={go} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
+      {page === 'computer' && <ComputerLevel onBack={home} onPick={(level) => setOverlay({ type: 'play', level })} />}
       {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
       {page === 'me' && <Stats onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} openSettings={() => setOverlay({ type: 'settings' })} />}
     </FadeIn>
@@ -180,8 +181,14 @@ function Themed() {
     applyTextScale(scale);
     return { ...(isDark ? dark : light) };
   }, [isDark, scale]);
-  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, InterTight_600SemiBold });
-  const show = fontsLoaded && ready;
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, InterTight_600SemiBold });
+  // never hold the app on a blank screen for fonts: after a few seconds, or on an error, go on with the system font
+  const [fontWait, setFontWait] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setFontWait(false), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  const show = (fontsLoaded || !!fontError || !fontWait) && ready;
   useEffect(() => {
     if (show) SplashScreen.hideAsync().catch(() => {});
   }, [show]);
@@ -198,7 +205,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ProgressProvider>
-        <Themed />
+        <ErrorBoundary>
+          <Themed />
+        </ErrorBoundary>
       </ProgressProvider>
     </SafeAreaProvider>
   );

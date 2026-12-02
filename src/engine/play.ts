@@ -1,5 +1,5 @@
 /** Card-play engine: tricks, legality, and simple but sensible defender/declarer bots. */
-import { type Card, type Hand, type Seat, type Suit, type Strain, type Deal, nextSeat, partnerOf, sideOf, suitCards, sameCard, SUITS, lengths, suitHcp, JACK, QUEEN, KING, ACE } from './cards';
+import { type Card, type Hand, type Seat, type Suit, type Strain, type Deal, nextSeat, partnerOf, sideOf, suitCards, sameCard, SUITS, SEATS, lengths, suitHcp, JACK, QUEEN, KING, ACE } from './cards';
 import { leadCardFromHolding } from './leads';
 
 export interface PlayedCard {
@@ -176,7 +176,7 @@ export function botCard(s: PlayState): Card {
   if (trickSafe) return discard(s, hand);
   const trumps = s.trump ? legal.filter((c) => c.suit === s.trump) : [];
   const ruffWinners = trumps.filter((c) => beats(c, win.card, led, s.trump));
-  if (ruffWinners.length && !(partnerWinning && position === 2)) return lowest(ruffWinners);
+  if (ruffWinners.length && !(partnerWinning && position === 3)) return lowest(ruffWinners);
   return discard(s, hand);
 }
 
@@ -188,7 +188,81 @@ function cheapestOfTop(cards: Card[]): Card {
   return pick;
 }
 
+/** Trumps the defenders may still hold: all trumps not yet played and not in declarer's or dummy's hand. */
+function trumpsOutstanding(s: PlayState, ours: Hand): number {
+  if (!s.trump) return 0;
+  const gone = playedCards(s).filter((c) => c.suit === s.trump).length;
+  return 13 - gone - ours.filter((c) => c.suit === s.trump).length;
+}
+
+/**
+ * The hand with fewer trumps still has ruffs to take: it is short (0-1 cards) in a side suit
+ * where the other hand has more losers than that.
+ */
+function ruffsNeeded(s: PlayState, a: Hand, b: Hand): boolean {
+  const trump = s.trump!;
+  const [short, long] = suitCards(a, trump).length <= suitCards(b, trump).length ? [a, b] : [b, a];
+  if (!suitCards(short, trump).length) return false;
+  const both = [...a, ...b];
+  return SUITS.some((x) => {
+    if (x === trump) return false;
+    const n = suitCards(short, x).length;
+    const losers = suitCards(long, x).filter((c) => !isMaster(s, c, both)).length;
+    return n <= 1 && losers > n;
+  });
+}
+
+/** Seats that have shown out of a suit (failed to follow to it). */
+export function knownVoids(s: PlayState): Record<Seat, Set<Suit>> {
+  const v: Record<Seat, Set<Suit>> = { N: new Set(), E: new Set(), S: new Set(), W: new Set() };
+  for (const t of [...s.tricks.map((x) => x.cards), s.trick]) {
+    if (!t.length) continue;
+    const led = t[0].card.suit;
+    for (const p of t) if (p.card.suit !== led) v[p.seat].add(led);
+  }
+  return v;
+}
+
+/**
+ * Suits that would give a ruff-sluff if led: both opponents are known to be void in them
+ * and at least one of them may still hold a trump. Uses only what `seat` can see.
+ */
+export function ruffSluffSuits(s: PlayState, seat: Seat): Set<Suit> {
+  const bad = new Set<Suit>();
+  const trump = s.trump;
+  if (!trump) return bad;
+  const dummy = partnerOf(s.declarer);
+  const dummyShown = s.tricks.length > 0 || s.trick.length > 0;
+  // whose cards this player sees: their own, dummy once it is down, and declarer's when playing dummy's cards
+  const sees = (o: Seat) => o === seat || (o === dummy && dummyShown) || (seat === dummy && o === s.declarer) || (seat === s.declarer && o === dummy);
+  const voids = knownVoids(s);
+  const seen = SEATS.filter(sees).flatMap((o) => s.hands[o]);
+  const unseenTrumps = 13 - playedCards(s).filter((c) => c.suit === trump).length - seen.filter((c) => c.suit === trump).length;
+  const opps = [nextSeat(seat), partnerOf(nextSeat(seat))];
+  const isVoid = (o: Seat, x: Suit) => (sees(o) ? !s.hands[o].some((c) => c.suit === x) : voids[o].has(x));
+  const mayRuff = (o: Seat) => (sees(o) ? s.hands[o].some((c) => c.suit === trump) : !voids[o].has(trump) && unseenTrumps > 0);
+  if (!opps.some(mayRuff)) return bad;
+  for (const x of SUITS) if (x !== trump && opps.every((o) => isVoid(o, x))) bad.add(x);
+  return bad;
+}
+
 function botLead(s: PlayState, seat: Seat, hand: Hand): Card {
+  const pick = chooseLead(s, seat, hand);
+  const bad = ruffSluffSuits(s, seat);
+  if (!bad.has(pick.suit)) return pick;
+  // don't give a ruff-sluff when anything else will do: lead from the longest other side suit, else a trump
+  const L = lengths(hand);
+  const others = [...new Set(hand.map((c) => c.suit))].filter((x) => !bad.has(x) && x !== s.trump).sort((a, b) => L[b] - L[a]);
+  if (others.length) {
+    const masters = hand.filter((c) => others.includes(c.suit) && isMaster(s, c, hand));
+    if (masters.length) return highest(masters);
+    return leadCardFromHolding(suitCards(hand, others[0]), false).card;
+  }
+  const trumps = s.trump ? suitCards(hand, s.trump) : [];
+  return trumps.length ? trumps[trumps.length - 1] : pick;
+}
+
+function chooseLead(s: PlayState, seat: Seat, hand: Hand): Card {
   const defending = sideOf(seat) !== sideOf(s.declarer);
   const L = lengths(hand);
   if (s.tricks.length === 0 && defending) return openingLead(s, hand);
@@ -208,11 +282,27 @@ function botLead(s: PlayState, seat: Seat, hand: Hand): Card {
     const shortMaster = sideMasters.find((c) => L[c.suit] <= 2);
     if (shortMaster) return shortMaster;
     if (sideMasters.length && s.tricks.length >= 8) return highest(sideMasters);
-  } else {
-    // declarer side: draw trumps with masters, then cash side masters
+  } else if (s.trump) {
+    // declarer side: draw trumps while the defenders still have any, then cash side masters
+    const trump = s.trump;
+    const other = s.hands[partnerOf(seat)];
     const masters = hand.filter((c) => isMaster(s, c, hand));
-    const tm = masters.filter((c) => c.suit === s.trump);
-    if (tm.length) return tm[0];
+    const out = trumpsOutstanding(s, [...hand, ...other]);
+    if (out > 0) {
+      const tm = masters.filter((c) => c.suit === trump);
+      if (tm.length) return tm[0];
+      // no top trump, but the length is ours: draw anyway, unless the short hand still has ruffs to take
+      const mine = suitCards(hand, trump);
+      const ourLength = mine.length + suitCards(other, trump).length;
+      if (mine.length && ourLength > out && !ruffsNeeded(s, hand, other)) {
+        return mine.length >= 2 && mine[0].rank >= 10 && mine[1].rank === mine[0].rank - 1 ? mine[0] : mine[mine.length - 1];
+      }
+    }
+    const side = masters.filter((c) => c.suit !== trump);
+    if (side.length) return highest(side);
+  } else {
+    // notrump: cash masters
+    const masters = hand.filter((c) => isMaster(s, c, hand));
     if (masters.length) return highest(masters);
   }
   // otherwise lead from the longest non-trump suit: top of a sequence, else low

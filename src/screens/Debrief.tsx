@@ -37,7 +37,8 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
     let timer: ReturnType<typeof setTimeout>;
     const step = () => {
       if (cancelled) return;
-      for (let n = 0; n < 4 && i >= 0; n++, i--) if (cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 150_000);
+      // one decision at a time, so the trick viewer never stalls for long
+      for (let n = 0; n < 1 && i >= 0; n++, i--) if (cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 150_000);
       setReviews(decisions.map((_, k) => cache[k]));
       if (i >= 0) timer = setTimeout(step, 0);
     };

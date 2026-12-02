@@ -1,12 +1,16 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { PracticeBody } from './Practice';
 import { PracticeHands } from './PracticeHands';
 import { Screen } from '../ui/Screen';
-import { Card, Progress as Bar, Rich, Seg } from '../ui/kit';
+import { Card, Progress as Bar, Rich } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
-import { IconCheck, IconLock, IconStar } from '../ui/icons';
-import { useProgress, PATH_OPTIONS } from '../progress';
+import { IconCheck, IconChevron, IconLock, IconStar } from '../ui/icons';
+import { useProgress, today } from '../progress';
+import { SEAT_NAME, SUIT_SYMBOL, isRed } from '../engine/cards';
+import { replayHand } from '../engine/review';
+
+const replayTricks = (h: Parameters<typeof replayHand>[0]) => replayHand(h).final.declarerTricks;
 import { PASS_MARK, pct, nextUp, lessonDone, lessonUnlocked, lessonKeys, pathUnits, unitTestPassed, unitTestUnlocked, unitUnlocked } from '../content/curriculum';
 import { mastery } from '../srs';
 import type { NavIntent } from '../nav';
@@ -16,46 +20,95 @@ function notify(msg: string) {
   else Alert.alert('Not yet', msg);
 }
 
+/** A folded section: a tappable header, its content shown only when open. */
+function Fold({ open, onToggle, eyebrow, title, right, bar, children }: { open: boolean; onToggle: () => void; eyebrow?: string; title: string; right?: string; bar?: number; children: ReactNode }) {
+  const c = useTheme();
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => ({ backgroundColor: pressed ? c.surfaceAlt : c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: open ? c.primary : c.line, paddingVertical: 14, paddingHorizontal: 16, minHeight: 64 })}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            {eyebrow ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.primary }}>{eyebrow}</Text> : null}
+            <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink }}>{title}</Text>
+          </View>
+          {right ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>{right}</Text> : null}
+          <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}>
+            <IconChevron color={c.inkSoft} />
+          </View>
+        </View>
+        {bar !== undefined ? (
+          <View style={{ marginTop: 10 }}>
+            <Bar value={bar} />
+          </View>
+        ) : null}
+      </Pressable>
+      {open ? <View style={{ marginTop: 10 }}>{children}</View> : null}
+    </View>
+  );
+}
+
 export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () => void }) {
   const c = useTheme();
-  const { p, update } = useProgress();
-  const [section, setSection] = useState<'modules' | 'skills' | 'hands'>('modules');
+  const { p } = useProgress();
   const units = pathUnits(p.path);
   // the one row to highlight: the next lesson, or a module test that's ready
   const up = nextUp(p);
   const currentId = up.type === 'lesson' ? up.lesson.id : up.type === 'test' ? `test:${up.unit.id}` : null;
+  // everything folded except the module you're working on
+  const [openSet, setOpenSet] = useState<Set<string>>(() => new Set(up.type === 'done' ? [] : [up.unit.id]));
+  const todays = (p.handLog ?? []).map((h, i) => ({ h, i })).filter(({ h }) => h.date === today()).reverse();
+  const toggle = (id: string) =>
+    setOpenSet((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <Screen title="Learn" onBack={onBack}>
-      <Seg options={[{ label: 'Modules', value: 'modules' as const }, { label: 'Skills', value: 'skills' as const }, { label: 'Practice hands', value: 'hands' as const }]} value={section} onChange={setSection} />
-      {section !== 'modules' ? (
-        <View style={{ marginTop: 14 }}>{section === 'skills' ? <PracticeBody go={go} /> : <PracticeHands go={go} />}</View>
-      ) : (
-      <>
-      <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.body, marginTop: 14, marginBottom: 14, lineHeight: size.body * 1.4 }}>
-        Each module is taught at the table, then checked with a short test that brings back what you learned before.
-      </Text>
-      <Seg options={PATH_OPTIONS} value={p.path} onChange={(v) => update((x) => ({ ...x, path: v }))} />
-
+      <Fold open={openSet.has('today')} onToggle={() => toggle('today')} title="Learn from today's hands" right={todays.length ? `${todays.length} played` : undefined}>
+        {todays.length ? (
+          <Card pad={4}>
+            {todays.map(({ h, i }, k) => {
+              const d = h.setup.declarer ?? 'S';
+              const need = h.setup.level + 6;
+              const got = h.cards.length ? replayTricks(h) : 0;
+              const res = got >= need ? (got === need ? 'Made' : `Made +${got - need}`) : `Down ${need - got}`;
+              return (
+                <Pressable key={i} onPress={() => go({ type: 'handReview', index: i })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 64, borderTopWidth: k ? 1 : 0, borderTopColor: c.line, backgroundColor: pressed ? c.surfaceAlt : 'transparent' })}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
+                      {h.setup.board ? `Board ${h.setup.board}` : 'Hand'}: {h.setup.level}
+                      <Text style={{ color: h.setup.strain !== 'NT' && isRed(h.setup.strain) ? c.heart : c.ink }}>{h.setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[h.setup.strain]}</Text>
+                      {h.setup.doubled === 2 ? 'XX' : h.setup.doubled === 1 ? 'X' : ''} by {SEAT_NAME[d]}
+                    </Text>
+                    <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
+                      {res} {'\u00b7'} North-South {h.score > 0 ? `+${h.score}` : h.score}
+                    </Text>
+                  </View>
+                  <IconChevron color={c.inkSoft} />
+                </Pressable>
+              );
+            })}
+          </Card>
+        ) : (
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>Hands you play today show here, with a review of your bidding and play.</Text>
+        )}
+      </Fold>
       {units.map(({ unit, lessons }) => {
         const done = lessons.filter((l) => lessonDone(p, l.id)).length;
         const open = unitUnlocked(p, unit.id);
         const m = mastery(p, lessons.flatMap(lessonKeys));
         const passed = unitTestPassed(p, unit.id);
         return (
-          <View key={unit.id} style={{ marginTop: 26 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: open ? c.primary : c.inkSoft }}>Module {unit.number}</Text>
-              <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
-                {done} of {lessons.length}
-                {m > 0 ? ` \u00b7 ${pct(m)} remembered` : ''}
-              </Text>
-            </View>
-            <Text style={{ fontFamily: font.display, fontSize: size.title, color: open ? c.ink : c.inkSoft }}>{unit.title}</Text>
-            <Rich text={unit.subtitle} style={{ fontSize: size.small, color: c.inkSoft, marginTop: 2 }} />
-            <View style={{ marginTop: 10, marginBottom: 12 }}>
-              <Bar value={done / lessons.length} />
-            </View>
+          <Fold key={unit.id} open={openSet.has(unit.id)} onToggle={() => toggle(unit.id)} eyebrow={`Module ${unit.number}`} title={unit.title} right={`${done} of ${lessons.length}${m > 0 ? ` \u00b7 ${pct(m)} remembered` : ''}`} bar={done / lessons.length}>
+            <Rich text={unit.subtitle} style={{ fontSize: size.small, color: c.inkSoft, marginBottom: 10 }} />
             {!open ? (
               <Pressable onPress={() => go({ type: 'testOut', unitId: unit.id })} style={{ alignSelf: 'flex-start', marginBottom: 12, backgroundColor: c.accentSoft, borderRadius: radius.chip, paddingVertical: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent }}>Already know this? Test out</Text>
@@ -106,11 +159,15 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                 );
               })()}
             </Card>
-          </View>
+          </Fold>
         );
       })}
-      </>
-      )}
+      <Fold open={openSet.has('skills')} onToggle={() => toggle('skills')} title="Skills">
+        <PracticeBody go={go} />
+      </Fold>
+      <Fold open={openSet.has('hands')} onToggle={() => toggle('hands')} title="Practice hands">
+        <PracticeHands go={go} />
+      </Fold>
     </Screen>
   );
 }

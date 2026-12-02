@@ -148,10 +148,35 @@ export function explainReview(r: DecisionReview, need: number): string {
  * whatever the defenders do. Only checked for endings small enough to solve instantly.
  */
 export function canClaimAll(s: PlayState): boolean {
+  // Uses only what declarer can see: their two hands and the cards already played.
+  // Claimable when every card in the leading hand is a top winner and the defenders hold no trumps.
   if (s.trick.length || sideOf(s.turn) !== sideOf(s.declarer)) return false;
-  const left = s.hands[s.turn].length;
-  if (left === 0 || left > MAX_STUDY_CARDS) return false;
-  return ddTricks(s, CLAIM_BUDGET) === left;
+  const lead = s.hands[s.turn];
+  if (!lead.length) return false;
+  const ours = [...s.hands[s.declarer], ...s.hands[partnerOf(s.declarer)]];
+  const gone = playedCards(s);
+  const known = (c: Card) => ours.some((o) => sameCard(o, c)) || gone.some((g) => sameCard(g, c));
+  const out = (suit: Suit): number[] => {
+    const r: number[] = [];
+    for (let rank = 2; rank <= 14; rank++) if (!known({ suit, rank })) r.push(rank);
+    return r;
+  };
+  if (s.trump && out(s.trump).length) return false;
+  return lead.every((c) => out(c.suit).every((rank) => rank < c.rank));
+}
+
+/** Play out a claim quickly: the leader cashes winners, everyone else follows low. Falls back to perfect play if that drops a trick. */
+export function playOutClaim(s: PlayState): PlayState {
+  const need = s.hands[s.turn].length;
+  const start = s.declarerTricks;
+  let st = s;
+  while (!isOver(st)) {
+    const legal = legalCards(st.hands[st.turn], st.trick);
+    const pickHigh = st.trick.length === 0;
+    const sorted = [...legal].sort((a, b) => a.rank - b.rank);
+    st = playCard(st, pickHigh ? sorted[sorted.length - 1] : sorted[0]);
+  }
+  return st.declarerTricks - start === need ? st : playOutPerfectly(s);
 }
 
 /** Finish the hand with perfect play by everyone (used when declarer claims). */

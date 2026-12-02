@@ -87,7 +87,7 @@ export function Seg<V extends string | number>({ options, value, onChange }: { o
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.surface : 'transparent', borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', minWidth: 44 }}>
+          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.surface : 'transparent', borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44 }}>
             <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.ink : c.inkSoft }}>{o.label}</Text>
           </Pressable>
         );
