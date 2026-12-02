@@ -12,6 +12,7 @@ import { TableHeader } from '../ui/TableHeader';
 import { GameControls } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
+import { HomeButton } from '../ui/HomeButton';
 import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
@@ -36,7 +37,7 @@ const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
 export function PlayHand({ onExit, initial, people = [], level }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
   // a fixed deal (today's hand, a friend's challenge) or pass and play skips the bidding; everything else is bid first
   const bidFirst = !initial && people.length === 0;
-  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null; replay?: boolean }>(() => ({
+  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() => ({
     id: 0,
     setup: initial ?? (bidFirst ? null : randomSetup()),
     fresh: bidFirst ? freshDeal() : null,
@@ -47,8 +48,7 @@ export function PlayHand({ onExit, initial, people = [], level }: { onExit: () =
   /** the score pad for this sitting: points go in the We or They column, like a bridge score sheet */
   const [session, setSession] = useState<Session>({ we: 0, they: 0, hands: 0 });
   const scored = (n: number) => setSession((x) => ({ we: x.we + Math.max(0, n), they: x.they + Math.max(0, -n), hands: x.hands + 1 }));
-  // playing the same deal again is practice: it doesn't go on the score pad or your record a second time
-  const restart = (setup?: PlaySetup) => (setup ? setGame((g) => ({ ...g, id: g.id + 1, setup, replay: true })) : next());
+  const restart = () => next();
   if (!game.setup)
     return (
       <FadeIn key={game.id} style={{ flex: 1 }}>
@@ -57,7 +57,7 @@ export function PlayHand({ onExit, initial, people = [], level }: { onExit: () =
     );
   return (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} people={people} level={level} session={session} onScored={game.replay ? () => {} : scored} replay={!!game.replay} onExit={onExit} onRestart={restart} />
+      <Game setup={game.setup} people={people} level={level} session={session} onScored={scored} onExit={onExit} onRestart={restart} />
     </FadeIn>
   );
 }
@@ -67,7 +67,7 @@ const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
 export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
 export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
 
-function Game({ setup, people, level: fixedLevel, session, onScored, replay, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; session: Session; onScored: (n: number) => void; replay: boolean; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
+function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; session: Session; onScored: (n: number) => void; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
@@ -129,11 +129,11 @@ function Game({ setup, people, level: fixedLevel, session, onScored, replay, onE
       addXp(
         {
           ...x,
-          record: replay ? x.record : recordResult(x, result).record,
+          record: recordResult(x, result).record,
           hands: { played: x.hands.played + 1, made: x.hands.made + (made && !defending ? 1 : 0) },
           dailyHands: setup.daily ? { ...x.dailyHands, [setup.daily]: st.declarerTricks } : x.dailyHands,
           // keep the hand so it can be studied later (last 30 hands, on this device only)
-          handLog: people.length || replay
+          handLog: people.length
             ? x.handLog ?? []
             : [...(x.handLog ?? []), { date: today(), setup: { ...setup, challenge: undefined }, cards: st.tricks.flatMap((t) => t.cards.map((pc) => pc.card)), score: ourScore(setup, st.declarerTricks) }].slice(-30),
         },
@@ -273,7 +273,6 @@ function Game({ setup, people, level: fixedLevel, session, onScored, replay, onE
           final={st}
           session={session}
           onDebrief={!defending && !people.length ? () => setPhase('debrief') : undefined}
-          onReplay={() => onRestart(setup)}
           onNew={() => onRestart()}
           onExit={onExit}
         />
@@ -379,7 +378,7 @@ function ourScore(setup: PlaySetup, declarerTricks: number): number {
 }
 
 /** The end of a hand: a clean full screen with the result, three numbers, and one clear next step. */
-function ResultScreen({ setup, final, session, onDebrief, onReplay, onNew, onExit }: { setup: PlaySetup; final: PlayState; session: Session; onDebrief?: () => void; onReplay: () => void; onNew: () => void; onExit: () => void }) {
+function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { setup: PlaySetup; final: PlayState; session: Session; onDebrief?: () => void; onNew: () => void; onExit: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p } = useProgress();
@@ -398,9 +397,9 @@ function ResultScreen({ setup, final, session, onDebrief, onReplay, onNew, onExi
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
-        <Pressable onPress={onExit} accessibilityLabel="Close" style={{ padding: 12, marginLeft: -10, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
-          <IconClose color={c.ink} />
-        </Pressable>
+        <View style={{ alignItems: 'flex-start' }}>
+          <HomeButton onPress={onExit} />
+        </View>
         <View style={{ flex: 1, justifyContent: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' }}>
           {/* everything about the result sits on one white card, nothing floats on the blue */}
           <View style={{ backgroundColor: c.surface, borderRadius: radius.xl, overflow: 'hidden' }}>
@@ -436,11 +435,8 @@ function ResultScreen({ setup, final, session, onDebrief, onReplay, onNew, onExi
           ) : null}
 
           <View style={{ gap: 10, marginTop: 28 }}>
-            <Btn title="Next board" onPress={onNew} />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Btn title="Play it again" kind="ghost" onPress={onReplay} style={{ flex: 1 }} />
-              {onDebrief ? <Btn title="Review this hand" kind="ghost" onPress={onDebrief} style={{ flex: 1 }} /> : null}
-            </View>
+            <Btn title="Next hand" onPress={onNew} />
+            {onDebrief ? <Btn title="Review this hand" kind="ghost" onPress={onDebrief} /> : null}
           </View>
 
         </View>

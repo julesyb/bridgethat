@@ -3,7 +3,7 @@
  * When the bidding ends, the contract decides who declares: your side (you play it) or theirs (you defend).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
 import { AuctionView, BidBox } from '../ui/bridge';
@@ -12,7 +12,7 @@ import { FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
 import { GameControls } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
-import { IconClose } from '../ui/icons';
+import { HomeButton } from '../ui/HomeButton';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { SEAT_NAME, SUIT_SYMBOL, hcp, isRed, sideOf, suitCards, type Card } from '../engine/cards';
 import { auctionOver, contractOf, robotCall, toCall, type Auction } from '../engine/auction';
@@ -77,9 +77,7 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
         <View>
-          <Pressable onPress={onExit} accessibilityLabel="Close" style={{ padding: 12, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
-          <IconClose color={c.ink} />
-        </Pressable>
+          <HomeButton onPress={onExit} />
         </View>
         <View style={{ flex: 1, alignItems: 'center' }}>
 
@@ -142,7 +140,7 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
                     <Text style={{ fontFamily: font.display, fontSize: 40, color: c.ink, marginTop: 8 }}>Passed out</Text>
                     <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>Four passes. No score.</Text>
                     <View style={{ marginTop: 18, alignSelf: 'stretch' }}>
-                      <Btn title="Next board" onPress={() => onDone(null)} />
+                      <Btn title="Next hand" onPress={() => onDone(null)} />
                     </View>
                   </>
                 )}
