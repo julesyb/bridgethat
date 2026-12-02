@@ -85,6 +85,11 @@ export const en = {
   'bid.isDummy': '{seat} is dummy',
   // play and result
   'play.tricks': 'Tricks',
+  'play.youWon': 'You won',
+  'play.youLost': 'You lost',
+  'play.needed': '{seat} needed {need} tricks and took {got}.',
+  'play.neededYou': 'You needed {need} tricks and took {got}.',
+  'play.more': 'More',
   'play.nextHand': 'Next hand',
   'play.review': 'Review this hand',
   'play.made': 'Made',

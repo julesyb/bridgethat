@@ -47,14 +47,15 @@ export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => v
     <Screen title={s.board ? t('bid.explainBoard', { n: s.board }) : t('review.yourHand')} onBack={onBack}>
       {/* 1. the outcome */}
       <Card pad={18}>
+        <Text style={{ fontFamily: font.display, fontSize: size.title + 6, color: youWon ? c.good : c.bad, marginBottom: 4 }}>{youWon ? t('play.youWon') : t('play.youLost')}</Text>
         <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
           {s.level}
           <Text style={{ color: s.strain !== 'NT' && isRed(s.strain) ? c.heart : c.ink }}>{strainText}</Text>
           {s.doubled === 2 ? t('review.redoubled') : s.doubled === 1 ? t('review.doubled') : ''} {t('bid.by', { seat: seatName(declarer) })}
         </Text>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: youWon ? c.good : c.bad, marginTop: 6 }}>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, marginTop: 6 }}>
           {result}{' '}
-          {declarer === 'S' ? t('review.tricksForYou', { n: final.declarerTricks }) : t('review.tricksFor', { n: final.declarerTricks, seat: seatName(declarer) })}
+          {declarer === 'S' ? t('play.neededYou', { need, got: final.declarerTricks }) : t('play.needed', { seat: seatName(declarer), need, got: final.declarerTricks })}
         </Text>
         <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: youWon ? c.good : c.bad, marginTop: 4 }}>
           {t('review.nsScore', { score: hand.score > 0 ? `+${hand.score}` : hand.score })}
