@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brackets } from './Brackets';
-import { IconClose } from './icons';
+import { HomeButton } from './HomeButton';
 import { useLayout } from './layout';
 import { font, radius, size, useTheme } from './theme';
 import { SUIT_SYMBOL, isRed, type Strain } from '../engine/cards';
@@ -36,7 +36,7 @@ export function TableButton({ label, onPress, active, children }: { label: strin
   );
 }
 
-export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = 'Close', right }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode }) {
+export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = 'Home', right }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { height, big, short } = useLayout();
@@ -44,9 +44,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   const contractSize = short ? 22 : tight ? 26 : big ? 40 : 30;
 
   const close = (
-    <TableButton label={exitLabel} onPress={onExit}>
-      <IconClose color={c.tableInk} size={18} />
-    </TableButton>
+    <HomeButton onPress={onExit} label={exitLabel} compact={short} />
   );
   const contractText = (
     <Text style={{ fontFamily: font.display, fontSize: contractSize, lineHeight: contractSize * 1.14, color: c.tableInk }}>

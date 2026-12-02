@@ -1,9 +1,9 @@
-/** Sound effects and haptics. Both can be switched off in Settings. */
+/** Sound effects and haptics. Sound has its own button on the game screens; vibration is in Settings. */
 import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
-export type Cue = 'right' | 'wrong' | 'card' | 'tap' | 'complete';
+export type Cue = 'right' | 'wrong' | 'card' | 'tap' | 'complete' | 'turn';
 
 const SOURCES: Record<Cue, number> = {
   right: require('../../assets/sounds/right.wav'),
@@ -11,6 +11,8 @@ const SOURCES: Record<Cue, number> = {
   card: require('../../assets/sounds/card.wav'),
   tap: require('../../assets/sounds/tap.wav'),
   complete: require('../../assets/sounds/complete.wav'),
+  /** a soft two-note ding when it's your turn to call or play */
+  turn: require('../../assets/sounds/turn.wav'),
 };
 
 const players: Partial<Record<Cue, AudioPlayer>> = {};

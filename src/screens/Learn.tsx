@@ -131,6 +131,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                     </View>
                     <View style={{ flex: 1 }}>
                       <Rich text={l.title} style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: size.body * 1.25 }} />
+                      {l.core ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.primary, marginTop: 2 }}>Essential</Text> : null}
                       {current ? <Rich text={l.summary} style={{ fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.35, marginTop: 2 }} /> : null}
                     </View>
                   </Pressable>

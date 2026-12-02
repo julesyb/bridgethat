@@ -4,21 +4,21 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { shareOrCopy } from '../ui/share';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
-import { TableButton, TableHeader } from '../ui/TableHeader';
+import { TableHeader } from '../ui/TableHeader';
+import { GameControls } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
+import { HomeButton } from '../ui/HomeButton';
 import { SEAT_NAME, partnerOf, losersBySuit, sideOf, isRed, SUITS, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
-import { duplicateScore, contractLabel } from '../engine/scoring';
+import { duplicateScore } from '../engine/scoring';
 import { liveCount, tipFor, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
-import { challengeUrl } from '../engine/challenge';
-import { freshDeal, randomSetup, rotate, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
@@ -30,14 +30,14 @@ const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
 
 /** Holds the deal; each new or replayed deal remounts a fresh Game, so no state needs resetting by hand. */
 /**
- * `coached`: a practice hand from Learn, with tips, a plan before trick one, and a debrief.
+ * Hints (the bulb button on the table) bring the coach: tips, a plan before trick one, and the live count.
  * Without it, Play with computer is plain bridge: just you, partner and the robots.
  */
 /** `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings. */
-export function PlayHand({ onExit, initial, people = [], level, coached = false }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
+export function PlayHand({ onExit, initial, people = [], level }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
   // a fixed deal (today's hand, a friend's challenge) or pass and play skips the bidding; everything else is bid first
   const bidFirst = !initial && people.length === 0;
-  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null; replay?: boolean }>(() => ({
+  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() => ({
     id: 0,
     setup: initial ?? (bidFirst ? null : randomSetup()),
     fresh: bidFirst ? freshDeal() : null,
@@ -48,17 +48,16 @@ export function PlayHand({ onExit, initial, people = [], level, coached = false 
   /** the score pad for this sitting: points go in the We or They column, like a bridge score sheet */
   const [session, setSession] = useState<Session>({ we: 0, they: 0, hands: 0 });
   const scored = (n: number) => setSession((x) => ({ we: x.we + Math.max(0, n), they: x.they + Math.max(0, -n), hands: x.hands + 1 }));
-  // playing the same deal again is practice: it doesn't go on the score pad or your record a second time
-  const restart = (setup?: PlaySetup) => (setup ? setGame((g) => ({ ...g, id: g.id + 1, setup, replay: true })) : next());
+  const restart = () => next();
   if (!game.setup)
     return (
       <FadeIn key={game.id} style={{ flex: 1 }}>
-        <Bidding fresh={game.fresh!} coached={coached} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
+        <Bidding fresh={game.fresh!} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
       </FadeIn>
     );
   return (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} people={people} level={level} coached={coached} session={session} onScored={game.replay ? () => {} : scored} replay={!!game.replay} onExit={onExit} onRestart={restart} />
+      <Game setup={game.setup} people={people} level={level} session={session} onScored={scored} onExit={onExit} onRestart={restart} />
     </FadeIn>
   );
 }
@@ -68,7 +67,7 @@ const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
 export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
 export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
 
-function Game({ setup, people, level: fixedLevel, coached, session, onScored, replay, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; coached: boolean; session: Session; onScored: (n: number) => void; replay: boolean; onExit: () => void; onRestart: (s?: PlaySetup) => void }) {
+function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; session: Session; onScored: (n: number) => void; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
@@ -82,7 +81,6 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, re
   const [planSeen, setPlanSeen] = useState(false);
   const [pause, setPause] = useState(false);
   /** the tip bubble: 'auto' follows the Tips setting; a number hides it until that many cards have been played */
-  const [tipOpenAt, setTipOpenAt] = useState<number | null>(null);
   const [tipClosedAt, setTipClosedAt] = useState<number | null>(null);
   const [cover, setCover] = useState<Seat | null>(null);
   const lastPerson = useRef<string>('S');
@@ -131,11 +129,11 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, re
       addXp(
         {
           ...x,
-          record: replay ? x.record : recordResult(x, result).record,
+          record: recordResult(x, result).record,
           hands: { played: x.hands.played + 1, made: x.hands.made + (made && !defending ? 1 : 0) },
           dailyHands: setup.daily ? { ...x.dailyHands, [setup.daily]: st.declarerTricks } : x.dailyHands,
           // keep the hand so it can be studied later (last 30 hands, on this device only)
-          handLog: people.length || replay
+          handLog: people.length
             ? x.handLog ?? []
             : [...(x.handLog ?? []), { date: today(), setup: { ...setup, challenge: undefined }, cards: st.tricks.flatMap((t) => t.cards.map((pc) => pc.card)), score: ourScore(setup, st.declarerTricks) }].slice(-30),
         },
@@ -146,8 +144,14 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, re
     setPhase('done');
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const planning = coached && !defending && dummyDown && st.tricks.length === 0 && !planSeen;
+  // hints (the bulb button) bring the coach: the plan before trick one, tips, and the live count
+  const hints = p.tips;
+  const planning = hints && !defending && dummyDown && st.tricks.length === 0 && !planSeen;
   const myTurn = phase === 'play' && !pause && !cover && !planning && humans.includes(st.turn) && !over;
+  // a soft ding each time play comes round to you
+  useEffect(() => {
+    if (myTurn) cue('turn', p);
+  }, [myTurn]); // eslint-disable-line react-hooks/exhaustive-deps
   const legal = useMemo(() => (myTurn ? legalCards(st.hands[st.turn], st.trick) : []), [myTurn, st]);
   const isLegal = (cd: C) => legal.some((l) => sameCard(l, cd));
   const play = (seat: Seat, card: C) => {
@@ -160,9 +164,9 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, re
 
   const declarerTurn = !defending && sideOf(st.turn) === 'NS';
   const played = st.tricks.length * 4 + st.trick.length;
-  const tip = useMemo(() => (coached && myTurn && declarerTurn ? tipFor(st) : null), [coached, myTurn, declarerTurn, st]);
-  // tips show on their own when Tips is on; either way the Tip button opens this turn's tip, and X closes it
-  const tipShown = !!tip && tipClosedAt !== played && (p.tips || tipOpenAt === played);
+  const tip = useMemo(() => (hints && myTurn && declarerTurn ? tipFor(st) : null), [hints, myTurn, declarerTurn, st]);
+  // with hints on, each turn's tip shows above your hand; X closes it for this turn
+  const tipShown = !!tip && tipClosedAt !== played;
   // a finished trick stays on the table through its pause (and the render before the pause starts, so it never blinks)
   const holding = st.trick.length === 0 && st.tricks.length > 0 && (pause || st.tricks.length > shownTricks.current);
   const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
@@ -172,12 +176,13 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, re
   const viewerFor = (seat: Seat): Seat => (people.length && !(!defending && sideOf(seat) === 'NS') && humans.includes(seat) ? seat : 'S');
   const handoff = !!people.length && humans.includes(st.turn) && personOf(st.turn) !== lastPerson.current;
   const viewer: Seat = holding ? viewerFor(st.tricks[st.tricks.length - 1].cards[3].seat) : cover || handoff ? (lastPerson.current as Seat) : viewerFor(st.turn);
-  const showCounts = coached && !defending && !cover && viewer === 'S';
+  const showCounts = hints && !defending && !cover && viewer === 'S';
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
   if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
 
-  const nameOf = (seat: Seat): string => SEAT_NAME[seat];
+  // against the computer your seat reads You, so you can find yourself at a glance
+  const nameOf = (seat: Seat): string => (seat === 'S' && !people.length ? 'You' : SEAT_NAME[seat]);
   const avatarFor = (seat: Seat) => (seat === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[seat]);
   const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((seat) => [toScreen(seat, viewer), rec[seat]])) as Record<Seat, T>;
   const seats = screen({
@@ -201,22 +206,15 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, re
           onExit={onExit}
           score={p.showScore ? { we: session.we, they: session.they } : undefined}
           chips={[
-            ...(setup.board ? [{ text: `Board ${setup.board}` }] : setup.daily ? [{ text: "Today's hand" }] : []),
-            { text: `Vulnerable: ${vulLabel(setup)}` },
+            ...(setup.daily ? [{ text: "Today's hand" }] : []),
             ...(setup.challenge ? [{ text: `Challenge from ${setup.challenge.name ?? 'a friend'}` }] : []),
             ...(p.showScore && phase === 'play'
               ? [
-                  { text: `NS ${defending ? st.defenderTricks : st.declarerTricks}  \u00b7  EW ${defending ? st.declarerTricks : st.defenderTricks}` },
+                  { text: `Tricks  NS ${defending ? st.defenderTricks : st.declarerTricks}  \u00b7  EW ${defending ? st.declarerTricks : st.defenderTricks}` },
                 ]
               : []),
           ]}
-          right={
-            tip && !planning ? (
-              <TableButton label={tipShown ? 'Hide tip' : 'Show tip'} active={tipShown} onPress={() => (tipShown ? setTipClosedAt(played) : (setTipOpenAt(played), setTipClosedAt(null)))}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: tipShown ? '#FFFFFF' : c.tableInk }}>Tip</Text>
-              </TableButton>
-            ) : null
-          }
+          right={<GameControls />}
         />
         {showCounts ? <CountStrip count={count} /> : null}
       </View>
@@ -273,10 +271,8 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, re
         <ResultScreen
           setup={setup}
           final={st}
-          name={p.name}
           session={session}
-          onDebrief={coached && !defending ? () => setPhase('debrief') : undefined}
-          onReplay={() => onRestart(setup)}
+          onDebrief={!defending && !people.length ? () => setPhase('debrief') : undefined}
           onNew={() => onRestart()}
           onExit={onExit}
         />
@@ -285,7 +281,7 @@ function Game({ setup, people, level: fixedLevel, coached, session, onScored, re
   );
 }
 
-/** A small tip that floats above your hand. Close it for this turn, or turn tips off. */
+/** A small tip that floats above your hand. Close it for this turn, or turn hints off. */
 function TipBubble({ text, onClose, onOff }: { text: string; onClose: () => void; onOff?: () => void }) {
   const c = useTheme();
   return (
@@ -295,7 +291,7 @@ function TipBubble({ text, onClose, onOff }: { text: string; onClose: () => void
           <Rich text={text} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} />
           {onOff ? (
             <Pressable onPress={onOff} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 2 }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textDecorationLine: 'underline' }}>Turn tips off</Text>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textDecorationLine: 'underline' }}>Turn hints off</Text>
             </Pressable>
           ) : null}
         </View>
@@ -372,11 +368,6 @@ interface Session {
   hands: number;
 }
 
-/** Who is vulnerable, in full words: None, North-South, East-West or Both. */
-function vulLabel(setup: PlaySetup): string {
-  if (setup.board) return { None: 'None', NS: 'North-South', EW: 'East-West', Both: 'Both' }[vulnerability(setup.board)];
-  return setup.vul ? (sideOf(setup.declarer ?? 'S') === 'NS' ? 'North-South' : 'East-West') : 'None';
-}
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
@@ -387,10 +378,9 @@ function ourScore(setup: PlaySetup, declarerTricks: number): number {
 }
 
 /** The end of a hand: a clean full screen with the result, three numbers, and one clear next step. */
-function ResultScreen({ setup, final, name, session, onDebrief, onReplay, onNew, onExit }: { setup: PlaySetup; final: PlayState; name: string; session: Session; onDebrief?: () => void; onReplay: () => void; onNew: () => void; onExit: () => void }) {
+function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { setup: PlaySetup; final: PlayState; session: Session; onDebrief?: () => void; onNew: () => void; onExit: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const [note, setNote] = useState('');
   const { p } = useProgress();
   const need = tricksNeeded(setup.level);
   const made = final.declarerTricks >= need;
@@ -398,18 +388,6 @@ function ResultScreen({ setup, final, name, session, onDebrief, onReplay, onNew,
   const score = ourScore(setup, final.declarerTricks);
   const good = defending ? !made : made;
   const ch = setup.challenge;
-  const share = async (reply: boolean) => {
-    const url = challengeUrl(
-      reply && ch
-        ? { ...ch, reply: { tricks: final.declarerTricks, name } }
-        : { deal: setup.declarer === 'N' ? rotate(setup.deal) : setup.deal, level: setup.level, strain: setup.strain, tricks: final.declarerTricks, name },
-    );
-    const msg = reply
-      ? `I took ${final.declarerTricks} tricks on your Bridge That deal: ${url}`
-      : `I took ${final.declarerTricks} tricks in ${contractLabel({ level: setup.level, strain: setup.strain, doubled: 0 })} on this deal: ${url}`;
-    const r = await shareOrCopy(msg);
-    if (r === 'copied') setNote('Link copied.');
-  };
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   const numbers: [string, string][] = [
     // declarer's tricks, the score from North-South's side, and the running totals, as a score card shows them
@@ -419,9 +397,9 @@ function ResultScreen({ setup, final, name, session, onDebrief, onReplay, onNew,
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
-        <Pressable onPress={onExit} accessibilityLabel="Close" style={{ padding: 12, marginLeft: -10, minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
-          <IconClose color={c.ink} />
-        </Pressable>
+        <View style={{ alignItems: 'flex-start' }}>
+          <HomeButton onPress={onExit} />
+        </View>
         <View style={{ flex: 1, justifyContent: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' }}>
           {/* everything about the result sits on one white card, nothing floats on the blue */}
           <View style={{ backgroundColor: c.surface, borderRadius: radius.xl, overflow: 'hidden' }}>
@@ -457,16 +435,8 @@ function ResultScreen({ setup, final, name, session, onDebrief, onReplay, onNew,
           ) : null}
 
           <View style={{ gap: 10, marginTop: 28 }}>
-            <Btn title="Next board" onPress={onNew} />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Btn title="Play it again" kind="ghost" onPress={onReplay} style={{ flex: 1 }} />
-              {onDebrief ? <Btn title="Debrief" kind="ghost" onPress={onDebrief} style={{ flex: 1 }} /> : null}
-            </View>
-            {!defending ? (
-              <Pressable onPress={() => share(!!ch)} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.primary }}>{note || (ch ? 'Send your result back' : 'Challenge a friend with this deal')}</Text>
-              </Pressable>
-            ) : null}
+            <Btn title="Next hand" onPress={onNew} />
+            {onDebrief ? <Btn title="Review this hand" kind="ghost" onPress={onDebrief} /> : null}
           </View>
 
         </View>

@@ -5,8 +5,7 @@ import Constants from 'expo-constants';
 import { Screen } from '../ui/Screen';
 import { Card, Divider, Eyebrow, Seg } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
-import { useProgress, PATH_OPTIONS, type ThemePref, type Progress } from '../progress';
-import { cue } from '../ui/feedback';
+import { useProgress, type ThemePref, type Progress } from '../progress';
 
 const SITE = 'https://bridgethat.app';
 
@@ -76,25 +75,14 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <Seg options={[{ label: 'Auto', value: 'system' as ThemePref }, { label: 'Light', value: 'light' as ThemePref }, { label: 'Dark', value: 'dark' as ThemePref }]} value={p.theme} onChange={(v) => set('theme', v)} />
         </Block>
         <Divider />
-        <Toggle label="Sound effects" sub="Sounds for answers and played cards." value={p.sounds} onChange={(v) => { set('sounds', v); if (v) cue('right', { sounds: true, haptics: false }); }} />
+        <Divider />
         {Platform.OS !== 'web' ? (
           <>
+            <Toggle label="Vibration" sub="When you answer or play a card." value={p.haptics} onChange={(v) => set('haptics', v)} />
             <Divider />
-            <Toggle label="Haptics" sub="Vibration for answers and played cards." value={p.haptics} onChange={(v) => set('haptics', v)} />
           </>
         ) : null}
-        <Divider />
-        <Toggle label="Show score" sub="Tricks won on the table, and points when a hand ends." value={p.showScore} onChange={(v) => set('showScore', v)} />
-        <Toggle label="Coach tips while playing" sub="Hints during practice hands." value={p.tips} onChange={(v) => set('tips', v)} />
-      </Card>
-
-      <Eyebrow>Learning</Eyebrow>
-      <Card pad={16}>
-        <Block label="Path" sub="Quick Start covers the essentials. Deep Dive covers everything.">
-          <Seg options={PATH_OPTIONS} value={p.path} onChange={(v) => set('path', v)} />
-        </Block>
-        <Divider />
-        <Toggle label="Unlock everything" sub="For experienced players who want to skip around." value={p.unlockAll} onChange={(v) => set('unlockAll', v)} />
+        <Toggle label="Show score" sub="Tricks and points on the table." value={p.showScore} onChange={(v) => set('showScore', v)} />
       </Card>
 
       <Eyebrow>About</Eyebrow>
