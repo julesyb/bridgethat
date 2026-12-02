@@ -24,11 +24,14 @@ import { hintFor } from '../engine/review';
 import { dealerFor, setupFromAuction, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { useProgress } from '../progress';
 import { cue } from '../ui/feedback';
-import { callText, seatName, strainText, t } from '../i18n';
+import { callText, rankText, seatName, strainText, t } from '../i18n';
 
 
 /** Your thirteen cards in one row, sized to the screen. */
-function HandRow({ cards, maxCard = 104 }: { cards: Card[]; maxCard?: number }) {
+/** High-card points per card: ace 4, king 3, queen 2, jack 1. */
+const HCP_OF: Record<number, number> = { 14: 4, 13: 3, 12: 2, 11: 1 };
+
+function HandRow({ cards, maxCard = 104, counted = false }: { cards: Card[]; maxCard?: number; counted?: boolean }) {
   const [w, setW] = useState(360);
   const list = (['S', 'H', 'C', 'D'] as const).flatMap((s) => suitCards(cards, s));
   const cw = Math.min(maxCard, w / 5.2);
@@ -38,10 +41,24 @@ function HandRow({ cards, maxCard = 104 }: { cards: Card[]; maxCard?: number }) 
       {list.map((cd, i) => (
         <View key={`${cd.suit}${cd.rank}`} style={{ position: 'absolute', left: (w - (cw + step * (list.length - 1))) / 2 + i * step, top: 0, zIndex: i }}>
           <PlayingCard card={cd} w={cw} h={cw * 1.4} />
+          {counted && HCP_OF[cd.rank] ? (
+            // the card's points, in the strip of the card that stays visible
+            <View style={{ position: 'absolute', left: Math.max(2, Math.min(step, cw) / 2 - 11), bottom: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: '#0F1B47', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: 13, color: '#FFFFFF' }}>{HCP_OF[cd.rank]}</Text>
+            </View>
+          ) : null}
         </View>
       ))}
     </View>
   );
+}
+
+/** "A 4 + K 3 + Q 2 = 9 high-card points", in the order the cards sit in the hand. */
+function countLine(cards: Card[]): string {
+  const list = (['S', 'H', 'C', 'D'] as const).flatMap((s) => suitCards(cards, s)).filter((c) => HCP_OF[c.rank]);
+  const total = list.reduce((n, c) => n + HCP_OF[c.rank], 0);
+  if (!list.length) return t('bid.countNone');
+  return t('bid.countSum', { sum: list.map((c) => `${rankText(c.rank)} ${HCP_OF[c.rank]}`).join(' + '), n: total });
 }
 
 const LEADER: Record<Seat, Seat> = { N: 'E', E: 'S', S: 'W', W: 'N' };
@@ -84,7 +101,7 @@ export function Bidding({
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { short, big, huge, height } = useLayout();
-  const { p } = useProgress();
+  const { p, update } = useProgress();
   const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerFor(fresh.board), calls: [] });
   useEffect(() => {
     if (!auction) onChange?.(own);
@@ -159,8 +176,8 @@ export function Bidding({
             <AuctionView large board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.coachWould', { call: callText(hint!.call) })}</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{hint!.why}</Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
               </FadeIn>
             ) : null}
           </View>
@@ -242,8 +259,26 @@ export function Bidding({
               </Brackets>
               </View>
             )}
-            {p.tips && viewer && !cover ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('bid.points', { n: hcp(fresh.deal[viewer]) })}</Text> : null}
-            {viewer && !cover ? <HandRow key={viewer} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
+            {viewer && !cover ? (
+              <View style={{ alignItems: 'center', gap: 6 }}>
+                {/* count the high-card points for you: a mark on each honour and the sum */}
+                <Pressable
+                  onPress={() => update((x) => ({ ...x, countPoints: !x.countPoints }))}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: !!p.countPoints }}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: p.countPoints ? c.cardBack : 'rgba(255,255,255,0.55)', opacity: pressed ? 0.8 : 1 })}
+                >
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: p.countPoints ? '#FFFFFF' : c.ink }}>{'\u2211'}</Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.countPoints ? '#FFFFFF' : c.ink }}>{t('bid.count')}</Text>
+                </Pressable>
+                {p.countPoints ? (
+                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{countLine(fresh.deal[viewer])}</Text>
+                ) : p.tips ? (
+                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('bid.points', { n: hcp(fresh.deal[viewer]) })}</Text>
+                ) : null}
+              </View>
+            ) : null}
+            {viewer && !cover ? <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
           </View>
         </View>
       </ScrollView>

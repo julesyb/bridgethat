@@ -31,7 +31,7 @@ Contract bridge lessons & play
 **Keywords** (100, max 100; comma-separated, no spaces; words already in the name and subtitle are left out)
 
 ```
-duplicate,sayc,card game,bidding,auction,declarer,trumps,cards,partner,coach,conventions,teach,tutor
+duplicate,sayc,card game,bidding,auction,declarer,trumps,cards,partner,hints,conventions,teach,tutor
 ```
 
 **Description** (1,467 characters)
@@ -43,10 +43,10 @@ LEARN
 14 modules, from the first trick to slam bidding, conventions and advanced card play. Each lesson is taught at the table and ends with a short test. Essential lessons are marked, and every module is open from the start, so you can go straight to the one you need. The bidding taught is Standard American (SAYC), with an optional Conventions Toolbox.
 
 PLAY WITH COMPUTER
-Choose Easy, Medium, Hard or Expert. Every hand has a real auction and play. Turn on Hints in the game when you want them: the coach's suggested call, your point count and play tips.
+Choose Easy, Medium, Hard or Expert. Every hand has a real auction and play. Turn on Hints in the game when you want them: the recommended call with the reason, your point count and play tips.
 
 LEARN FROM TODAY'S HANDS
-Each hand you play is reviewed: the result, your calls next to the coach's with reasons, then trick by trick with the cards that would have done better.
+Each hand you play is reviewed: the result, your calls next to the recommended calls with reasons, then trick by trick with the cards that would have done better.
 
 PLAY WITH FRIENDS
 Start a game and share the 6-digit Game PIN with 1 to 3 friends. The computer fills any empty seats. Or pass and play on one device.
@@ -157,7 +157,7 @@ Marketing frames: royal blue (#5B8CFF) background, navy (#0F1B47) headline, the 
 | --- | --- | --- | --- |
 | 1 | `01-home.png` | Learn bridge. Play bridge. | No account, no ads, no subscription. |
 | 2 | `02-learn.png` | Learn at the table | 14 modules, each with a short test. |
-| 3 | `03-hints.png` | Hints when you want them | The coach's call, your point count and play tips. |
+| 3 | `03-hints.png` | Hints when you want them | The recommended call, your point count and play tips. |
 | 4 | `04-play.png` | A real auction and play, every hand | Easy, Medium, Hard or Expert. |
 | 5 | `05-review.png` | See the card that would have done better | Every hand reviewed, trick by trick. |
 | 6 | `06-friends.png` | Play with friends by Game PIN | 1 to 3 friends. The computer fills empty seats. |

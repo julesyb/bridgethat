@@ -33,6 +33,8 @@ export interface Progress {
   unlockAll: boolean;
   /** set once hints moved to the in-game bulb button (they start off) */
   controlsV2?: boolean;
+  /** Count points: marks each honour with its points and shows the sum on the bidding screen */
+  countPoints?: boolean;
   theme: ThemePref;
   haptics: boolean;
   sounds: boolean;

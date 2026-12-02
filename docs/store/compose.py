@@ -23,7 +23,7 @@ DEVICES = {
 FRAMES = [
     ('1-home', '01-home', 'Learn bridge. Play bridge.', 'No account, no ads, no subscription.'),
     ('2-learn', '02-learn', 'Learn at the table', '14 modules, each with a short test.'),
-    ('3-bidding-hints', '03-hints', 'Hints when you want them', "The coach's call, your point count and play tips."),
+    ('3-bidding-hints', '03-hints', 'Hints when you want them', 'The recommended call, your point count and play tips.'),
     ('4-play-table', '04-play', 'A real auction and play, every hand', 'Easy, Medium, Hard or Expert.'),
     ('5-hand-review', '05-review', 'See the card that would have done better', 'Every hand reviewed, trick by trick.'),
     ('6-friends', '06-friends', 'Play with friends by Game PIN', '1 to 3 friends. The computer fills empty seats.'),

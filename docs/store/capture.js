@@ -41,15 +41,15 @@ async function clickCard(page, el) {
   return true;
 }
 
-/** Bid the coach's call each time until the auction ends. Returns 'declare' | 'defend' | 'passed'. */
+/** Bid the recommended call each time until the auction ends. Returns 'declare' | 'defend' | 'passed'. */
 async function bidAuction(page) {
   for (let i = 0; i < 200; i++) {
     if (await page.getByRole('button', { name: 'Play the hand', exact: true }).count()) return 'declare';
     if (await page.getByRole('button', { name: 'Defend', exact: true }).count()) return 'defend';
     if (await page.getByText('Passed out', { exact: true }).count()) return 'passed';
-    const coach = page.getByText(/^Coach would bid /);
-    if (await coach.count()) {
-      const t = (await coach.first().innerText()).replace('Coach would bid ', '').trim();
+    const rec = page.getByText(/^Recommended: /);
+    if (await rec.count()) {
+      const t = (await rec.first().innerText()).replace('Recommended: ', '').trim();
       const label = t === 'Pass' ? 'Pass' : t === 'Dbl' ? 'Double' : t === 'Rdbl' ? 'Redouble' : t.replace(/[♠♥♦♣]/, (m) => SYM[m]);
       await (await btn(page, label)).click({ timeout: 3000 }).catch(() => {});
       await sleep(300);
@@ -71,8 +71,8 @@ async function dealUntilDeclare(page, dir, level, wantHintShot) {
     const off = page.locator('[aria-label="Hints off"]');
     if (await off.count()) await off.first().click();
     if (wantHintShot) {
-      // wait for our turn with the coach's suggestion showing
-      await page.getByText(/^Coach would bid /).first().waitFor({ timeout: 30000 });
+      // wait for our turn with the recommended call showing
+      await page.getByText(/^Recommended: /).first().waitFor({ timeout: 30000 });
       await shot(page, dir, '3-bidding-hints');
       wantHintShot = false;
     }
