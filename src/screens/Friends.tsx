@@ -10,7 +10,6 @@ import { FadeIn } from '../ui/motion';
 import { AvatarPicker, newAvatarSeed } from '../ui/Avatar';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { useProgress } from '../progress';
-import { useLayout } from '../ui/layout';
 // from seating, not room: room pulls in the realtime client, which loads only when a live table opens
 import { isRoomCode, newRoomCode } from '../net/seating';
 import { relayConfigured } from '../net/config';
@@ -27,7 +26,6 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
   const [pin, setPin] = useState(linkPin ?? '');
   const [name, setName] = useState(p.name);
   const live = relayConfigured();
-  const { wide } = useLayout();
 
   const go = (code: string, host: boolean, expect?: number) => (p.name.trim() ? onRoom(code, host, p.name.trim(), expect) : setStep({ kind: 'name', then: { code, host, expect } }));
   const join = () => isRoomCode(pin) && go(pin, false);
@@ -83,21 +81,21 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
     );
   }
 
-  // two matching cards, New game and Join a game: side by side on a wide screen, one above the other on a phone
-  const card = { flex: wide ? 1 : undefined, width: wide ? undefined : ('100%' as const), backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, padding: 20, gap: 12 };
+  // two matching cards, New game above Join a game, on every screen size
+  const card = { width: '100%' as const, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, padding: 20, gap: 12 };
   const heading = { fontFamily: font.display, fontSize: size.heading, color: c.ink };
   const sub = { fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.45 };
   return (
     <Screen title={t('home.friends')} onBack={onBack}>
-      <View style={{ width: '100%', maxWidth: wide ? 820 : 440, alignSelf: 'center', marginTop: 8, gap: 16, flexDirection: wide ? 'row' : 'column', alignItems: 'stretch' }}>
+      <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', marginTop: 8, gap: 16 }}>
         <View style={card}>
           <Text style={heading}>{t('friends.newTitle')}</Text>
-          <Text style={[sub, { flexGrow: 1 }]}>{t('friends.newGameSub')}</Text>
+          <Text style={sub}>{t('friends.newGameSub')}</Text>
           <Btn title={t('friends.newGame')} disabled={!live} onPress={() => setStep({ kind: 'count' })} />
         </View>
         <View style={card}>
           <Text style={heading}>{t('friends.joinTitle')}</Text>
-          <Text style={[sub, { flexGrow: 1 }]}>{t('friends.joinSub')}</Text>
+          <Text style={sub}>{t('friends.joinSub')}</Text>
           <TextInput
             value={pin}
             onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
