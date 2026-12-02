@@ -25,6 +25,7 @@ import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 import { FadeIn, SlideUp } from '../ui/motion';
 import { useLayout } from '../ui/layout';
+import { seatInfo, tableProps, useTrickPause } from './useTable';
 
 /** Which person controls a seat. Declarer runs South and dummy. */
 const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
@@ -63,11 +64,6 @@ export function PlayHand({ onExit, initial, people = [], level }: { onExit: () =
   );
 }
 
-const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
-/** Turn the table so `viewer` sits at the bottom (pass and play hands the device round). */
-export const toScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) - ORDER.indexOf(viewer) + 2 + 4) % 4];
-export const fromScreen = (seat: Seat, viewer: Seat): Seat => ORDER[(ORDER.indexOf(seat) + ORDER.indexOf(viewer) - 2 + 4) % 4];
-
 function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onRestart }: { setup: PlaySetup; people: Seat[]; level?: Level; session: Session; onScored: (n: number) => void; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -80,30 +76,24 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   const [st, setSt] = useState<PlayState>(() => newPlay(setup.deal, setup.strain, declarer));
   const [phase, setPhase] = useState<'play' | 'done' | 'debrief'>('play');
   const [planSeen, setPlanSeen] = useState(false);
-  const [pause, setPause] = useState(false);
   /** the tip bubble: 'auto' follows the Tips setting; a number hides it until that many cards have been played */
   const [tipClosedAt, setTipClosedAt] = useState<number | null>(null);
   const [cover, setCover] = useState<Seat | null>(null);
   const lastPerson = useRef<string>('S');
   const decisions = useRef<Decision[]>([]);
   const reviews = useRef<Review[]>([]); // the coach's study survives leaving and reopening the debrief
-  const shownTricks = useRef(0);
   const humans: Seat[] = defending ? ['S'] : ['S', 'N', ...people];
   const need = tricksNeeded(setup.level);
   const over = isOver(st);
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
   const count = useMemo(() => liveCount(st, setup.level), [st, setup.level]);
+  // pause once on each finished trick so everyone can see who won it
+  const { pause, holding, trick: showTrick, winner: lastWinner, lastCardSeat } = useTrickPause(st, phase === 'play' && !over);
 
   // robots play; pass-and-play hands the device over between people
   useEffect(() => {
     if (phase !== 'play' || over) return;
-    if (st.trick.length === 0 && st.tricks.length > shownTricks.current) {
-      // pause once on each finished trick so everyone can see who won it
-      shownTricks.current = st.tricks.length;
-      setPause(true);
-      return;
-    }
-    if (pause || cover) return;
+    if (holding || cover) return;
     if (humans.includes(st.turn)) {
       if (people.length && personOf(st.turn) !== lastPerson.current) setCover(st.turn);
       return;
@@ -111,13 +101,6 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
     const t = setTimeout(() => setSt((s) => playCard(s, robotCard(s, level))), 650);
     return () => clearTimeout(t);
   }, [st, pause, phase, cover]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // end each trick pause after a beat (its own effect, so the play loop re-running can't cancel it)
-  useEffect(() => {
-    if (!pause) return;
-    const t = setTimeout(() => setPause(false), 1200);
-    return () => clearTimeout(t);
-  }, [pause]);
 
   useEffect(() => {
     if (!over) return;
@@ -168,15 +151,11 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   const tip = useMemo(() => (hints && myTurn && declarerTurn ? tipFor(st) : null), [hints, myTurn, declarerTurn, st]);
   // with hints on, each turn's tip shows above your hand; X closes it for this turn
   const tipShown = !!tip && tipClosedAt !== played;
-  // a finished trick stays on the table through its pause (and the render before the pause starts, so it never blinks)
-  const holding = st.trick.length === 0 && st.tricks.length > 0 && (pause || st.tricks.length > shownTricks.current);
-  const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
-  const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
   // whose eyes are on the screen: declarer, or a friend defending in pass and play
   // during a trick pause the screen stays with whoever played the last card, so the next person's hand is never shown early
   const viewerFor = (seat: Seat): Seat => (people.length && !(!defending && sideOf(seat) === 'NS') && humans.includes(seat) ? seat : 'S');
   const handoff = !!people.length && humans.includes(st.turn) && personOf(st.turn) !== lastPerson.current;
-  const viewer: Seat = holding ? viewerFor(st.tricks[st.tricks.length - 1].cards[3].seat) : cover || handoff ? (lastPerson.current as Seat) : viewerFor(st.turn);
+  const viewer: Seat = holding ? viewerFor(lastCardSeat!) : cover || handoff ? (lastPerson.current as Seat) : viewerFor(st.turn);
   const showCounts = hints && !defending && !cover && viewer === 'S';
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
@@ -185,15 +164,8 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   // against the computer your seat reads You, so you can find yourself at a glance
   const nameOf = (seat: Seat): string => (seat === 'S' && !people.length ? 'You' : SEAT_NAME[seat]);
   const avatarFor = (seat: Seat) => (seat === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[seat]);
-  const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((seat) => [toScreen(seat, viewer), rec[seat]])) as Record<Seat, T>;
-  const seats = screen({
-    N: { name: nameOf('N'), avatar: avatarFor('N') },
-    S: { name: nameOf('S'), avatar: avatarFor('S') },
-    E: { name: nameOf('E'), avatar: avatarFor('E') },
-    W: { name: nameOf('W'), avatar: avatarFor('W') },
-  });
   // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
-  const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(declarer === 'N' ? { [toScreen('N', viewer)]: true } : {}), ...(dummyDown ? { [toScreen(dummy, viewer)]: true } : {}) };
+  const faceUp: Seat[] = [viewer, ...(declarer === 'N' ? (['N'] as Seat[]) : []), ...(dummyDown ? [dummy] : [])];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
@@ -223,13 +195,18 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
       <View style={{ flex: 1 }}>
         <GameTable
           trump={setup.strain}
-          hands={screen(st.hands)}
-          faceUp={faceUp}
-          seats={seats}
-          trick={showTrick.map((t) => ({ seat: toScreen(t.seat, viewer), card: t.card }))}
-          turn={phase === 'play' && !over && !pause ? toScreen(st.turn, viewer) : null}
-          winner={lastWinner ? toScreen(lastWinner, viewer) : null}
-          active={myTurn ? toScreen(st.turn, viewer) : null}
+          {...tableProps({
+            st,
+            viewer,
+            faceUp,
+            seats: seatInfo(nameOf, avatarFor),
+            trick: showTrick,
+            winner: lastWinner,
+            turn: phase === 'play' && !over && !pause ? st.turn : null,
+            active: myTurn ? st.turn : null,
+            legal,
+            onPlay: play,
+          })}
           bottomInset={insets.bottom}
           aboveHand={
             (tipShown && !planning) || claimable ? (
@@ -245,8 +222,6 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
               </View>
             ) : null
           }
-          isLegal={(seat, cd) => myTurn && fromScreen(seat, viewer) === st.turn && isLegal(cd)}
-          onCard={(seat, cd) => play(fromScreen(seat, viewer), cd)}
           center={
             <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, opacity: 0.9, textAlign: 'center' }}>
               {''}

@@ -18,7 +18,7 @@ import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine
 import { robotCard } from '../engine/robots';
 import { randomSetup, type PlaySetup } from '../engine/setup';
 import { duplicateScore } from '../engine/scoring';
-import { toScreen, fromScreen } from './PlayHand';
+import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { cue } from '../ui/feedback';
 import { recordResult, useProgress } from '../progress';
 
@@ -99,20 +99,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // short pause on each finished trick, everywhere
-  const [pause, setPause] = useState(false);
-  const shown = useRef(0);
-  useEffect(() => {
-    if (st && st.trick.length === 0 && st.tricks.length > shown.current) {
-      shown.current = st.tricks.length;
-      setPause(true);
-    }
-  }, [st]);
-  // ends the pause in its own effect, so a new state arriving mid-pause can't cancel the timer and leave the table frozen
-  useEffect(() => {
-    if (!pause) return;
-    const t = setTimeout(() => setPause(false), 1200);
-    return () => clearTimeout(t);
-  }, [pause]);
+  const { pause, trick: showTrick, winner: lastWinner } = useTrickPause(st);
 
   // the host plays the robots in empty seats
   useEffect(() => {
@@ -200,34 +187,27 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   // ---------- the game ----------
   const viewer = host ? 'S' : mySeat;
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
-  const holding = st.trick.length === 0 && st.tricks.length > 0 && (pause || st.tricks.length > shown.current);
-  const showTrick = st.trick.length ? st.trick : holding ? st.tricks[st.tricks.length - 1].cards : [];
-  const lastWinner = holding ? st.tricks[st.tricks.length - 1].winner : null;
   const nameOf = (seat: Seat) => (seats?.[seat] ? `${seat} \u00b7 ${seats[seat]!.name}` : SEAT_NAME[seat]);
   const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
-  const ORDER: Seat[] = ['N', 'E', 'S', 'W'];
-  const screen = <T,>(rec: Record<Seat, T>): Record<Seat, T> => Object.fromEntries(ORDER.map((s) => [toScreen(s, viewer), rec[s]])) as Record<Seat, T>;
-  const faceUp: Partial<Record<Seat, boolean>> = { S: true, ...(dummyDown ? { [toScreen('N', viewer)]: true } : {}) };
+  const faceUp: Seat[] = [viewer, ...(dummyDown ? (['N'] as Seat[]) : [])];
   const done = isOver(st);
   const need = setup.level + 6;
   return (
     <RoomTable setup={setup} by="South" code={code} tricks={p.showScore ? `NS ${st.declarerTricks}  \u00b7  EW ${st.defenderTricks}` : undefined} onExit={onExit}>
       <GameTable
         trump={setup.strain}
-        hands={screen(st.hands)}
-        faceUp={faceUp}
-        seats={screen({
-          N: { name: nameOf('N'), avatar: avatarOf('N') },
-          S: { name: nameOf('S'), avatar: avatarOf('S') },
-          E: { name: nameOf('E'), avatar: avatarOf('E') },
-          W: { name: nameOf('W'), avatar: avatarOf('W') },
+        {...tableProps({
+          st,
+          viewer,
+          faceUp,
+          seats: seatInfo(nameOf, avatarOf),
+          trick: showTrick,
+          winner: lastWinner,
+          turn: !done && !pause ? st.turn : null,
+          active: myTurn ? st.turn : null,
+          legal,
+          onPlay: tap,
         })}
-        trick={showTrick.map((t) => ({ seat: toScreen(t.seat, viewer), card: t.card }))}
-        turn={!done && !pause ? toScreen(st.turn, viewer) : null}
-        winner={lastWinner ? toScreen(lastWinner, viewer) : null}
-        active={myTurn ? toScreen(st.turn, viewer) : null}
-        isLegal={(seat, cd) => myTurn && fromScreen(seat, viewer) === st.turn && legal.some((l) => sameCard(l, cd))}
-        onCard={(seat, cd) => tap(fromScreen(seat, viewer), cd)}
         center={
           <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, textAlign: 'center' }}>
             {done ? '' : pause ? `${nameOf(lastWinner ?? 'S')} won the trick` : myTurn ? (st.turn === 'N' ? "Your turn: play from dummy" : 'Your turn') : `${nameOf(st.turn)} to play`}
