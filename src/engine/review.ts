@@ -61,12 +61,12 @@ export interface CallReview {
 }
 
 /** Each of South's calls in the auction, next to what the coach would have called. */
-export function reviewAuction(hand: Card[], a: Auction): CallReview[] {
+export function reviewAuction(hand: Card[], a: Auction, system: BiddingSystem = 'standard'): CallReview[] {
   const out: CallReview[] = [];
   a.calls.forEach((call, i) => {
     if (seatAt(a, i) !== 'S') return;
     const before = { dealer: a.dealer, calls: a.calls.slice(0, i) };
-    const h = hintFor(hand, before);
+    const h = hintFor(hand, before, system);
     out.push({ mine: call, coach: h.call, why: h.why, before });
   });
   return out;

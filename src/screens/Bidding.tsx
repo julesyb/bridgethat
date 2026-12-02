@@ -112,12 +112,12 @@ export function Bidding({
   // robots call one at a time, so you can follow the auction (a live room's host runs its robots)
   useEffect(() => {
     if (live || over || humans.includes(turn)) return;
-    const t = setTimeout(() => setA((x) => ({ ...x, calls: [...x.calls, robotCall(fresh.deal[toCall(x)], x)] })), 750);
+    const t = setTimeout(() => setA((x) => ({ ...x, calls: [...x.calls, robotCall(fresh.deal[toCall(x)], x, p.system ?? 'standard')] })), 750);
     return () => clearTimeout(t);
   }, [a, over, turn, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hints are the player's choice, from the bulb button: off unless they turn it on
-  const hint = useMemo(() => (myTurn && p.tips && viewer ? hintFor(fresh.deal[viewer], a) : null), [myTurn, p.tips, fresh, a, viewer]);
+  const hint = useMemo(() => (myTurn && p.tips && viewer ? hintFor(fresh.deal[viewer], a, p.system ?? 'standard') : null), [myTurn, p.tips, fresh, a, viewer, p.system]);
   const showHint = !!hint;
   const call = (x: string) => {
     if (!myTurn) return;

@@ -13,6 +13,7 @@ import { font, radius, size, useTheme } from '../ui/theme';
 import { SEAT_NAME, SUIT_SYMBOL, isRed, tricksNeeded } from '../engine/cards';
 import { reviewAuction, replayHand, type LoggedHand } from '../engine/review';
 import { Debrief } from './Debrief';
+import { useProgress } from '../progress';
 
 export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => void }) {
   const c = useTheme();
@@ -20,7 +21,8 @@ export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => v
   const s = hand.setup;
   const declarer = s.declarer ?? 'S';
   const { final, decisions, defending } = useMemo(() => replayHand(hand), [hand]);
-  const calls = useMemo(() => (s.auction ? reviewAuction(s.deal.S, s.auction) : []), [s]);
+  const { p } = useProgress();
+  const calls = useMemo(() => (s.auction ? reviewAuction(s.deal.S, s.auction, p.system ?? 'standard') : []), [s, p.system]);
   const reviews = useMemo(() => [], []);
 
   if (playOpen)
