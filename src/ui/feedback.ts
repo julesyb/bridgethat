@@ -8,6 +8,7 @@ export type Cue = 'right' | 'wrong' | 'card' | 'tap' | 'complete' | 'turn';
 const SOURCES: Record<Cue, number> = {
   right: require('../../assets/sounds/right.wav'),
   wrong: require('../../assets/sounds/wrong.wav'),
+  /** a soft swoosh as a card goes to the table */
   card: require('../../assets/sounds/card.wav'),
   tap: require('../../assets/sounds/tap.wav'),
   complete: require('../../assets/sounds/complete.wav'),
@@ -27,7 +28,8 @@ function player(cue: Cue): AudioPlayer | null {
     }
     if (!players[cue]) {
       const p = createAudioPlayer(SOURCES[cue]);
-      p.volume = cue === 'tap' || cue === 'card' ? 0.45 : 0.6;
+      // the card swoosh and your-turn ding sit low, easy to miss; right/wrong stay clearer
+      p.volume = cue === 'card' ? 0.3 : cue === 'turn' ? 0.35 : cue === 'tap' ? 0.45 : 0.6;
       players[cue] = p;
     }
     return players[cue]!;
