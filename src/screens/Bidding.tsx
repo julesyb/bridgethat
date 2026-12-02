@@ -114,10 +114,10 @@ export function Bidding({
   const myTurn = !over && humans.includes(turn);
   const you: Seat | null = viewer;
 
-  // a soft ding when the auction comes round to you
+  // one soft riffle as the cards are picked up: each new hand opens here
   useEffect(() => {
-    if (myTurn) cue('turn', p);
-  }, [myTurn]); // eslint-disable-line react-hooks/exhaustive-deps
+    cue('deal', p);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // robots call one at a time, so you can follow the auction (a live room's host runs its robots)
   useEffect(() => {
