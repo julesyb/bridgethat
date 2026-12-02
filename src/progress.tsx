@@ -48,6 +48,8 @@ export interface Progress {
   robots: Level;
   /** how the computer bids and the coach explains: Standard American or Acol */
   system: BiddingSystem;
+  /** how a game against the computer is scored: Chicago rounds or single hands (undefined until chosen, the first time) */
+  game?: 'chicago' | 'single';
   /** seed for your generated avatar ('' until you choose one) */
   avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */

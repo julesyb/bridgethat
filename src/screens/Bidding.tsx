@@ -19,7 +19,7 @@ import { font, radius, size, space, useTheme } from '../ui/theme';
 import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
 import { auctionOver, contractOf, robotCall, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
-import { dealerFor, setupFromAuction, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { dealerOf, setupFromAuction, vulOf, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { useProgress } from '../progress';
 import { cue } from '../ui/feedback';
 import { callText, rankText, seatName, strainText, t } from '../i18n';
@@ -100,7 +100,7 @@ export function Bidding({
   const insets = useSafeAreaInsets();
   const { short, big, huge, height } = useLayout();
   const { p, update } = useProgress();
-  const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerFor(fresh.board), calls: [] });
+  const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerOf(fresh), calls: [] });
   useEffect(() => {
     if (!auction) onChange?.(own);
   }, [own]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -136,7 +136,7 @@ export function Bidding({
     else setA((cur) => ({ ...cur, calls: [...cur.calls, x] }));
   };
 
-  const v = vulnerability(fresh.board);
+  const v = vulOf(fresh);
   const contract = over ? contractOf(a) : null;
   const setup = over ? setupFromAuction(fresh, a) : null;
 

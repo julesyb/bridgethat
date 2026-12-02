@@ -4,6 +4,7 @@
  */
 import { sideOf, tricksNeeded, type Seat, type Strain } from './cards';
 import { duplicateScore } from './scoring';
+import { CHICAGO_DEALS, chicagoDeal, chicagoScore, noPartscores, type Partscores, type Vul } from './chicago';
 
 export interface ScoreRow {
   board: number;
@@ -13,28 +14,49 @@ export interface ScoreRow {
   result: number;
   we: number;
   they: number;
+  /** Chicago: who was vulnerable on this deal */
+  vul?: Vul;
 }
+
+export type GameMode = 'chicago' | 'single';
 
 export interface Session {
   we: number;
   they: number;
   hands: number;
   rows?: ScoreRow[];
+  /** Chicago: rounds of four deals with carried part-scores; single (or missing): a running total */
+  mode?: GameMode;
+  parts?: Partscores;
 }
 
-export const newSession = (): Session => ({ we: 0, they: 0, hands: 0, rows: [] });
+export const newSession = (mode: GameMode = 'single'): Session => ({ we: 0, they: 0, hands: 0, rows: [], mode, ...(mode === 'chicago' ? { parts: noPartscores() } : {}) });
+
+/** Chicago: how many deals of the round are played, and whether the round is over. */
+export const dealsPlayed = (s: Session) => (s.rows ?? []).length;
+export const roundOver = (s: Session) => s.mode === 'chicago' && dealsPlayed(s) >= CHICAGO_DEALS;
 
 /** Add a played board to the pad. Points for North-South go to We, for East-West to They. */
 export function addPlayed(s: Session, board: number, c: { level: number; strain: Strain; doubled?: 0 | 1 | 2; declarer?: Seat; vul: boolean }, declarerTricks: number): Session {
   const declarer = c.declarer ?? 'S';
   const doubled = c.doubled ?? 0;
-  const pts = duplicateScore({ level: c.level, strain: c.strain, doubled }, declarerTricks, c.vul);
+  const k = dealsPlayed(s);
+  const chicago = s.mode === 'chicago' ? chicagoScore({ level: c.level, strain: c.strain, doubled }, declarerTricks, c.vul, declarer, s.parts ?? noPartscores(), k === CHICAGO_DEALS - 1) : null;
+  const pts = chicago ? chicago.points : duplicateScore({ level: c.level, strain: c.strain, doubled }, declarerTricks, c.vul);
   const ns = sideOf(declarer) === 'NS' ? pts : -pts;
-  const row: ScoreRow = { board, contract: { level: c.level, strain: c.strain, doubled, declarer }, result: declarerTricks - tricksNeeded(c.level), we: Math.max(0, ns), they: Math.max(0, -ns) };
-  return { we: s.we + row.we, they: s.they + row.they, hands: s.hands + 1, rows: [...(s.rows ?? []), row] };
+  const row: ScoreRow = {
+    board,
+    contract: { level: c.level, strain: c.strain, doubled, declarer },
+    result: declarerTricks - tricksNeeded(c.level),
+    we: Math.max(0, ns),
+    they: Math.max(0, -ns),
+    ...(chicago ? { vul: chicagoDeal(k).vul } : {}),
+  };
+  return { ...s, we: s.we + row.we, they: s.they + row.they, hands: s.hands + 1, rows: [...(s.rows ?? []), row], ...(chicago ? { parts: chicago.parts } : {}) };
 }
 
-/** Add a board that all four passed: no score, but it is still a row on the sheet. */
+/** Add a board that all four passed: no score, but it is still a row on the sheet. In Chicago the same dealer redeals, so nothing is added. */
 export function addPassedOut(s: Session, board: number): Session {
+  if (s.mode === 'chicago') return s;
   return { ...s, hands: s.hands + 1, rows: [...(s.rows ?? []), { board, contract: null, result: 0, we: 0, they: 0 }] };
 }
