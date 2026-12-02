@@ -80,3 +80,8 @@ export const IconSound = ({ size = 24, color, off }: P & { off?: boolean }) => (
     {off ? <Path d="M16 9l5 6M21 9l-5 6" /> : <Path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}
   </Svg>
 );
+export const IconBack = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M19 12H5M11 18l-6-6 6-6" />
+  </Svg>
+);
