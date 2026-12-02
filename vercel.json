@@ -8,10 +8,36 @@
   "headers": [
     {
       "source": "/.well-known/apple-app-site-association",
-      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
+    },
+    {
+      "source": "/_expo/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000"
+        }
+      ]
     }
   ],
   "rewrites": [
-    { "source": "/((?!_expo|assets|privacy|support|terms|\\.well-known|favicon).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!_expo|assets|about|privacy|support|terms|\\.well-known|favicon).*)",
+      "destination": "/index.html"
+    }
   ]
 }

@@ -1,8 +1,12 @@
 /**
  * The auction, before the play. You sit South; partner and the robots bid in turn, starting with the dealer.
  * When the bidding ends, the contract decides who declares: your side (you play it) or theirs (you defend).
+ *
+ * The same screen serves pass and play (`people`: friends' seats on this device, passed round with a cover between them)
+ * and live rooms (`auction`, `seat`, `onCall`: the host runs the auction and this device calls only for its own seat).
  */
 import { useEffect, useMemo, useState } from 'react';
+import { PassCover } from '../ui/Sheet';
 import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
@@ -14,8 +18,8 @@ import { GameControls } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, radius, size, space, useTheme } from '../ui/theme';
-import { SEAT_NAME, SUIT_SYMBOL, hcp, isRed, sideOf, suitCards, type Card } from '../engine/cards';
-import { auctionOver, contractOf, robotCall, toCall, type Auction } from '../engine/auction';
+import { SEAT_NAME, SUIT_SYMBOL, hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
+import { auctionOver, contractOf, robotCall, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
 import { dealerFor, setupFromAuction, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { useProgress } from '../progress';
@@ -39,35 +43,87 @@ function HandRow({ cards, maxCard = 104 }: { cards: Card[]; maxCard?: number }) 
   );
 }
 
-export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: () => void; onDone: (s: PlaySetup | null) => void }) {
+const LEADER: Record<Seat, Seat> = { N: 'E', E: 'S', S: 'W', W: 'N' };
+
+export function Bidding({
+  fresh,
+  onExit,
+  onDone,
+  people = [],
+  auction,
+  seat = 'S',
+  onCall,
+  waiting,
+  notice,
+  exitLabel,
+  initial,
+  onChange,
+}: {
+  fresh: FreshDeal;
+  onExit: () => void;
+  /** left out in a live room, where the host moves the table on */
+  onDone?: (s: PlaySetup | null) => void;
+  /** pass and play: friends' seats besides South on this device */
+  people?: Seat[];
+  /** live room: the auction as the host has it */
+  auction?: Auction;
+  /** live room: the seat this device calls for */
+  seat?: Seat;
+  onCall?: (call: Call) => void;
+  /** shown under the result while waiting for the host */
+  waiting?: string;
+  /** a line at the top, such as the connection state */
+  notice?: string;
+  exitLabel?: string;
+  /** an auction picked up part way (a saved hand) */
+  initial?: Auction;
+  /** told of each call, so the hand can be kept */
+  onChange?: (a: Auction) => void;
+}) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { short, big, huge, height } = useLayout();
   const { p } = useProgress();
-  const [a, setA] = useState<Auction>({ dealer: dealerFor(fresh.board), calls: [] });
+  const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerFor(fresh.board), calls: [] });
+  useEffect(() => {
+    if (!auction) onChange?.(own);
+  }, [own]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = !!auction;
+  const passing = !live && people.length > 0;
+  const a = auction ?? own;
+  const humans: Seat[] = live ? (onCall ? [seat] : []) : ['S', ...people];
   const [explain, setExplain] = useState(false);
   const over = auctionOver(a);
   const turn = toCall(a);
-  const myTurn = !over && turn === 'S';
+  // pass and play: whoever called last holds the device; '' until the first person takes it
+  const [holder, setHolder] = useState<Seat | ''>('');
+  const cover = passing && !over && humans.includes(turn) && turn !== holder;
+  // pass and play hides the last hand once the auction is over, ready to hand the device on
+  const viewer: Seat | null = live ? (onCall ? seat : null) : passing ? (over ? null : holder || null) : 'S';
+  const myTurn = !over && !cover && humans.includes(turn);
+  const you: Seat | null = live ? (onCall ? seat : null) : passing ? null : 'S';
+  const label = (s: Seat) => (s === you ? 'you' : SEAT_NAME[s]);
 
   // a soft ding when the auction comes round to you
   useEffect(() => {
     if (myTurn) cue('turn', p);
   }, [myTurn]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // robots call one at a time, so you can follow the auction
+  // robots call one at a time, so you can follow the auction (a live room's host runs its robots)
   useEffect(() => {
-    if (over || turn === 'S') return;
-    const t = setTimeout(() => setA((x) => ({ ...x, calls: [...x.calls, robotCall(fresh.deal[toCall(x)], x)] })), 750);
+    if (live || over || humans.includes(turn)) return;
+    const t = setTimeout(() => setA((x) => ({ ...x, calls: [...x.calls, robotCall(fresh.deal[toCall(x)], x, p.system ?? 'standard')] })), 750);
     return () => clearTimeout(t);
-  }, [a, over, turn, fresh]);
+  }, [a, over, turn, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hints are the player's choice, from the bulb button: off unless they turn it on
-  const hint = useMemo(() => (myTurn && p.tips ? hintFor(fresh.deal.S, a) : null), [myTurn, p.tips, fresh, a]);
+  const hint = useMemo(() => (myTurn && p.tips && viewer ? hintFor(fresh.deal[viewer], a, p.system ?? 'standard') : null), [myTurn, p.tips, fresh, a, viewer, p.system]);
   const showHint = !!hint;
   const call = (x: string) => {
+    if (!myTurn) return;
     cue('card', p);
-    setA((cur) => ({ ...cur, calls: [...cur.calls, x] }));
+    if (onCall) onCall(x);
+    else setA((cur) => ({ ...cur, calls: [...cur.calls, x] }));
   };
 
   const v = vulnerability(fresh.board);
@@ -79,7 +135,7 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
         <View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <HomeButton onPress={onExit} />
+            <HomeButton onPress={onExit} label={exitLabel} />
             {/* a phone has no hover: tap for what Dealer and the red lines mean */}
             <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? 'Hide explanation' : 'What do the marks mean?'} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.chip, backgroundColor: explain ? c.cardBack : 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
               <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: explain ? '#FFFFFF' : c.ink }}>i</Text>
@@ -99,7 +155,8 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page, paddingTop: short ? 2 : 8, paddingBottom: (short ? 4 : 16) + insets.bottom }}>
         <View style={{ width: '100%', maxWidth: short ? 980 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 12, flexDirection: short ? 'row' : 'column', alignItems: short ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: short ? 1 : undefined }}>
-            <AuctionView large board={fresh.board} vul={v} explain={explain} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
+            <AuctionView large board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>Coach would bid {hint!.call === 'P' ? 'Pass' : hint!.call === 'X' ? 'Dbl' : hint!.call.replace(/[CDHS]$/, (m) => SUIT_SYMBOL[m as 'S'])}</Text>
@@ -124,13 +181,21 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
                       </Brackets>
                     </View>
                     <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkSoft, marginTop: 10 }}>
-                      by {contract.declarer === 'S' ? 'you' : SEAT_NAME[contract.declarer]}
+                      by {label(contract.declarer)}
                       {contract.doubled === 2 ? ', redoubled' : contract.doubled === 1 ? ', doubled' : ''}
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 14 }}>
                       {[
-                        (({ N: 'E', E: 'S', S: 'W', W: 'N' } as const)[contract.declarer] === 'S' ? 'You lead' : `${SEAT_NAME[({ N: 'E', E: 'S', S: 'W', W: 'N' } as const)[contract.declarer]]} leads`),
-                        sideOf(contract.declarer) === 'EW' ? 'You defend' : contract.declarer === 'N' ? 'You play both hands' : 'Partner is dummy',
+                        LEADER[contract.declarer] === you ? 'You lead' : `${SEAT_NAME[LEADER[contract.declarer]]} leads`,
+                        you !== 'S' || live
+                          ? partnerOf(contract.declarer) === you
+                            ? 'You are dummy'
+                            : `${SEAT_NAME[partnerOf(contract.declarer)]} is dummy`
+                          : sideOf(contract.declarer) === 'EW'
+                            ? 'You defend'
+                            : contract.declarer === 'N'
+                              ? 'You play both hands'
+                              : 'Partner is dummy',
                       ].map((t) => (
                         <View key={t} style={{ backgroundColor: 'rgba(91,140,255,0.16)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 }}>
                           <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>{t}</Text>
@@ -138,7 +203,11 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
                       ))}
                     </View>
                     <View style={{ marginTop: 18, alignSelf: 'stretch' }}>
-                      <Btn title={sideOf(contract.declarer) === 'NS' ? 'Play the hand' : 'Defend'} onPress={() => onDone(setup)} />
+                      {onDone ? (
+                        <Btn title={you && sideOf(contract.declarer) !== sideOf(you) ? 'Defend' : 'Play the hand'} onPress={() => onDone(setup)} />
+                      ) : (
+                        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{waiting}</Text>
+                      )}
                     </View>
                   </>
                 ) : (
@@ -147,7 +216,11 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
                     <Text style={{ fontFamily: font.display, fontSize: 40, color: c.ink, marginTop: 8 }}>Passed out</Text>
                     <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>Four passes. No score.</Text>
                     <View style={{ marginTop: 18, alignSelf: 'stretch' }}>
-                      <Btn title="Next hand" onPress={() => onDone(null)} />
+                      {onDone ? (
+                        <Btn title="Next hand" onPress={() => onDone(null)} />
+                      ) : (
+                        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{waiting}</Text>
+                      )}
                     </View>
                   </>
                 )}
@@ -169,12 +242,12 @@ export function Bidding({ fresh, onExit, onDone }: { fresh: FreshDeal; onExit: (
               </Brackets>
               </View>
             )}
-            {p.tips ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{hcp(fresh.deal.S)} high-card points</Text> : null}
-            <HandRow cards={fresh.deal.S} maxCard={short ? height * 0.14 : 104} />
+            {p.tips && viewer && !cover ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{hcp(fresh.deal[viewer])} high-card points</Text> : null}
+            {viewer && !cover ? <HandRow key={viewer} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : 104} /> : null}
           </View>
         </View>
       </ScrollView>
-
+      {cover ? <PassCover who={SEAT_NAME[turn]} bottom={insets.bottom} onReady={() => setHolder(turn)} /> : null}
     </View>
   );
 }

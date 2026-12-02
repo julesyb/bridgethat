@@ -960,6 +960,18 @@ The standard British system, developed in the 1930s at the Acol Road club in Lon
 - **Limit bids** are central: responder's raises and NT bids are limited in range; opener's rebid of 2NT or 3NT limits the hand.
 - Responses to 1NT (12-14): Stayman and transfers are now standard; in older Acol, 2-level suit responses were weak takeouts.
 
+#### Acol in Bridge That
+
+Settings, "Bidding system": Acol. The computer bids, and the coach explains, modern standard Acol as taught by the English Bridge Union. Differences from the app's Standard American:
+
+- **1NT opening**: 12-14 balanced. A balanced 15-19 opens a suit and rebids notrump after a one-level response: 1NT shows 15-17, a jump to 2NT 17-18 (the computer uses it with 18), 3NT 19.
+- **2NT opening**: 20-22 balanced. **2C**: strong and artificial, 23 or more or any game-forcing hand. The response to 2C is always 2D (negative or relay); 2NT is not used as the negative.
+- **Weak twos**: 2D, 2H and 2S show six cards and 6-10 high-card points.
+- **Four-card suits may be opened.** Open the longest suit; with 5-4, the five-card suit; with two five-card suits, the higher-ranking. With two four-card suits, open the higher-ranking, except: both majors, open 1H; both minors, open 1C; clubs and spades, open 1C. With 4-4-4-1, open 1H, or 1D when the singleton is a heart.
+- **Responses to a suit**: simple raise 6-9 and limit jump raise 10-12, both with four-card support; 1NT 6-9; 2NT 10-12 balanced (no Jacoby 2NT); 3NT 13-15 balanced; a new suit at the two level 9 or more, forcing for one round but not to game. A game-forcing raise starts with a new suit and jumps to game in opener's suit next.
+- **Responses to 1NT (12-14)**: Stayman and Jacoby transfers as in Standard. Stayman needs 11 or more. With a balanced hand and no major: pass with 0-10, 2NT with 11-12, 3NT with 13-18.
+- **Same as Standard**: takeout doubles, overcalls, the 1NT overcall (15-18), Blackwood, the 2S puppet to 3C over 1NT.
+
 ### 13.4 Precision Club
 
 Developed by **C.C. Wei** in **1963** (with help from Alan Truscott in its publication), popularized by the Taiwan team's Bermuda Bowl successes in 1969 and 1970.

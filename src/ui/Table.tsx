@@ -7,7 +7,6 @@ import { Pressable, Text, View } from 'react-native';
 import { font, radius, size, useTheme } from './theme';
 import { CallText, CardFace, FanHand, HandView } from './bridge';
 import { parseHand, parseCard, partnerOf, SEAT_NAME, type Card, type Seat, sameCard } from '../engine/cards';
-import type { DealDiagram } from '../content/types';
 
 
 /** Role names from one player's point of view (pass and play hands the device around). */
@@ -169,15 +168,4 @@ export function Table(props: TableProps) {
 
 export function cardIn(list: string[], c: Card): boolean {
   return list.some((x) => sameCard(parseCard(x), c));
-}
-
-/** A deal diagram from lesson content, drawn on the table. */
-export function Diagram({ d }: { d: DealDiagram }) {
-  const c = useTheme();
-  return (
-    <View style={{ marginVertical: 10 }}>
-      <Table hands={{ N: d.N, E: d.E, S: d.S, W: d.W }} contract={d.contract} centerNote={d.lead} compactSides />
-      {d.caption ? <Text style={{ fontFamily: font.regular, color: c.inkSoft, fontSize: size.small, textAlign: 'center', marginTop: 6 }}>{d.caption}</Text> : null}
-    </View>
-  );
 }

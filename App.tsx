@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Linking, Platform, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight';
+import { useAppFonts } from './src/ui/fonts';
 import { FadeIn } from './src/ui/motion';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { GameMode } from './src/ui/GameMode';
 import { useLayout } from './src/ui/layout';
+import { useThemeColor } from './src/ui/themeColor';
 import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
@@ -17,7 +17,8 @@ import { Learn } from './src/screens/Learn';
 import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
-import { RoomScreen } from './src/screens/RoomScreen';
+import { loadRoom, type SavedRoom } from './src/net/saved';
+import { loadHand, type SavedHand } from './src/savedHand';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
 import { Player, type SessionResult } from './src/screens/Player';
@@ -31,13 +32,16 @@ import type { Seat } from './src/engine/cards';
 import { lessonSession, unitTestSession, testOutSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
 
+// Live tables pull in the realtime client, so on web that code is its own chunk, fetched only when a room opens.
+const RoomScreen = lazy(() => import('./src/screens/RoomScreen').then((m) => ({ default: m.RoomScreen })));
+
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
-  | { type: 'play'; setup?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }
-  | { type: 'room'; code: string; host: boolean; name: string; expect?: number }
+  | { type: 'play'; setup?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean; resume?: SavedHand }
+  | { type: 'room'; code: string; host: boolean; name: string; expect?: number; resume?: SavedRoom }
   | { type: 'glossary' }
   | { type: 'settings' }
   | { type: 'handReview'; index: number }
@@ -50,6 +54,11 @@ function Main() {
   /** a game PIN from a shared link, for someone who hasn't told us their name yet */
   const [linkPin, setLinkPin] = useState<string | undefined>();
   const [overlay, setOverlay] = useState<Overlay>(null);
+  /** an unfinished hand against the computer, read again each time a screen closes */
+  const [savedHand, setSavedHand] = useState<SavedHand | null>(null);
+  useEffect(() => {
+    if (!overlay) loadHand().then(setSavedHand);
+  }, [overlay]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -89,7 +98,8 @@ function Main() {
       case 'play':
         return setOverlay({ type: 'play', level: a.level, coached: a.coached, setup: a.daily ? dailySetup(today()) : undefined });
       case 'computer':
-        return setPage('computer');
+        // an unfinished hand carries on where it was left, without asking for the level again
+        return savedHand ? setOverlay({ type: 'play', resume: savedHand }) : setPage('computer');
       case 'handReview':
         return setOverlay({ type: 'handReview', index: a.index });
       case 'learn':
@@ -113,8 +123,15 @@ function Main() {
       const ch = url ? parseChallenge(url) : null;
       if (ch) openChallenge(ch);
     };
-    if (Platform.OS === 'web') handle(typeof window !== 'undefined' ? window.location.href : null);
-    else Linking.getInitialURL().then(handle).catch(() => {});
+    // a live table this tab (or app) was sitting at before a reload comes back first, in the same seat
+    const first = (url?: string | null) =>
+      loadRoom().then((saved) => {
+        const pin = url?.match(/\/r\/(\d{6})/)?.[1];
+        if (saved && (!pin || pin === saved.code)) setOverlay({ type: 'room', code: saved.code, host: saved.host, name: saved.name, expect: saved.expect, resume: saved });
+        else handle(url);
+      });
+    if (Platform.OS === 'web') first(typeof window !== 'undefined' ? window.location.href : null);
+    else Linking.getInitialURL().then(first).catch(() => {});
     const sub = Linking.addEventListener('url', (e) => handle(e.url));
     return () => sub.remove();
   }, [openChallenge]);
@@ -135,13 +152,15 @@ function Main() {
     if (overlay?.type === 'play')
       return (
         <GameMode>
-          <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} onExit={() => { setOverlay(null); setPage('home'); }} />
+          <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} resume={overlay.resume} onExit={() => { setOverlay(null); setPage('home'); }} />
         </GameMode>
       );
     if (overlay?.type === 'room')
       return (
         <GameMode>
-          <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} onExit={() => setOverlay(null)} />
+          <Suspense fallback={<View style={{ flex: 1, backgroundColor: board.bg }} />}>
+            <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} onExit={() => setOverlay(null)} />
+          </Suspense>
         </GameMode>
       );
     if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
@@ -159,7 +178,7 @@ function Main() {
 
   return (
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
-      {page === 'home' && <Home go={go} />}
+      {page === 'home' && <Home go={go} resumable={!!savedHand} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
       {page === 'computer' && <ComputerLevel onBack={home} onPick={(level) => setOverlay({ type: 'play', level })} />}
       {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
@@ -180,7 +199,8 @@ function Themed() {
     applyTextScale(scale);
     return { ...(isDark ? dark : light) };
   }, [isDark, scale]);
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, InterTight_600SemiBold });
+  useThemeColor(palette.bg);
+  const [fontsLoaded, fontError] = useAppFonts();
   // never hold the app on a blank screen for fonts: after a few seconds, or on an error, go on with the system font
   const [fontWait, setFontWait] = useState(true);
   useEffect(() => {

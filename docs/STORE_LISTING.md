@@ -1,0 +1,182 @@
+# Bridge That: store listing
+
+Copy for the App Store and Google Play. Character counts are in brackets. Last checked against the app on December 2, 2026.
+
+- Support URL: https://bridgethat.app/support
+- Privacy policy URL: https://bridgethat.app/privacy
+- Marketing URL: https://bridgethat.app/about
+- Copyright: 2026 JBI
+- Price: Free. No in-app purchases. No ads.
+
+## App Store
+
+**App name** (27, max 30)
+
+```
+Bridge That: Learn and Play
+```
+
+**Subtitle** (30, max 30)
+
+```
+Contract bridge lessons & play
+```
+
+**Promotional text** (147, max 170)
+
+```
+14 modules taught at the table, games against the computer at four levels, and games with friends by Game PIN. No account, no ads, no subscription.
+```
+
+**Keywords** (100, max 100; comma-separated, no spaces; words already in the name and subtitle are left out)
+
+```
+duplicate,sayc,card game,bidding,auction,declarer,trumps,cards,partner,coach,conventions,teach,tutor
+```
+
+**Description** (1,467 characters)
+
+```
+Bridge That teaches contract bridge at the table and lets you play it, free. No account, no ads, no subscription.
+
+LEARN
+14 modules, from the first trick to slam bidding, conventions and advanced card play. Each lesson is taught at the table and ends with a short test. Essential lessons are marked, and every module is open from the start, so you can go straight to the one you need. The bidding taught is Standard American (SAYC), with an optional Conventions Toolbox.
+
+PLAY WITH COMPUTER
+Choose Easy, Medium, Hard or Expert. Every hand has a real auction and play. Turn on Hints in the game when you want them: the coach's suggested call, your point count and play tips.
+
+LEARN FROM TODAY'S HANDS
+Each hand you play is reviewed: the result, your calls next to the coach's with reasons, then trick by trick with the cards that would have done better.
+
+PLAY WITH FRIENDS
+Start a game and share the 6-digit Game PIN with 1 to 3 friends. The computer fills any empty seats. Or pass and play on one device.
+
+BUILT FOR BRIDGE PLAYERS
+- Duplicate scoring, with board number, dealer and vulnerability
+- Standard bridge terminology and compass seats
+- Text size settings, light and dark mode, sound on or off
+- Works on phones, tablets and foldables
+
+PRIVATE BY DESIGN
+Your progress stays on your device. Games with friends pass through a live relay that stores nothing. No analytics and no tracking.
+
+Questions or a bridge answer you think is wrong: support@bridgethat.app
+```
+
+**Category**
+
+- Primary: Games, subcategory Card
+- Secondary: Education
+
+## Google Play
+
+**App name** (27, max 30)
+
+```
+Bridge That: Learn and Play
+```
+
+**Short description** (76, max 80)
+
+```
+Learn bridge at the table. Play the computer or friends. No ads, no account.
+```
+
+**Full description** (max 4,000)
+
+Use the App Store description above. It contains no App Store-only wording.
+
+**Category**: Game, Card. Tags to choose in Play Console: Card, Bridge (if offered), Single player, Multiplayer, Offline.
+
+## Age rating
+
+The app has no violence, no sexual content, no profanity, no drugs or alcohol, no gambling and no simulated gambling (bridge is scored with points; nothing is wagered or bought). No web browser, no chat, no ads, no purchases, no location.
+
+The only content one person can show another is the display name and built-in avatar chosen for a game with friends. These are shown only to the people at that table, who joined with a Game PIN shared by a player. There is no chat, no free text beyond the display name, no public profiles and no matchmaking with strangers.
+
+### App Store (age rating questionnaire)
+
+| Question | Answer |
+| --- | --- |
+| Violence (cartoon, realistic, graphic) | None |
+| Sexual content or nudity | None |
+| Profanity or crude humour | None |
+| Alcohol, tobacco or drug use | None |
+| Mature or suggestive themes | None |
+| Horror or fear themes | None |
+| Medical or treatment information | None |
+| Simulated gambling | None |
+| Contests | None |
+| Real gambling | No |
+| Unrestricted web access | No |
+| User-generated content | No (display names only, seen only by the people at the table) |
+| Messaging and chat | No |
+| Advertising | No |
+| Parental controls / age assurance | No |
+
+Expected rating: 4+.
+
+### Google Play (IARC questionnaire)
+
+- Category: Game.
+- Violence, fear, sexuality, language, controlled substances, crude humour: No to all.
+- Gambling or simulated gambling: No.
+- Do users interact or exchange content? Yes: players in a game with friends see each other's display names and moves. There is no chat, and no sharing of location or personal information.
+- Purchases of digital goods: No.
+- Ads: No (also answer "No, my app does not contain ads" on the Ads declaration).
+
+Expected rating: Everyone / PEGI 3, with the interactive element "Users Interact".
+
+**Target audience** (Play Console): 18 and over. The app is suitable for all ages but is designed for adult players; choosing 18+ keeps it outside the Families programme, which it does not need.
+
+## Privacy answers
+
+These match https://bridgethat.app/privacy and the iOS privacy manifest in app.json (no tracking, no collected data types).
+
+### App Store (App Privacy)
+
+- Do you or your third-party partners collect data from this app? **No. Data Not Collected.**
+- Reasoning: progress is stored only on the device. For games with friends, the display name, avatar, a random session ID, the PIN and the moves pass through the Supabase real-time relay only to deliver them live to the other players; nothing is stored. Apple does not count data processed only in real time to service a request as collected.
+- Tracking: No. No advertising identifier, no analytics or advertising SDKs.
+
+### Google Play (Data safety)
+
+- Does your app collect or share any of the required user data types? **No.**
+- Reasoning: as above. Data sent only to deliver a live game and not kept is processed ephemerally, which Google Play does not count as collection.
+- Is all user data encrypted in transit? Yes (the relay uses HTTPS / secure WebSockets).
+- Account creation: The app does not have accounts.
+- Data deletion: Not applicable (no data is collected). On the device, You > Reset all progress, or deleting the app, removes everything.
+
+If the relay is ever changed to store games, or analytics are added, these answers and the privacy policy must be updated together.
+
+## Screenshots
+
+Marketing frames: royal blue (#5B8CFF) background, navy (#0F1B47) headline, the app screenshot below with rounded corners and corner brackets. Upload in this order.
+
+| # | File | Headline | Line below |
+| --- | --- | --- | --- |
+| 1 | `01-home.png` | Learn bridge. Play bridge. | No account, no ads, no subscription. |
+| 2 | `02-learn.png` | Learn at the table | 14 modules, each with a short test. |
+| 3 | `03-hints.png` | Hints when you want them | The coach's call, your point count and play tips. |
+| 4 | `04-play.png` | A real auction and play, every hand | Easy, Medium, Hard or Expert. |
+| 5 | `05-review.png` | See the card that would have done better | Every hand reviewed, trick by trick. |
+| 6 | `06-friends.png` | Play with friends by Game PIN | 1 to 3 friends. The computer fills empty seats. |
+
+Folders:
+
+- `docs/store/iphone-6.7/` 1290 x 2796 (App Store, iPhone 6.7")
+- `docs/store/ipad-12.9/` 2048 x 2732 (App Store, iPad 12.9")
+- `docs/store/google-play-phone/` 1080 x 1920 (Google Play, phone)
+
+### Regenerating
+
+The screenshots come from the web build. The deals are random, so each run shows different hands.
+
+```
+npx expo export -p web --output-dir <build>
+npx serve -s <build> -l 4190                                  # leave running
+node docs/store/capture.js http://localhost:4190 <raw> [play,iphone67,ipad129]
+python3 docs/store/compose.py <raw> docs/store <fontDir>      # fontDir: InterTight_700Bold.ttf, Inter_500Medium.ttf
+```
+
+The fonts are in `node_modules/@expo-google-fonts/inter-tight/700Bold/` and `node_modules/@expo-google-fonts/inter/500Medium/`.

@@ -1,5 +1,6 @@
 import type { Level } from './engine/robots';
 import type { LoggedHand } from './engine/review';
+import type { BiddingSystem } from './engine/bidding';
 import { newAvatarSeed } from './ui/Avatar';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -42,6 +43,8 @@ export interface Progress {
   showScore: boolean;
   /** how strong the computer opponents are */
   robots: Level;
+  /** how the computer bids and the coach explains: Standard American or Acol */
+  system: BiddingSystem;
   /** seed for your generated avatar ('' until you choose one) */
   avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
@@ -83,6 +86,7 @@ export const freshProgress = (): Progress => ({
   tips: false,
   showScore: true,
   robots: 'intermediate',
+  system: 'standard',
   avatar: '',
   name: '',
   textScale: 1,

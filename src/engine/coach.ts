@@ -94,6 +94,13 @@ export interface DecisionReview {
   afterTotal: number;
   /** a card that would have kept the best result */
   better?: Card;
+  /** true when the card was played by a defender: then fewer declarer tricks is better */
+  defending?: boolean;
+}
+
+/** Tricks this card cost the player's side, with all four hands visible (0 when it kept the best result). */
+export function tricksCost(r: DecisionReview): number {
+  return Math.max(0, r.defending ? r.afterTotal - r.bestTotal : r.bestTotal - r.afterTotal);
 }
 
 const TOTAL = (s: PlayState, fromHere: number) => s.declarerTricks + fromHere;
@@ -122,8 +129,10 @@ export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | 
   if (best === null) return null;
   const after = valueAfter(s, d.card, budget);
   if (after === null) return null;
+  const defending = sideOf(s.turn) !== sideOf(s.declarer);
   const review: DecisionReview = { trickIndex: s.tricks.length, seat: s.turn, card: d.card, bestTotal: TOTAL(s, best), afterTotal: after };
-  if (after < review.bestTotal) {
+  if (defending) review.defending = true;
+  if (tricksCost(review) > 0) {
     for (const c of legalCards(s.hands[s.turn], s.trick)) {
       if (sameCard(c, d.card)) continue;
       if (valueAfter(s, c, budget) === review.bestTotal) {
@@ -137,6 +146,12 @@ export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | 
 
 /** Plain-English coaching for a mistake. */
 export function explainReview(r: DecisionReview, need: number): string {
+  if (r.defending) {
+    // "Trick 7: you played ♥7. The ♥A would have held declarer to 8 tricks; the ♥7 let them take 9."
+    const beat = r.bestTotal < need && r.afterTotal >= need ? ' That was the difference between beating the contract and letting it make.' : '';
+    const held = r.better ? `The ${cardLabel(r.better)} would have held declarer to ${r.bestTotal} tricks` : `A different card would have held declarer to ${r.bestTotal} tricks`;
+    return `Trick ${r.trickIndex + 1}: you played ${cardLabel(r.card)}. ${held}; the ${cardLabel(r.card)} let them take ${r.afterTotal}.${beat}`;
+  }
   const who = `from ${SEAT_NAME[r.seat]}`;
   const lost = r.bestTotal - r.afterTotal;
   const contractNote = r.bestTotal >= need && r.afterTotal < need ? ' That was the difference between making and going down.' : '';

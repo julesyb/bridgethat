@@ -13,9 +13,9 @@ import { ROBOT_AVATAR } from '../ui/Avatar';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
 import { useProgress } from '../progress';
-import { SEAT_NAME, sameCard, cardLabel, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
+import { SEAT_NAME, sameCard, cardLabel, sideOf, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
 import type { PlayState } from '../engine/play';
-import { reviewDecision, explainReview, type Decision, type DecisionReview } from '../engine/coach';
+import { reviewDecision, explainReview, tricksCost, type Decision, type DecisionReview } from '../engine/coach';
 import type { PlaySetup } from '../engine/setup';
 
 /** undefined = not studied yet, null = too big to solve on a phone */
@@ -56,9 +56,11 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
 
   const studied = reviews.filter((r) => r !== undefined).length;
   const done = studied >= decisions.length;
-  const mistakes = reviews.map((r, i) => ({ r, i })).filter((x): x is { r: DecisionReview; i: number } => !!x.r && x.r.afterTotal < x.r.bestTotal);
+  const mistakes = reviews.map((r, i) => ({ r, i })).filter((x): x is { r: DecisionReview; i: number } => !!x.r && tricksCost(x.r) > 0);
   const flagged = new Set(mistakes.map((m) => m.r.trickIndex));
   const made = final.declarerTricks >= need;
+  const declarer = setup.declarer ?? 'S';
+  const defending = sideOf(declarer) === 'EW';
 
   // hands left after this trick, with the trick itself on the table
   const t = final.tricks[trick];
@@ -140,7 +142,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
 
           <View style={{ alignItems: 'center', gap: 6 }}>
             <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>
-              {made ? 'Made' : `Down ${need - final.declarerTricks}`}, {final.declarerTricks} tricks.{' '}
+              {made ? 'Made' : `Down ${need - final.declarerTricks}`}, {final.declarerTricks} tricks{defending ? ` for ${SEAT_NAME[declarer]}` : ''}.{' '}
               {!done ? 'The coach is studying your play.' : mistakes.length ? `${mistakes.length} trick${mistakes.length > 1 ? 's' : ''} in red had a better card.` : decisions.length ? 'No better card anywhere.' : ''}
             </Text>
             {!done ? (

@@ -151,10 +151,6 @@ export function Rich({ text, style }: { text: string; style?: StyleProp<TextStyl
   );
 }
 
-export function Row({ children, style, gap = 10 }: { children: ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
-}
-
 export function Divider() {
   const c = useTheme();
   return <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: c.line }} />;

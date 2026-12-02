@@ -6,7 +6,7 @@
  * is short (a phone held sideways), so the cards keep the height.
  */
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brackets } from './Brackets';
 import { HomeButton } from './HomeButton';
@@ -19,22 +19,6 @@ export interface HeaderChip {
 }
 
 const SOFT = 'rgba(255,255,255,0.55)';
-
-export function TableButton({ label, onPress, active, children }: { label: string; onPress: () => void; active?: boolean; children: ReactNode }) {
-  const c = useTheme();
-  const { big } = useLayout();
-  const d = big ? 52 : 44;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => ({ minWidth: d, height: d, paddingHorizontal: 12, borderRadius: radius.chip, backgroundColor: active ? c.cardBack : SOFT, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
-    >
-      {children}
-    </Pressable>
-  );
-}
 
 export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = 'Home', right }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode }) {
   const c = useTheme();

@@ -144,3 +144,71 @@ describe('robot bidding: competition, conventions and strength', () => {
     expect(R('KQ.AQ4.KJ52.Q732', '1NT', 'P', '4NT', 'P')).not.toMatch(/^5[CDHS]$/); // 4NT over 1NT is quantitative
   });
 });
+
+describe("robot bidding: opener's rebid shows extra values", () => {
+  const R = (hand: string, ...calls: string[]) => robotCall(parseHand(hand), A('N', ...calls));
+  const after1D1S = ['1D', 'P', '1S', 'P'];
+
+  it('jumps in a six-card suit with 16-18', () => {
+    expect(R('A4.K3.AKJ953.Q72', ...after1D1S)).toBe('3D'); // 17
+    expect(R('A4.K3.KJ9653.Q72', ...after1D1S)).toBe('2D'); // 13: a simple rebid
+  });
+
+  it('jumps to 2NT with 18-19 balanced', () => {
+    expect(R('AQ4.KJ3.AQ52.K72', ...after1D1S)).toBe('2NT'); // 19
+  });
+
+  it('reverses with 17 or more, and not with less', () => {
+    expect(R('84.AQ73.AKJ95.K2', ...after1D1S)).toBe('2H'); // 17
+    expect(R('84.AQ73.AKJ95.Q2', ...after1D1S)).toBe('2D'); // 16: rebid the diamonds
+  });
+
+  it('jump shifts with 19 or more and a second suit', () => {
+    expect(R('A4.AQ73.AKJ95.K2', ...after1D1S)).toBe('3H');
+  });
+
+  it('never rebids 1NT with an unbalanced 16-17', () => {
+    const rng = makeRng(11);
+    let checked = 0;
+    for (let t = 0; t < 4000 && checked < 40; t++) {
+      const d = dealHands(rng);
+      const h = d.N;
+      const p = hcp(h);
+      if (p < 16 || p > 17 || robotCall(h, A('N')) !== '1D') continue;
+      const spades = h.filter((c) => c.suit === 'S').length;
+      if (spades >= 4) continue;
+      checked++;
+      expect(robotCall(h, A('N', ...after1D1S))).not.toBe('1NT');
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it("responder accepts opener's invitation with enough and passes without", () => {
+    expect(R('KJ84.Q73.Q4.J832', '1D', 'P', '1S', 'P', '3D', 'P')).toMatch(/^(3NT|4S|5D)$/); // 9 opposite 16-18
+    expect(R('98742.Q73.Q4.J83', '1D', 'P', '1S', 'P', '3D', 'P')).toBe('P'); // 5
+    expect(R('T6.AQT73.J3.QJT8', '1S', 'P', '1NT', 'P', '3S', 'P')).toMatch(/^(3NT|4S)$/); // 10 opposite 16-18
+  });
+
+  it('plays 3NT rather than a part score in a minor with game values', () => {
+    // 2/1 then a raise: 14 opposite an opening bid with no shortness
+    expect(R('96.AK9.AK7632.T2', '1S', 'P', '2D', 'P', '3D', 'P')).toBe('3NT');
+  });
+
+  it('stops below game less often when the partnership holds 26 or more', () => {
+    const rng = makeRng(2026);
+    let rich = 0;
+    let short = 0;
+    for (let t = 0; t < 3000; t++) {
+      const d = dealHands(rng);
+      const a = robotsBid(A((['N', 'E', 'S', 'W'] as const)[t % 4]), d, []);
+      const c = contractOf(a);
+      for (const side of [['N', 'S'], ['E', 'W']] as const) {
+        if (hcp(d[side[0]]) + hcp(d[side[1]]) < 26) continue;
+        rich++;
+        const game = !!c && side.includes(c.declarer as never) && c.level >= { NT: 3, S: 4, H: 4, D: 5, C: 5 }[c.strain];
+        if (!game) short++;
+      }
+    }
+    expect(short / rich).toBeLessThan(0.095); // about 10% before opener's rebids showed their strength
+  });
+});

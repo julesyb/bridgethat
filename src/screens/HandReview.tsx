@@ -10,9 +10,10 @@ import { AuctionView, CallText } from '../ui/bridge';
 import { GameMode } from '../ui/GameMode';
 import { FadeIn } from '../ui/motion';
 import { font, radius, size, useTheme } from '../ui/theme';
-import { SEAT_NAME, SUIT_SYMBOL, isRed, sideOf, tricksNeeded } from '../engine/cards';
+import { SEAT_NAME, SUIT_SYMBOL, isRed, tricksNeeded } from '../engine/cards';
 import { reviewAuction, replayHand, type LoggedHand } from '../engine/review';
 import { Debrief } from './Debrief';
+import { useProgress } from '../progress';
 
 export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => void }) {
   const c = useTheme();
@@ -20,7 +21,8 @@ export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => v
   const s = hand.setup;
   const declarer = s.declarer ?? 'S';
   const { final, decisions, defending } = useMemo(() => replayHand(hand), [hand]);
-  const calls = useMemo(() => (s.auction ? reviewAuction(s.deal.S, s.auction) : []), [s]);
+  const { p } = useProgress();
+  const calls = useMemo(() => (s.auction ? reviewAuction(s.deal.S, s.auction, p.system ?? 'standard') : []), [s, p.system]);
   const reviews = useMemo(() => [], []);
 
   if (playOpen)
@@ -95,12 +97,12 @@ export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => v
         <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink }}>The play</Text>
         {decisions.length ? (
           <>
-            <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4, marginBottom: 12 }}>Trick by trick, with the cards that would have taken more tricks.</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4, marginBottom: 12 }}>{defending ? `Trick by trick, with the cards that would have held ${SEAT_NAME[declarer]} to fewer tricks.` : 'Trick by trick, with the cards that would have taken more tricks.'}</Text>
             <Btn title="Review the play" onPress={() => setPlayOpen(true)} />
           </>
         ) : (
           <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>
-            {sideOf(declarer) === 'EW' ? `You defended. ${SEAT_NAME[declarer]} declared.` : 'No cards to review.'}
+            No cards to review.
           </Text>
         )}
       </View>
