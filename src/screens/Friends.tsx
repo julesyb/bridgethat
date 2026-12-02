@@ -10,6 +10,7 @@ import { FadeIn } from '../ui/motion';
 import { AvatarPicker, newAvatarSeed } from '../ui/Avatar';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { useProgress } from '../progress';
+import { useLayout } from '../ui/layout';
 // from seating, not room: room pulls in the realtime client, which loads only when a live table opens
 import { isRoomCode, newRoomCode } from '../net/seating';
 import { relayConfigured } from '../net/config';
@@ -26,10 +27,11 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
   const [pin, setPin] = useState(linkPin ?? '');
   const [name, setName] = useState(p.name);
   const live = relayConfigured();
+  const { wide } = useLayout();
 
   const go = (code: string, host: boolean, expect?: number) => (p.name.trim() ? onRoom(code, host, p.name.trim(), expect) : setStep({ kind: 'name', then: { code, host, expect } }));
   const join = () => isRoomCode(pin) && go(pin, false);
-  const field = { backgroundColor: c.surface, borderWidth: 2, borderColor: c.lineControl, borderRadius: radius.button, minHeight: 64, color: c.ink, textAlign: 'center' as const };
+  const field = { backgroundColor: c.surface, borderWidth: 2, borderColor: c.lineControl, borderRadius: radius.button, minHeight: 52, color: c.ink, textAlign: 'center' as const };
 
   if (step.kind === 'name') {
     const done = () => {
@@ -81,19 +83,21 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
     );
   }
 
+  // two matching cards, New game and Join a game: side by side on a wide screen, one above the other on a phone
+  const card = { flex: wide ? 1 : undefined, width: wide ? undefined : ('100%' as const), backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, padding: 20, gap: 12 };
+  const heading = { fontFamily: font.display, fontSize: size.heading, color: c.ink };
+  const sub = { fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.45 };
   return (
     <Screen title={t('home.friends')} onBack={onBack}>
-      <View style={{ alignItems: 'center', marginTop: 16 }}>
-        <View style={{ width: '100%', maxWidth: 420 }}>
+      <View style={{ width: '100%', maxWidth: wide ? 820 : 440, alignSelf: 'center', marginTop: 8, gap: 16, flexDirection: wide ? 'row' : 'column', alignItems: 'stretch' }}>
+        <View style={card}>
+          <Text style={heading}>{t('friends.newTitle')}</Text>
+          <Text style={[sub, { flexGrow: 1 }]}>{t('friends.newGameSub')}</Text>
           <Btn title={t('friends.newGame')} disabled={!live} onPress={() => setStep({ kind: 'count' })} />
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 10, lineHeight: size.small * 1.4 }}>
-            {t('friends.newGameSub')}
-          </Text>
         </View>
-
-        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 28, marginBottom: 12, textAlign: 'center' }}>{t('friends.orJoin')}</Text>
-
-        <View style={{ width: '100%', maxWidth: 420, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, padding: 22, gap: 14 }}>
+        <View style={card}>
+          <Text style={heading}>{t('friends.joinTitle')}</Text>
+          <Text style={[sub, { flexGrow: 1 }]}>{t('friends.joinSub')}</Text>
           <TextInput
             value={pin}
             onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
@@ -103,20 +107,20 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
             placeholder={t('friends.enterPin')}
             placeholderTextColor={c.inkFaint}
             accessibilityLabel={t('friends.pin')}
-            style={[field, { fontFamily: font.number, fontSize: 30, letterSpacing: pin ? 8 : 0 }]}
+            style={[field, { fontFamily: pin ? font.number : font.regular, fontSize: pin ? size.title : size.body, letterSpacing: pin ? 6 : 0 }]}
           />
-          <Btn title={t('friends.join')} kind="ghost" disabled={!live || !isRoomCode(pin)} onPress={join} />
+          <Btn title={t('friends.join')} disabled={!live || !isRoomCode(pin)} onPress={join} />
         </View>
-
-        {p.name ? (
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 22 }}>
-            {t('friends.playingAs', { name: p.name })}{' '}
-            <Text onPress={() => setStep({ kind: 'name', then: null })} style={{ color: c.ink, textDecorationLine: 'underline' }}>
-              {t('you.change')}
-            </Text>
-          </Text>
-        ) : null}
       </View>
+
+      {p.name ? (
+        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 20, textAlign: 'center' }}>
+          {t('friends.playingAs', { name: p.name })}{' '}
+          <Text onPress={() => setStep({ kind: 'name', then: null })} style={{ color: c.ink, textDecorationLine: 'underline' }}>
+            {t('you.change')}
+          </Text>
+        </Text>
+      ) : null}
     </Screen>
   );
 }
