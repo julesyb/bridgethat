@@ -81,7 +81,6 @@
       "name": "Bridge That",
       "shortName": "Bridge That",
       "description": "Learn bridge one trick at a time. Free forever: no ads, no paywall.",
-      "themeColor": "#1C1B22",
       "backgroundColor": "#F4EFE6"
     },
     "plugins": [

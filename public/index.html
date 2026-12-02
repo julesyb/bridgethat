@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!-- the browser bar matches the page; the app updates it for the player's own theme and the game board -->
+    <meta name="theme-color" content="#FBFBFA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0B0D" media="(prefers-color-scheme: dark)" />
+    <!--
+      Fonts for the web: woff2 files cut down to Latin, punctuation, arrows and card suits (about 40 KB each,
+      against 335 KB for each TTF the phones use). Preloaded so they arrive with the JavaScript.
+      Made from the @expo-google-fonts TTFs with fonttools:
+        pyftsubset <face>.ttf --unicodes="U+0000-024F,U+0259,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0300-0301,U+0303,U+0308,U+1E00-1EFF,U+2000-206F,U+2070-209F,U+20AC,U+2100-215F,U+2190-2199,U+2212,U+2215,U+2248,U+2260-2265,U+2605,U+2660-2667,U+FEFF,U+FFFD" --layout-features+=tnum,case --flavor=woff2
+    -->
+    <link rel="preload" href="/assets/fonts/Inter_400Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/Inter_500Medium.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/Inter_600SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/InterTight_600SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+    <style id="app-fonts">
+      @font-face { font-family: 'Inter_400Regular'; src: url('/assets/fonts/Inter_400Regular.woff2') format('woff2'); font-display: swap; }
+      @font-face { font-family: 'Inter_500Medium'; src: url('/assets/fonts/Inter_500Medium.woff2') format('woff2'); font-display: swap; }
+      @font-face { font-family: 'Inter_600SemiBold'; src: url('/assets/fonts/Inter_600SemiBold.woff2') format('woff2'); font-display: swap; }
+      @font-face { font-family: 'InterTight_600SemiBold'; src: url('/assets/fonts/InterTight_600SemiBold.woff2') format('woff2'); font-display: swap; }
+    </style>
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+        background-color: #FBFBFA;
+      }
+      /* no white flash before the app draws, for people in dark mode */
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background-color: #0B0B0D;
+        }
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript> You need to enable JavaScript to run this app. </noscript>
+    <div id="root"></div>
+  </body>
+</html>

@@ -11,7 +11,8 @@ import { FadeIn } from '../ui/motion';
 import { AvatarPicker, newAvatarSeed } from '../ui/Avatar';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { useProgress } from '../progress';
-import { isRoomCode, newRoomCode } from '../net/room';
+// from seating, not room: room pulls in the realtime client, which loads only when a live table opens
+import { isRoomCode, newRoomCode } from '../net/seating';
 import { relayConfigured } from '../net/config';
 import type { Seat } from '../engine/cards';
 

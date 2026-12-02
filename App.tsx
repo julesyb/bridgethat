@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Linking, Platform, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight';
+import { useAppFonts } from './src/ui/fonts';
 import { FadeIn } from './src/ui/motion';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { GameMode } from './src/ui/GameMode';
 import { useLayout } from './src/ui/layout';
+import { useThemeColor } from './src/ui/themeColor';
 import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { Home } from './src/screens/Home';
@@ -17,7 +17,6 @@ import { Learn } from './src/screens/Learn';
 import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
-import { RoomScreen } from './src/screens/RoomScreen';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
 import { Player, type SessionResult } from './src/screens/Player';
@@ -30,6 +29,9 @@ import { parseChallenge, type Challenge } from './src/engine/challenge';
 import type { Seat } from './src/engine/cards';
 import { lessonSession, unitTestSession, testOutSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
+
+// Live tables pull in the realtime client, so on web that code is its own chunk, fetched only when a room opens.
+const RoomScreen = lazy(() => import('./src/screens/RoomScreen').then((m) => ({ default: m.RoomScreen })));
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -141,7 +143,9 @@ function Main() {
     if (overlay?.type === 'room')
       return (
         <GameMode>
-          <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} onExit={() => setOverlay(null)} />
+          <Suspense fallback={<View style={{ flex: 1, backgroundColor: board.bg }} />}>
+            <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} onExit={() => setOverlay(null)} />
+          </Suspense>
         </GameMode>
       );
     if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
@@ -180,7 +184,8 @@ function Themed() {
     applyTextScale(scale);
     return { ...(isDark ? dark : light) };
   }, [isDark, scale]);
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, InterTight_600SemiBold });
+  useThemeColor(palette.bg);
+  const [fontsLoaded, fontError] = useAppFonts();
   // never hold the app on a blank screen for fonts: after a few seconds, or on an error, go on with the system font
   const [fontWait, setFontWait] = useState(true);
   useEffect(() => {
