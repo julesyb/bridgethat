@@ -973,13 +973,13 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Count, then answer",
-          body: "When partner opens one of a suit, count your points. They tell partner how high your side can go:\n- 0-5: pass\n- 6-9: a minimum answer, at the lowest level\n- 10-12: invite game\n- 13+: make sure your side reaches game\nModule 5 covers every response in detail.",
-          tip: "0-5 pass, 6-9 minimum, 10-12 invite, 13+ game.",
+          body: "When partner opens one of a suit, count your points. They tell partner how high your side can go:\n- 0-5: pass\n- 6-10: a minimum answer, at the lowest level\n- 11-12: invite game\n- 13+: make sure your side reaches game\nModule 5 covers every response in detail.",
+          tip: "0-5 pass, 6-10 minimum, 11-12 invite, 13+ game.",
         },
         {
           kind: 'teach',
           title: "Which bid",
-          body: "Partner opened 1♥ or 1♠:\n- 3+ cards in partner's major and 6-9: raise one level (1♥-2♥)\n- 4+ cards in partner's major and 10-12: jump one level (1♥-3♥)\n- No fit and 6+: bid a four-card suit of your own at the 1 level, otherwise 1NT with 6-9\n- 13+: bid a new suit. It is forcing: partner must bid again.",
+          body: "Partner opened 1♥ or 1♠:\n- 3+ cards in partner's major and 6-10: raise one level (1♥-2♥)\n- 4+ cards in partner's major and 11-12: jump one level (1♥-3♥)\n- No fit and 6+: bid a four-card suit of your own at the 1 level, otherwise 1NT with 6-10\n- 13+: bid a new suit. It is forcing: partner must bid again.",
         },
         {
           kind: 'bid',
@@ -995,15 +995,15 @@ export const unit: Unit = {
           hand: "K84.QJ3.J642.953",
           auction: { dealer: 'N', calls: ['1H', 'P', '?'] },
           answer: '2H',
-          explain: "♠K 3 + ♥Q 2 + ♥J 1 + ♦J 1 = 7 HCP, and three hearts give a fit. With 6-9, raise one level: 2♥.",
+          explain: "♠K 3 + ♥Q 2 + ♥J 1 + ♦J 1 = 7 HCP, and three hearts give a fit. With 6-10, raise one level: 2♥.",
         },
         {
           kind: 'bid',
           prompt: "Partner opens 1♥. Count your points, then make your call.",
-          hand: "A84.KJ73.Q642.95",
+          hand: "A84.KJ73.QJ42.95",
           auction: { dealer: 'N', calls: ['1H', 'P', '?'] },
           answer: '3H',
-          explain: "♠A 4 + ♥K 3 + ♥J 1 + ♦Q 2 = 10 HCP with four hearts. With 10-12 and four-card support, jump one level: 3♥ invites game.",
+          explain: "♠A 4 + ♥K 3 + ♥J 1 + ♦Q 2 + ♦J 1 = 11 HCP with four hearts. With 11-12 and four-card support, jump one level: 3♥ invites game.",
         },
         {
           kind: 'bid',
@@ -1011,7 +1011,7 @@ export const unit: Unit = {
           hand: "K84.73.QJ62.Q953",
           auction: { dealer: 'N', calls: ['1H', 'P', '?'] },
           answer: '1NT',
-          explain: "♠K 3 + ♦Q 2 + ♦J 1 + ♣Q 2 = 8 HCP. Only two hearts and no four-card spade suit to bid at the 1 level: with 6-9, bid 1NT.",
+          explain: "♠K 3 + ♦Q 2 + ♦J 1 + ♣Q 2 = 8 HCP. Only two hearts and no four-card spade suit to bid at the 1 level: with 6-10, bid 1NT.",
         },
         {
           kind: 'bid',
@@ -1026,7 +1026,7 @@ export const unit: Unit = {
           prompt: "Partner opens 1♠. You hold 11 HCP and four spades. What do you bid?",
           choices: ["2♠", "3♠", "4♠", "Pass"],
           answer: 1,
-          explain: "3♠: 10-12 with four-card support jumps one level and invites game. 2♠ shows only 6-9, and 4♠ would decide on game when partner may hold a minimum.",
+          explain: "3♠: 11-12 with four-card support jumps one level and invites game. 2♠ shows only 6-10, and 4♠ would decide on game when partner may hold a minimum.",
         },
         {
           kind: 'mcq',
