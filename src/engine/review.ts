@@ -4,25 +4,33 @@
  */
 import { hcp, sideOf, type Card } from './cards';
 import { parseBid, robotCall, seatAt, type Auction } from './auction';
-import { openingBid, respondTo1NT, respondToMajor, directAction } from './bidding';
+import { openingBid, respondTo1NT, respondToMajor, directAction, acolNotrumpRebid, type BiddingSystem } from './bidding';
 import { newPlay, playCard, type PlayState } from './play';
 import type { Decision } from './coach';
 import type { PlaySetup } from './setup';
 
-/** The coach's suggestion for your call, with the reason when it's a standard situation. */
-export function hintFor(hand: Card[], a: Auction): { call: string; why: string } {
-  const call = robotCall(hand, a);
+/** The coach's suggestion for your call, with the reason when it's a standard situation, in the given system. */
+export function hintFor(hand: Card[], a: Auction, system: BiddingSystem = 'standard'): { call: string; why: string } {
+  const call = robotCall(hand, a, system);
   const calls = a.calls.map((c, i) => ({ c, seat: seatAt(a, i) }));
   const bids = calls.filter((x) => parseBid(x.c));
   const mine = calls.filter((x) => x.seat === 'S' && x.c !== 'P');
   const ours = calls.filter((x) => sideOf(x.seat) === 'NS' && x.c !== 'P');
   const reasonIf = (adv: { call: string; reason: string }) => (adv.call === call && adv.reason ? adv.reason : '');
   let why = '';
-  if (!bids.length) why = reasonIf(openingBid(hand));
+  if (!bids.length) why = reasonIf(openingBid(hand, system));
   else if (bids[0].seat === 'N' && !mine.length && bids.length === 1) {
     const o = parseBid(bids[0].c)!;
-    if (o.level === 1 && o.strain === 'NT') why = reasonIf(respondTo1NT(hand));
-    else if (o.level === 1 && (o.strain === 'H' || o.strain === 'S')) why = reasonIf(respondToMajor(hand, o.strain));
+    if (o.level === 1 && o.strain === 'NT') why = reasonIf(respondTo1NT(hand, system));
+    else if (o.level === 1 && (o.strain === 'H' || o.strain === 'S')) why = reasonIf(respondToMajor(hand, o.strain, system));
+  } else if (system === 'acol' && bids.length === 2 && bids[0].seat === 'S' && bids[1].seat === 'N' && mine.length === 1 && ours.length === 2 && calls.every((x) => sideOf(x.seat) === 'NS' || x.c === 'P')) {
+    // I opened a suit, partner answered a new suit at the one level: the notrump rebid ranges
+    const o = parseBid(bids[0].c)!;
+    const r = parseBid(bids[1].c)!;
+    if (o.level === 1 && o.strain !== 'NT' && r.level === 1 && r.strain !== 'NT' && r.strain !== o.strain) {
+      const adv = acolNotrumpRebid(hand, r.strain);
+      if (adv) why = reasonIf(adv);
+    }
   } else if (sideOf(bids[0].seat) === 'EW' && !ours.length && bids.length === 1) {
     const o = parseBid(bids[0].c)!;
     if (o.level === 1 && o.strain !== 'NT') why = reasonIf(directAction(hand, o.strain));

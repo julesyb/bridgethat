@@ -92,6 +92,10 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           <Seg options={[{ label: 'Auto', value: 'system' as ThemePref }, { label: 'Light', value: 'light' as ThemePref }, { label: 'Dark', value: 'dark' as ThemePref }]} value={p.theme} onChange={(v) => set('theme', v)} />
         </Block>
         <Divider />
+        <Block label="Bidding system" sub="How the computer bids, and the coach's advice.">
+          <Seg options={[{ label: 'Standard American', value: 'standard' as Progress['system'] }, { label: 'Acol', value: 'acol' as Progress['system'] }]} value={p.system} onChange={(v) => set('system', v)} />
+        </Block>
+        <Divider />
         {Platform.OS !== 'web' ? (
           <>
             <Toggle label="Vibration" sub="When you answer or play a card." value={p.haptics} onChange={(v) => set('haptics', v)} />
