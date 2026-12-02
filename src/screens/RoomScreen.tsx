@@ -4,20 +4,21 @@
  * Each player calls and plays from their own seat and sees only their own hand (and dummy once the opening lead is made).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
-import { font, size, useTheme } from '../ui/theme';
+import { font, radius, size, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { shareOrCopy } from '../ui/share';
 import { SITE } from '../site';
-import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
+import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus, type VideoSignal } from '../net/room';
+import { VideoBar } from '../ui/VideoBar';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
 import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../net/table';
-import { partnerOf, sideOf, type Card as C, type Seat, type Strain } from '../engine/cards';
+import { isRed, partnerOf, sideOf, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { t, seatName, strainText } from '../i18n';
 import { auctionOver, contractOf, type Call } from '../engine/auction';
 import { legalCards, isOver } from '../engine/play';
@@ -53,6 +54,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const [note, setNote] = useState('');
 
   const send = (m: RoomMessage) => room.current?.send(m);
+  // video (website): setup messages for it go to the video panel
+  const videoInbox = useRef<((s: VideoSignal) => void) | null>(null);
   // the host applies a change, then sends the whole table to everyone
   const commit = (next: Table | null) => {
     if (!next) return;
@@ -70,7 +73,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
       },
       onPeople: setPeople,
       onMessage: (m: RoomMessage) => {
-        if (m.t === 'sync-request') {
+        if (m.t === 'rtc') videoInbox.current?.(m);
+        else if (m.t === 'sync-request') {
           if (host) send({ t: 'table', table: tableRef.current });
         } else if (m.t === 'table') {
           if (!host && isNewer(tableRef.current, m.table)) {
@@ -94,6 +98,17 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const lobbySeats = table.seats ?? assignSeats(null, people);
   const mySeat: Seat | null = SEAT_ORDER.find((s) => lobbySeats[s]?.id === me.id) ?? null;
   const viewer: Seat = mySeat ?? 'S';
+  const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
+  // each player's video says where they sit and who they are, like the seats: West · Gus
+  const videoLabel = (id: string) => {
+    const seat = SEAT_ORDER.find((s) => lobbySeats[s]?.id === id);
+    const who = people.find((x) => x.id === id)?.name ?? '';
+    return seat ? `${seatName(seat)} · ${who}` : who;
+  };
+  const video = (
+    <VideoBar me={me.id} present={people.map((x) => x.id).filter((id) => id !== me.id)} label={videoLabel} send={(sig) => send(sig)} inbox={videoInbox} top={insets.top + (screenW < 600 ? 104 : 64)} />
+  );
 
   // remember the seat (and, for the host, the table) so a reload comes back to it
   useEffect(() => {
@@ -162,6 +177,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
 
   const start = () => commit(dealTable(tableRef.current, assignSeats(tableRef.current.seats, people)));
 
+  // the stages of the game; the video panel stays mounted across all of them, so a call is never dropped
+  const stage = (): React.ReactNode => {
   // ---------- the auction ----------
   if (table.phase === 'auction' && table.fresh && table.auction) {
     const over = auctionOver(table.auction);
@@ -266,7 +283,6 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   // dummy, you play both), and dummy for everyone once the opening lead is made
   const yours = SEAT_ORDER.filter((s) => s === mySeat || (controls(s) && (s !== dummy || dummyDown)));
   const faceUp: Seat[] = [...new Set([...yours, ...(dummyDown ? [dummy] : [])])];
-  const need = setup.level + 6;
   const ns = sideOf(declarer) === 'NS' ? st.declarerTricks : st.defenderTricks;
   const ew = sideOf(declarer) === 'NS' ? st.defenderTricks : st.declarerTricks;
   return (
@@ -299,17 +315,75 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
         </View>
       ) : null}
       {done ? (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 22 }}>
-          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
-            {setup.level}{strainText(setup.strain)}{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''} {t('bid.by', { seat: seatName(declarer) })} {'·'} {st.declarerTricks >= need ? (st.declarerTricks > need ? t('play.madePlus', { n: st.declarerTricks - need }) : t('play.made')) : t('play.down', { n: need - st.declarerTricks })} {'·'} {t('debrief.tricks', { n: st.declarerTricks })}
-          </Text>
-          <Text style={{ display: p.showScore ? 'flex' : 'none', fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginVertical: 8 }}>
-            {t('room.score', { n: duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, st.declarerTricks, setup.vul) })}
-          </Text>
-          {host ? <Btn title={t('room.dealAnother')} onPress={start} /> : <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t('room.waitDeal')}</Text>}
-        </View>
+        <RoomResult
+          setup={setup}
+          declarer={declarer}
+          by={nameOf(declarer)}
+          tricks={st.declarerTricks}
+          ours={sideOf(viewer) === sideOf(declarer)}
+          showScore={p.showScore}
+          host={host}
+          onDeal={start}
+        />
       ) : null}
     </RoomTable>
+  );
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      {stage()}
+      {video}
+    </View>
+  );
+}
+
+/** The end of a hand at a live table: a card in the middle of the screen, like the end of a hand against the computer. */
+function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2; vul: boolean }; declarer: Seat; by: string; tricks: number; ours: boolean; showScore: boolean; host: boolean; onDeal: () => void }) {
+  const c = useTheme();
+  const need = setup.level + 6;
+  const made = tricks >= need;
+  const good = made === ours;
+  const pts = duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, tricks, setup.vul);
+  const declSide = sideOf(declarer);
+  // points go to the side that scored them: declarer's side when made, the defenders when it went down
+  const ns = declSide === 'NS' ? Math.max(0, pts) : Math.max(0, -pts);
+  const ew = declSide === 'EW' ? Math.max(0, pts) : Math.max(0, -pts);
+  const red = setup.strain !== 'NT' && isRed(setup.strain);
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(10,14,30,0.35)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
+      <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 440, backgroundColor: c.surface, borderRadius: radius.xl, overflow: 'hidden' }}>
+        <View style={{ alignItems: 'center', paddingTop: 22, paddingBottom: 18, paddingHorizontal: 16 }}>
+          <Text style={{ fontFamily: font.display, fontSize: 36, color: good ? c.good : c.bad }}>{good ? t('play.youWon') : t('play.youLost')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+            <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
+              {setup.level}
+              <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
+              {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
+              <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}> {t('bid.by', { seat: by })}</Text>
+            </Text>
+            <View style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: good ? c.goodSoft : c.badSoft }}>
+              <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: good ? c.good : c.bad }}>
+                {made ? (tricks > need ? t('play.madePlus', { n: tricks - need }) : t('play.made')) : t('play.down', { n: need - tricks })}
+              </Text>
+            </View>
+          </View>
+        </View>
+        {showScore ? (
+          <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.line }}>
+            {([[t('side.NS'), ns], [t('side.EW'), ew]] as [string, number][]).map(([label, v], i) => (
+              <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 14, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
+                <Text style={{ fontFamily: font.number, fontSize: size.title, color: c.ink }}>{v}</Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{label}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <View style={{ padding: 16, paddingTop: 4 }}>
+          {host ? <Btn title={t('room.dealAnother')} onPress={onDeal} /> : <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', paddingVertical: 10 }}>{t('room.waitDeal')}</Text>}
+        </View>
+      </View>
+    </View>
   );
 }
 
