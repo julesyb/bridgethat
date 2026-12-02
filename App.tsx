@@ -15,6 +15,7 @@ import { Home } from './src/screens/Home';
 import type { NavIntent, Page } from './src/nav';
 import { Learn } from './src/screens/Learn';
 import { ComputerLevel } from './src/screens/ComputerLevel';
+import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
 import { RoomScreen } from './src/screens/RoomScreen';
 import { Stats } from './src/screens/Stats';
@@ -40,6 +41,7 @@ type Overlay =
   | { type: 'room'; code: string; host: boolean; name: string; expect?: number }
   | { type: 'glossary' }
   | { type: 'settings' }
+  | { type: 'handReview'; index: number }
   | null;
 
 function Main() {
@@ -89,6 +91,8 @@ function Main() {
         return setOverlay({ type: 'play', level: a.level, coached: a.coached, setup: a.daily ? dailySetup(today()) : undefined });
       case 'computer':
         return setPage('computer');
+      case 'handReview':
+        return setOverlay({ type: 'handReview', index: a.index });
       case 'learn':
       case 'friends':
       case 'me':
@@ -143,6 +147,7 @@ function Main() {
       );
     if (overlay?.type === 'glossary') return <Browse onBack={() => setOverlay(null)} openLesson={(id) => start(() => lessonSession(p, id))} />;
     if (overlay?.type === 'settings') return <Settings onBack={() => setOverlay(null)} />;
+    if (overlay?.type === 'handReview' && p.handLog?.[overlay.index]) return <HandReview hand={p.handLog[overlay.index]} onBack={() => setOverlay(null)} />;
     return null;
   })();
   // every screen change fades in, so moving around never snaps or blinks

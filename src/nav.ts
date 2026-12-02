@@ -14,6 +14,7 @@ export type NavIntent =
   | { type: 'round'; count: number; diff: Difficulty }
   | { type: 'drill'; drill: DrillId }
   | { type: 'play'; level: Level; daily?: boolean; coached?: boolean }
+  | { type: 'handReview'; index: number }
   | { type: 'learn' }
   | { type: 'computer' }
   | { type: 'friends' }

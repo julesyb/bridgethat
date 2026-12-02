@@ -1,4 +1,5 @@
 import type { Level } from './engine/robots';
+import type { LoggedHand } from './engine/review';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -56,6 +57,8 @@ export interface Progress {
   daily: Record<string, number>;
   /** Today's hand: tricks taken, by day */
   dailyHands: Record<string, number>;
+  /** hands played with the computer, newest last, kept on this device for Learn from today's hands */
+  handLog: LoggedHand[];
   rounds: { played: number; best: number };
   hands: { played: number; made: number };
   /** your side's results on finished hands: made it or beat it is a win; a tie only happens against a friend's challenge */
@@ -93,6 +96,7 @@ export const freshProgress = (): Progress => ({
   drills: {},
   daily: {},
   dailyHands: {},
+  handLog: [],
   rounds: { played: 0, best: 0 },
   hands: { played: 0, made: 0 },
   record: { won: 0, lost: 0, tied: 0 },

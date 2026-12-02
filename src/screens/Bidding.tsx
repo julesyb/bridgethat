@@ -14,34 +14,12 @@ import { useLayout } from '../ui/layout';
 import { IconClose } from '../ui/icons';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { SEAT_NAME, SUIT_SYMBOL, hcp, isRed, sideOf, suitCards, type Card } from '../engine/cards';
-import { auctionOver, contractOf, parseBid, robotCall, seatAt, toCall, type Auction } from '../engine/auction';
-import { openingBid, respondTo1NT, respondToMajor, directAction } from '../engine/bidding';
+import { auctionOver, contractOf, robotCall, toCall, type Auction } from '../engine/auction';
+import { hintFor } from '../engine/review';
 import { dealerFor, setupFromAuction, vulnerability, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { useProgress } from '../progress';
 import { cue } from '../ui/feedback';
 
-
-/** The coach's suggestion for your call, with the reason when it's a standard situation. */
-function hintFor(hand: Card[], a: Auction): { call: string; why: string } {
-  const call = robotCall(hand, a);
-  const calls = a.calls.map((c, i) => ({ c, seat: seatAt(a, i) }));
-  const bids = calls.filter((x) => parseBid(x.c));
-  const mine = calls.filter((x) => x.seat === 'S' && x.c !== 'P');
-  const ours = calls.filter((x) => sideOf(x.seat) === 'NS' && x.c !== 'P');
-  const reasonIf = (adv: { call: string; reason: string }) => (adv.call === call && adv.reason ? adv.reason : '');
-  let why = '';
-  if (!bids.length) why = reasonIf(openingBid(hand));
-  else if (bids[0].seat === 'N' && !mine.length && bids.length === 1) {
-    const o = parseBid(bids[0].c)!;
-    if (o.level === 1 && o.strain === 'NT') why = reasonIf(respondTo1NT(hand));
-    else if (o.level === 1 && (o.strain === 'H' || o.strain === 'S')) why = reasonIf(respondToMajor(hand, o.strain));
-  } else if (sideOf(bids[0].seat) === 'EW' && !ours.length && bids.length === 1) {
-    const o = parseBid(bids[0].c)!;
-    if (o.level === 1 && o.strain !== 'NT') why = reasonIf(directAction(hand, o.strain));
-  }
-  if (!why) why = call === 'P' ? 'Nothing more to show.' : 'Your points plus what partner has shown.';
-  return { call, why };
-}
 
 /** Your thirteen cards in one row, sized to the screen. */
 function HandRow({ cards, maxCard = 104 }: { cards: Card[]; maxCard?: number }) {

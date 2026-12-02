@@ -6,7 +6,11 @@ import { Screen } from '../ui/Screen';
 import { Card, Progress as Bar, Rich } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { IconCheck, IconChevron, IconLock, IconStar } from '../ui/icons';
-import { useProgress } from '../progress';
+import { useProgress, today } from '../progress';
+import { SEAT_NAME, SUIT_SYMBOL, isRed } from '../engine/cards';
+import { replayHand } from '../engine/review';
+
+const replayTricks = (h: Parameters<typeof replayHand>[0]) => replayHand(h).final.declarerTricks;
 import { PASS_MARK, pct, nextUp, lessonDone, lessonUnlocked, lessonKeys, pathUnits, unitTestPassed, unitTestUnlocked, unitUnlocked } from '../content/curriculum';
 import { mastery } from '../srs';
 import type { NavIntent } from '../nav';
@@ -57,6 +61,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
   const currentId = up.type === 'lesson' ? up.lesson.id : up.type === 'test' ? `test:${up.unit.id}` : null;
   // everything folded except the module you're working on
   const [openSet, setOpenSet] = useState<Set<string>>(() => new Set(up.type === 'done' ? [] : [up.unit.id]));
+  const todays = (p.handLog ?? []).map((h, i) => ({ h, i })).filter(({ h }) => h.date === today()).reverse();
   const toggle = (id: string) =>
     setOpenSet((cur) => {
       const next = new Set(cur);
@@ -67,6 +72,35 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
 
   return (
     <Screen title="Learn" onBack={onBack}>
+      <Fold open={openSet.has('today')} onToggle={() => toggle('today')} title="Learn from today's hands" right={todays.length ? `${todays.length} played` : undefined}>
+        {todays.length ? (
+          <Card pad={4}>
+            {todays.map(({ h, i }, k) => {
+              const d = h.setup.declarer ?? 'S';
+              const need = h.setup.level + 6;
+              const got = h.cards.length ? replayTricks(h) : 0;
+              const res = got >= need ? (got === need ? 'Made' : `Made +${got - need}`) : `Down ${need - got}`;
+              return (
+                <Pressable key={i} onPress={() => go({ type: 'handReview', index: i })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 64, borderTopWidth: k ? 1 : 0, borderTopColor: c.line, backgroundColor: pressed ? c.surfaceAlt : 'transparent' })}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
+                      {h.setup.board ? `Board ${h.setup.board}` : 'Hand'}: {h.setup.level}
+                      <Text style={{ color: h.setup.strain !== 'NT' && isRed(h.setup.strain) ? c.heart : c.ink }}>{h.setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[h.setup.strain]}</Text>
+                      {h.setup.doubled === 2 ? 'XX' : h.setup.doubled === 1 ? 'X' : ''} by {SEAT_NAME[d]}
+                    </Text>
+                    <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
+                      {res} {'\u00b7'} North-South {h.score > 0 ? `+${h.score}` : h.score}
+                    </Text>
+                  </View>
+                  <IconChevron color={c.inkSoft} />
+                </Pressable>
+              );
+            })}
+          </Card>
+        ) : (
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>Hands you play today show here, with a review of your bidding and play.</Text>
+        )}
+      </Fold>
       {units.map(({ unit, lessons }) => {
         const done = lessons.filter((l) => lessonDone(p, l.id)).length;
         const open = unitUnlocked(p, unit.id);

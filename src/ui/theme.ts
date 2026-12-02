@@ -153,7 +153,7 @@ export const board: Palette = {
   bg: '#5B8CFF',
   surface: '#FFFFFF',
   surfaceAlt: 'rgba(255,255,255,0.55)',
-  ink: '#0B0B0D',
+  ink: '#0F1B47', //          deep navy reads better on royal blue than black
   inkSoft: '#1E2A4A',
   inkFaint: '#1E2A4A',
   line: 'rgba(11,11,13,0.14)',
