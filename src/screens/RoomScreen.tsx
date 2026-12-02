@@ -1,6 +1,7 @@
 /**
- * A live table with friends: waiting room, then the game.
- * The host's device runs the game (rules, robots for empty seats) and sends the table to everyone.
+ * A live table with friends: waiting room, then the auction, then the play.
+ * The host's device runs the game (deal, rules, robots for empty seats) and sends the whole table to everyone.
+ * Each player calls and plays from their own seat and sees only their own hand (and dummy once the opening lead is made).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -12,12 +13,13 @@ import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { shareOrCopy } from '../ui/share';
-import { Room, seatPlayers, type Player, type RoomMessage, type SeatMap } from '../net/room';
-import { sideOf, SEAT_NAME, SUIT_SYMBOL, sameCard, type Card as C, type Seat, type Strain } from '../engine/cards';
-import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
-import { robotCard } from '../engine/robots';
-import { randomSetup, type PlaySetup } from '../engine/setup';
+import { Room, seatPlayers, type Player, type RoomMessage } from '../net/room';
+import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../net/table';
+import { partnerOf, sideOf, SEAT_NAME, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
+import { auctionOver, contractOf, type Call } from '../engine/auction';
+import { legalCards, isOver } from '../engine/play';
 import { duplicateScore } from '../engine/scoring';
+import { Bidding } from './Bidding';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { cue } from '../ui/feedback';
 import { recordResult, useProgress } from '../progress';
@@ -28,25 +30,21 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
-  const recorded = useRef<PlayState | null>(null);
   const me = useMemo<Player>(() => ({ id: newId(), name: name || (host ? 'Host' : 'Guest'), host, joinedAt: Date.now(), avatar: p.avatar || undefined }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const room = useRef<Room | null>(null);
   const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
   const [people, setPeople] = useState<Player[]>([]);
-  const [seats, setSeats] = useState<SeatMap | null>(null);
-  const [setup, setSetup] = useState<Omit<PlaySetup, 'challenge'> | null>(null);
-  const [st, setSt] = useState<PlayState | null>(null);
+  const [table, setTable] = useState<Table>(() => emptyTable(newId()));
+  const tableRef = useRef(table);
   const [note, setNote] = useState('');
-  const stRef = useRef<PlayState | null>(null);
-  const seatsRef = useRef<SeatMap | null>(null);
-  stRef.current = st;
-  seatsRef.current = seats;
 
-  // the host applies a card, then tells everyone
-  const applyAndSend = (card: C) => {
-    const next = playCard(stRef.current!, card);
-    setSt(next);
-    room.current?.send({ t: 'state', state: next });
+  const send = (m: RoomMessage) => room.current?.send(m);
+  // the host applies a change, then sends the whole table to everyone
+  const commit = (next: Table | null) => {
+    if (!next) return;
+    tableRef.current = next;
+    setTable(next);
+    send({ t: 'table', table: next });
   };
 
   useEffect(() => {
@@ -54,18 +52,15 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
       onStatus: setStatus,
       onPeople: setPeople,
       onMessage: (m: RoomMessage) => {
-        if (m.t === 'start') {
-          setSetup(m.setup);
-          setSeats(m.seats);
-          setSt(m.state);
-        } else if (m.t === 'state') setSt(m.state);
-        else if (m.t === 'end') onExit();
-        else if (m.t === 'play' && host) {
-          // only accept a card from the person sitting in that seat, on their turn, if it's legal
-          const s = stRef.current;
-          const owner = seatsRef.current?.[m.seat];
-          if (s && owner?.id === m.from && s.turn === m.seat && legalCards(s.hands[m.seat], s.trick).some((x) => sameCard(x, m.card))) applyAndSend(m.card);
-        }
+        if (m.t === 'table') {
+          if (!host && isNewer(tableRef.current, m.table)) {
+            tableRef.current = m.table;
+            setTable(m.table);
+          }
+        } else if (m.t === 'end') onExit();
+        // the host checks every call and card: right seat, right person, their turn, legal
+        else if (host && m.t === 'call') commit(applyCall(tableRef.current, m.seat, m.call, m.from));
+        else if (host && m.t === 'play') commit(applyPlay(tableRef.current, m.seat, m.card, m.from));
       },
     });
     return () => {
@@ -74,53 +69,67 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lobbySeats = seats ?? seatPlayers(people);
-  const mySeat: Seat = (SEAT_ORDER.find((s) => lobbySeats[s]?.id === me.id) as Seat) ?? 'S';
-  const humanAt = (seat: Seat) => (seat === 'N' ? true : !!seats?.[seat]); // declarer (host) plays dummy
-
-  const start = () => {
-    const sp = randomSetup();
-    const plan = { deal: sp.deal, level: sp.level, strain: sp.strain, vul: sp.vul };
-    const seated = seatPlayers(people);
-    const state = newPlay(sp.deal, sp.strain, 'S');
-    setSetup(plan);
-    setSeats(seated);
-    setSt(state);
-    room.current?.send({ t: 'start', setup: plan, seats: seated, state });
-  };
-
-  // once per finished hand: your side won if it made the contract (declaring) or beat it (defending)
-  useEffect(() => {
-    if (!st || !setup || !isOver(st) || recorded.current === st) return;
-    recorded.current = st;
-    const declaring = host || sideOf(seatsRef.current ? ((Object.keys(seatsRef.current) as Seat[]).find((k) => seatsRef.current![k]?.id === me.id) ?? 'S') : 'S') === 'NS';
-    const made = st.declarerTricks >= setup.level + 6;
-    update((x) => recordResult(x, made === declaring ? 'won' : 'lost'));
-  }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
+  const st = table.phase === 'play' ? table.play : null;
+  const setup = table.setup;
+  const lobbySeats = table.seats ?? seatPlayers(people);
+  const mySeat: Seat | null = SEAT_ORDER.find((s) => lobbySeats[s]?.id === me.id) ?? null;
+  const viewer: Seat = mySeat ?? 'S';
 
   // short pause on each finished trick, everywhere
   const { pause, trick: showTrick, winner: lastWinner } = useTrickPause(st);
 
-  // the host plays the robots in empty seats
+  // the host runs the robots in empty seats, and moves on from a finished auction after a moment to read it
   useEffect(() => {
-    if (!host || !st || isOver(st) || pause || humanAt(st.turn)) return;
-    const t = setTimeout(() => applyAndSend(robotCard(stRef.current!, 'intermediate')), 700);
-    return () => clearTimeout(t);
-  }, [st, pause]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!host) return;
+    const t = tableRef.current;
+    if (t.phase === 'auction' && t.auction && auctionOver(t.auction)) {
+      const id = setTimeout(() => commit(finishAuction(tableRef.current)), 2500);
+      return () => clearTimeout(id);
+    }
+    if (pause) return;
+    const seat = seatToAct(t);
+    if (!seat || controllerOf(t, seat) !== ROBOT) return;
+    const id = setTimeout(() => commit(robotMove(tableRef.current)), t.phase === 'auction' ? 750 : 700);
+    return () => clearTimeout(id);
+  }, [table, pause]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // once per finished hand that you saw being played: your side won if it made the contract (declaring) or beat it (defending)
+  const seen = useRef('');
+  const recorded = useRef('');
   useEffect(() => {
-    if (st && isOver(st)) cue(st.declarerTricks >= (setup?.level ?? 0) + 6 ? 'complete' : 'wrong', p);
-  }, [st && isOver(st)]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!st || !setup) return;
+    const key = `${table.epoch}-${table.hand}`;
+    if (!isOver(st)) {
+      seen.current = key;
+      return;
+    }
+    if (recorded.current === key || seen.current !== key) return;
+    recorded.current = key;
+    const made = st.declarerTricks >= setup.level + 6;
+    const ours = sideOf(viewer) === sideOf(setup.declarer ?? 'S');
+    cue(made === ours ? 'complete' : 'wrong', p);
+    if (mySeat) update((x) => recordResult(x, made === ours ? 'won' : 'lost'));
+  }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const controls = (seat: Seat) => (host ? seat === 'S' || seat === 'N' : seat === mySeat);
-  const myTurn = !!st && !pause && !isOver(st) && controls(st.turn);
-  const legal = myTurn ? legalCards(st!.hands[st!.turn], st!.trick) : [];
-  const tap = (seat: Seat, card: C) => {
-    if (!myTurn || seat !== st!.turn || !legal.some((l) => sameCard(l, card))) return;
-    cue('card', p);
-    if (host) applyAndSend(card);
-    else room.current?.send({ t: 'play', seat, card, from: me.id });
-  };
+  const start = () => commit(dealTable(tableRef.current, seatPlayers(people)));
+
+  // ---------- the auction ----------
+  if (table.phase === 'auction' && table.fresh && table.auction) {
+    const over = auctionOver(table.auction);
+    const call = (x: Call) => (host ? commit(applyCall(tableRef.current, viewer, x, me.id)) : send({ t: 'call', seat: viewer, call: x, from: me.id }));
+    return (
+      <Bidding
+        key={`${table.epoch}-${table.hand}`}
+        fresh={table.fresh}
+        auction={table.auction}
+        seat={viewer}
+        onCall={mySeat ? call : undefined}
+        onExit={onExit}
+        exitLabel="Leave the table"
+        waiting={over ? (contractOf(table.auction) ? 'Play begins in a moment.' : 'The next board is dealt in a moment.') : undefined}
+      />
+    );
+  }
 
   // ---------- waiting room ----------
   if (!st || !setup) {
@@ -167,8 +176,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
                     {who ? `${who.name}${who.id === me.id ? ' (you)' : ''}` : invited(seat) ? 'Waiting for a friend' : 'Robot'}
                   </Text>
                   <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
-                    {SEAT_NAME[seat]} {'·'} {seat === 'S' ? 'declarer' : seat === 'N' ? 'partner (dummy)' : 'defender'}
-                    {who ? '' : invited(seat) ? ' · a robot plays if they don\u2019t come' : ''}
+                    {SEAT_NAME[seat]} {'·'} partner {SEAT_NAME[partnerOf(seat)]}
+                    {who ? '' : invited(seat) ? ' · a robot plays if they don’t come' : ''}
                   </Text>
                 </View>
               </View>
@@ -184,16 +193,30 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
     );
   }
 
-  // ---------- the game ----------
-  const viewer = host ? 'S' : mySeat;
-  const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
-  const nameOf = (seat: Seat) => (seats?.[seat] ? `${seat} \u00b7 ${seats[seat]!.name}` : SEAT_NAME[seat]);
-  const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
-  const faceUp: Seat[] = [viewer, ...(dummyDown ? (['N'] as Seat[]) : [])];
+  // ---------- the play ----------
+  const seats = table.seats;
+  const declarer: Seat = setup.declarer ?? 'S';
+  const dummy = partnerOf(declarer);
   const done = isOver(st);
+  const controls = (seat: Seat) => controllerOf(table, seat) === me.id;
+  const myTurn = !pause && !done && controls(st.turn);
+  const legal = myTurn ? legalCards(st.hands[st.turn], st.trick) : [];
+  const tap = (seat: Seat, card: C) => {
+    if (!myTurn || seat !== st.turn) return;
+    cue('card', p);
+    if (host) commit(applyPlay(tableRef.current, seat, card, me.id));
+    else send({ t: 'play', seat, card, from: me.id });
+  };
+  const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
+  const nameOf = (seat: Seat) => (seat === mySeat ? 'You' : seats?.[seat] ? `${seat} · ${seats[seat]!.name}` : SEAT_NAME[seat]);
+  const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
+  // your own hand, and dummy once the opening lead is made
+  const faceUp: Seat[] = [viewer, ...(dummyDown ? [dummy] : [])];
   const need = setup.level + 6;
+  const ns = sideOf(declarer) === 'NS' ? st.declarerTricks : st.defenderTricks;
+  const ew = sideOf(declarer) === 'NS' ? st.defenderTricks : st.declarerTricks;
   return (
-    <RoomTable setup={setup} by="South" code={code} tricks={p.showScore ? `NS ${st.declarerTricks}  \u00b7  EW ${st.defenderTricks}` : undefined} onExit={onExit}>
+    <RoomTable setup={setup} by={nameOf(declarer)} code={code} tricks={p.showScore ? `NS ${ns}  ·  EW ${ew}` : undefined} onExit={onExit}>
       <GameTable
         trump={setup.strain}
         {...tableProps({
@@ -210,17 +233,17 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
         })}
         center={
           <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, textAlign: 'center' }}>
-            {done ? '' : pause ? `${nameOf(lastWinner ?? 'S')} won the trick` : myTurn ? (st.turn === 'N' ? "Your turn: play from dummy" : 'Your turn') : `${nameOf(st.turn)} to play`}
+            {done ? '' : pause ? `${nameOf(lastWinner ?? 'S')} won the trick` : myTurn ? (st.turn !== viewer ? 'Your turn: play from dummy' : 'Your turn') : `${nameOf(st.turn)} to play`}
           </Text>
         }
       />
       {done ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 22 }}>
           <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
-            {setup.level}{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]} {st.declarerTricks >= need ? (st.declarerTricks > need ? `made +${st.declarerTricks - need}` : 'made') : `down ${need - st.declarerTricks}`} {'·'} {st.declarerTricks} tricks
+            {setup.level}{setup.strain === 'NT' ? 'NT' : SUIT_SYMBOL[setup.strain]}{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''} by {SEAT_NAME[declarer]} {st.declarerTricks >= need ? (st.declarerTricks > need ? `made +${st.declarerTricks - need}` : 'made') : `down ${need - st.declarerTricks}`} {'·'} {st.declarerTricks} tricks
           </Text>
           <Text style={{ display: p.showScore ? 'flex' : 'none', fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginVertical: 8 }}>
-            Score {duplicateScore({ level: setup.level, strain: setup.strain, doubled: 0 }, st.declarerTricks, setup.vul)} for declarer's side.
+            Score {duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, st.declarerTricks, setup.vul)} for declarer's side.
           </Text>
           {host ? <Btn title="Deal another hand" onPress={start} /> : <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>Waiting for the host to deal again.</Text>}
         </View>
@@ -229,14 +252,13 @@ export function RoomScreen({ code, host, name, expect = 3, onExit }: { code: str
   );
 }
 
-function RoomTable({ setup, by, code, tricks, onExit, children }: { setup: { level: number; strain: Strain }; by: string; code: string; tricks?: string; onExit: () => void; children: React.ReactNode }) {
+function RoomTable({ setup, by, code, tricks, onExit, children }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2 }; by: string; code: string; tricks?: string; onExit: () => void; children: React.ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
-      <TableHeader level={setup.level} strain={setup.strain} by={by} onExit={onExit} exitLabel="Leave the table" chips={[{ text: `Table ${code}` }, ...(tricks ? [{ text: tricks }] : [])]} />
+      <TableHeader level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel="Leave the table" chips={[{ text: `Table ${code}` }, ...(tricks ? [{ text: tricks }] : [])]} />
       <View style={{ flex: 1, paddingBottom: insets.bottom }}>{children}</View>
     </View>
   );
 }
-

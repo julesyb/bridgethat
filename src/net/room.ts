@@ -1,22 +1,25 @@
 /**
  * Live tables with friends. A 6-digit code names a relay channel; everyone at the table joins it.
- * The host's phone runs the game (deal, robots for empty seats, the rules) and sends the table state
- * to everyone after each card. Guests send their card choices to the host. Nothing is stored anywhere:
+ * The host's phone runs the game (deal, auction, robots for empty seats, the rules) and sends the whole table
+ * to everyone after each call and card. Guests send their calls and cards to the host. Nothing is stored anywhere:
  * when everyone leaves, the room is gone.
  */
 import 'react-native-url-polyfill/auto';
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import { RELAY_KEY, RELAY_URL } from './config';
 import type { Card, Seat } from '../engine/cards';
-import type { PlayState } from '../engine/play';
-import type { PlaySetup } from '../engine/setup';
+import type { Call } from '../engine/auction';
+import type { Table } from './table';
 
 export { newRoomCode, isRoomCode, seatPlayers, type Player, type SeatMap } from './seating';
-import type { Player, SeatMap } from './seating';
+import type { Player } from './seating';
 
 export type RoomMessage =
-  | { t: 'start'; setup: Omit<PlaySetup, 'challenge'>; seats: SeatMap; state: PlayState }
-  | { t: 'state'; state: PlayState }
+  /** host to everyone: the whole table (seats, deal, auction, play) after each change */
+  | { t: 'table'; table: Table }
+  /** a guest's call in the auction, checked and applied by the host */
+  | { t: 'call'; seat: Seat; call: Call; from: string }
+  /** a guest's card, checked and applied by the host */
   | { t: 'play'; seat: Seat; card: Card; from: string }
   | { t: 'end' };
 

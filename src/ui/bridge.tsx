@@ -63,7 +63,8 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
  * `large`: the bidding-screen version. It carries the board facts in its top band (board, dealer, vulnerability),
  * marks the dealer, shows vulnerable seats in red as on a real board, and leaves an outlined slot where your call goes.
  */
-export function AuctionView({ a, large, board, vul, explain = false }: { a: AuctionDisplay; large?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean }) {
+/** `you`: the seat marked You in the large view (South unless a live room seats you elsewhere; null marks nobody). */
+export function AuctionView({ a, large, board, vul, explain = false, you = 'S' }: { a: AuctionDisplay; large?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const names: Record<string, string> = { W: 'West', N: 'North', E: 'East', S: 'South' };
@@ -82,12 +83,12 @@ export function AuctionView({ a, large, board, vul, explain = false }: { a: Auct
             <View key={seat} style={{ flex: 1, alignItems: 'center' }}>
               {/* every seat gets the same slots, so names, red lines and labels line up across the row */}
               <View style={{ height: large ? 34 : 22, justifyContent: 'center', paddingHorizontal: 2, borderBottomWidth: large ? 3 : 0, borderBottomColor: red ? c.heart : 'transparent' }}>
-                {large && seat === 'S' ? (
+                {large && seat === you ? (
                   <View style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingHorizontal: 12, height: 26, justifyContent: 'center' }}>
                     <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>You</Text>
                   </View>
                 ) : (
-                  <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === 'S' ? c.ink : c.inkSoft }}>{names[seat]}</Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === (you ?? 'S') ? c.ink : c.inkSoft }}>{names[seat]}</Text>
                 )}
               </View>
               {large ? (

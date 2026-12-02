@@ -1,12 +1,12 @@
 /**
  * Play the computer (and pass-and-play with friends on one device).
- * You are declarer in the South seat and also play dummy (North). Robots defend unless friends take East or West.
+ * You sit South. The auction decides who declares; declarer plays dummy too. Robots take the seats nobody sits in.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
-import { font, radius, size, space, useTheme } from '../ui/theme';
+import { font, radius, size, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { GameControls } from '../ui/GameControls';
@@ -23,12 +23,10 @@ import { Bidding } from './Bidding';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
-import { FadeIn, SlideUp } from '../ui/motion';
+import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
+import { PassCover, Sheet } from '../ui/Sheet';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
-
-/** Which person controls a seat. Declarer runs South and dummy. */
-const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
 
 /** Holds the deal; each new or replayed deal remounts a fresh Game, so no state needs resetting by hand. */
 /**
@@ -37,8 +35,8 @@ const personOf = (s: Seat) => (sideOf(s) === 'NS' ? 'S' : s);
  */
 /** `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings. */
 export function PlayHand({ onExit, initial, people = [], level }: { onExit: () => void; initial?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean }) {
-  // a fixed deal (today's hand, a friend's challenge) or pass and play skips the bidding; everything else is bid first
-  const bidFirst = !initial && people.length === 0;
+  // a fixed deal (today's hand, a friend's challenge) skips the bidding; everything else is bid first
+  const bidFirst = !initial;
   const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() => ({
     id: 0,
     setup: initial ?? (bidFirst ? null : randomSetup()),
@@ -54,7 +52,7 @@ export function PlayHand({ onExit, initial, people = [], level }: { onExit: () =
   if (!game.setup)
     return (
       <FadeIn key={game.id} style={{ flex: 1 }}>
-        <Bidding fresh={game.fresh!} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
+        <Bidding fresh={game.fresh!} people={people} onExit={onExit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : next())} />
       </FadeIn>
     );
   return (
@@ -79,23 +77,27 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   /** the tip bubble: 'auto' follows the Tips setting; a number hides it until that many cards have been played */
   const [tipClosedAt, setTipClosedAt] = useState<number | null>(null);
   const [cover, setCover] = useState<Seat | null>(null);
-  const lastPerson = useRef<string>('S');
+  const human = (s: Seat) => s === 'S' || people.includes(s);
+  /** who plays a seat's cards (null: a robot). Declarer plays dummy; when declarer is a robot, a person in dummy's seat plays both. */
+  const controller = (s: Seat): Seat | null =>
+    sideOf(s) === sideOf(declarer) ? (human(declarer) ? declarer : human(dummy) ? dummy : null) : human(s) ? s : null;
+  // pass and play: who holds the device ('' until the first person takes it after the auction)
+  const lastPerson = useRef<Seat | ''>(people.length ? '' : 'S');
   const decisions = useRef<Decision[]>([]);
   const reviews = useRef<Review[]>([]); // the coach's study survives leaving and reopening the debrief
-  const humans: Seat[] = defending ? ['S'] : ['S', 'N', ...people];
   const need = tricksNeeded(setup.level);
   const over = isOver(st);
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
   const count = useMemo(() => liveCount(st, setup.level), [st, setup.level]);
   // pause once on each finished trick so everyone can see who won it
-  const { pause, holding, trick: showTrick, winner: lastWinner, lastCardSeat } = useTrickPause(st, phase === 'play' && !over);
+  const { pause, holding, trick: showTrick, winner: lastWinner } = useTrickPause(st, phase === 'play' && !over);
 
   // robots play; pass-and-play hands the device over between people
   useEffect(() => {
     if (phase !== 'play' || over) return;
     if (holding || cover) return;
-    if (humans.includes(st.turn)) {
-      if (people.length && personOf(st.turn) !== lastPerson.current) setCover(st.turn);
+    if (controller(st.turn)) {
+      if (people.length && controller(st.turn) !== lastPerson.current) setCover(st.turn);
       return;
     }
     const t = setTimeout(() => setSt((s) => playCard(s, robotCard(s, level))), 650);
@@ -131,7 +133,7 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   // hints (the bulb button) bring the coach: the plan before trick one, tips, and the live count
   const hints = p.tips;
   const planning = hints && !defending && dummyDown && st.tricks.length === 0 && !planSeen;
-  const myTurn = phase === 'play' && !pause && !cover && !planning && humans.includes(st.turn) && !over;
+  const myTurn = phase === 'play' && !pause && !cover && !planning && !!controller(st.turn) && !over;
   // a soft ding each time play comes round to you
   useEffect(() => {
     if (myTurn) cue('turn', p);
@@ -142,7 +144,7 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
     if (!myTurn || seat !== st.turn || !isLegal(card)) return;
     cue('card', p);
     if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
-    lastPerson.current = personOf(seat);
+    lastPerson.current = controller(seat)!;
     setSt((s) => playCard(s, card));
   };
 
@@ -151,11 +153,10 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   const tip = useMemo(() => (hints && myTurn && declarerTurn ? tipFor(st) : null), [hints, myTurn, declarerTurn, st]);
   // with hints on, each turn's tip shows above your hand; X closes it for this turn
   const tipShown = !!tip && tipClosedAt !== played;
-  // whose eyes are on the screen: declarer, or a friend defending in pass and play
-  // during a trick pause the screen stays with whoever played the last card, so the next person's hand is never shown early
-  const viewerFor = (seat: Seat): Seat => (people.length && !(!defending && sideOf(seat) === 'NS') && humans.includes(seat) ? seat : 'S');
-  const handoff = !!people.length && humans.includes(st.turn) && personOf(st.turn) !== lastPerson.current;
-  const viewer: Seat = holding ? viewerFor(lastCardSeat!) : cover || handoff ? (lastPerson.current as Seat) : viewerFor(st.turn);
+  // whose eyes are on the screen: you, or in pass and play whoever holds the device. It changes hands only at the cover,
+  // so through a trick pause and a hand-over the next person's hand is never shown early.
+  const viewer: Seat = lastPerson.current || 'S';
+  const blind = !lastPerson.current;
   const showCounts = hints && !defending && !cover && viewer === 'S';
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
@@ -165,7 +166,7 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
   const nameOf = (seat: Seat): string => (seat === 'S' && !people.length ? 'You' : SEAT_NAME[seat]);
   const avatarFor = (seat: Seat) => (seat === 'S' ? p.avatar || ROBOT_AVATAR.S : ROBOT_AVATAR[seat]);
   // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
-  const faceUp: Seat[] = [viewer, ...(declarer === 'N' ? (['N'] as Seat[]) : []), ...(dummyDown ? [dummy] : [])];
+  const faceUp: Seat[] = [...(blind ? [] : [viewer]), ...(!blind && declarer !== viewer && controller(declarer) === viewer ? [declarer] : []), ...(dummyDown ? [dummy] : [])];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.table }}>
@@ -232,11 +233,14 @@ function Game({ setup, people, level: fixedLevel, session, onScored, onExit, onR
 
       {/* sheets over the table */}
       {cover ? (
-        <Sheet bottom={insets.bottom}>
-          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>Pass to {personOf(cover) === 'S' ? 'declarer' : SEAT_NAME[cover]}</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginVertical: 12 }}>Everyone else, look away. Cards stay hidden until the right player taps.</Text>
-          <Btn title={`I'm ${personOf(cover) === 'S' ? 'declarer' : SEAT_NAME[cover]}, show my cards`} onPress={() => { lastPerson.current = personOf(cover); setCover(null); }} />
-        </Sheet>
+        <PassCover
+          who={controller(cover) === declarer ? 'declarer' : SEAT_NAME[controller(cover)!]}
+          bottom={insets.bottom}
+          onReady={() => {
+            lastPerson.current = controller(cover)!;
+            setCover(null);
+          }}
+        />
       ) : null}
       {phase === 'play' && planning ? (
         <Sheet bottom={insets.bottom}>
@@ -279,15 +283,6 @@ function TipBubble({ text, onClose, onOff: offProp }: { text: string; onClose: (
         </Pressable>
       </View>
     </FadeIn>
-  );
-}
-
-function Sheet({ children, bottom }: { children: ReactNode; bottom: number }) {
-  const c = useTheme();
-  return (
-    <SlideUp style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderTopWidth: 1, borderColor: c.line, padding: 20, paddingBottom: 20 + bottom }}>
-      <View style={{ maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>{children}</View>
-    </SlideUp>
   );
 }
 
