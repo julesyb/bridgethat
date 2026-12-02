@@ -30,7 +30,6 @@ import { challengeSetup, dailySetup, type PlaySetup } from './src/engine/setup';
 import type { Level } from './src/engine/robots';
 import { today } from './src/progress';
 import { parseChallenge, type Challenge } from './src/engine/challenge';
-import type { Seat } from './src/engine/cards';
 import { lessonSession, unitTestSession, testOutSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
 
@@ -42,7 +41,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 type Overlay =
   | { type: 'session'; session: Session; make: () => Session }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
-  | { type: 'play'; setup?: PlaySetup; people?: Seat[]; level?: Level; coached?: boolean; resume?: SavedHand }
+  | { type: 'play'; setup?: PlaySetup; level?: Level; coached?: boolean; resume?: SavedHand }
   | { type: 'room'; code: string; host: boolean; name: string; expect?: number; resume?: SavedRoom }
   | { type: 'glossary' }
   | { type: 'settings' }
@@ -154,7 +153,7 @@ function Main() {
     if (overlay?.type === 'play')
       return (
         <GameMode>
-          <PlayHand key={JSON.stringify(overlay.people ?? [])} initial={overlay.setup} people={overlay.people} level={overlay.level} coached={overlay.coached} resume={overlay.resume} onExit={() => { setOverlay(null); setPage('home'); }} />
+          <PlayHand initial={overlay.setup} level={overlay.level} coached={overlay.coached} resume={overlay.resume} onExit={() => { setOverlay(null); setPage('home'); }} />
         </GameMode>
       );
     if (overlay?.type === 'room')
@@ -183,7 +182,7 @@ function Main() {
       {page === 'home' && <Home go={go} resumable={!!savedHand} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
       {page === 'computer' && <ComputerLevel onBack={home} onPick={(level) => setOverlay({ type: 'play', level })} />}
-      {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} onPassAndPlay={(people) => setOverlay({ type: 'play', people })} />}
+      {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} />}
       {page === 'me' && <Settings onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} />}
     </FadeIn>
   );

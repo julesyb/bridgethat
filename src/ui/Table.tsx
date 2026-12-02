@@ -10,7 +10,7 @@ import { parseHand, parseCard, partnerOf, type Card, type Seat, sameCard } from 
 import { t, seatName } from '../i18n';
 
 
-/** Role names from one player's point of view (pass and play hands the device around). */
+/** Role names from one player's point of view. */
 function roleFor(seat: Seat, viewer: Seat): string {
   if (seat === viewer) return t('seat.you');
   return t(seat === partnerOf(viewer) ? 'table.partner' : 'table.opponent');

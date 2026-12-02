@@ -2,11 +2,9 @@
  * The auction, before the play. You sit South; partner and the robots bid in turn, starting with the dealer.
  * When the bidding ends, the contract decides who declares: your side (you play it) or theirs (you defend).
  *
- * The same screen serves pass and play (`people`: friends' seats on this device, passed round with a cover between them)
- * and live rooms (`auction`, `seat`, `onCall`: the host runs the auction and this device calls only for its own seat).
+ * The same screen serves live rooms (`auction`, `seat`, `onCall`: the host runs the auction and this device calls only for its own seat).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { PassCover } from '../ui/Sheet';
 import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
@@ -67,7 +65,6 @@ export function Bidding({
   fresh,
   onExit,
   onDone,
-  people = [],
   auction,
   seat = 'S',
   onCall,
@@ -81,8 +78,6 @@ export function Bidding({
   onExit: () => void;
   /** left out in a live room, where the host moves the table on */
   onDone?: (s: PlaySetup | null) => void;
-  /** pass and play: friends' seats besides South on this device */
-  people?: Seat[];
   /** live room: the auction as the host has it */
   auction?: Auction;
   /** live room: the seat this device calls for */
@@ -107,19 +102,14 @@ export function Bidding({
     if (!auction) onChange?.(own);
   }, [own]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = !!auction;
-  const passing = !live && people.length > 0;
   const a = auction ?? own;
-  const humans: Seat[] = live ? (onCall ? [seat] : []) : ['S', ...people];
+  const humans: Seat[] = live ? (onCall ? [seat] : []) : ['S'];
   const [explain, setExplain] = useState(false);
   const over = auctionOver(a);
   const turn = toCall(a);
-  // pass and play: whoever called last holds the device; '' until the first person takes it
-  const [holder, setHolder] = useState<Seat | ''>('');
-  const cover = passing && !over && humans.includes(turn) && turn !== holder;
-  // pass and play hides the last hand once the auction is over, ready to hand the device on
-  const viewer: Seat | null = live ? (onCall ? seat : null) : passing ? (over ? null : holder || null) : 'S';
-  const myTurn = !over && !cover && humans.includes(turn);
-  const you: Seat | null = live ? (onCall ? seat : null) : passing ? null : 'S';
+  const viewer: Seat | null = live ? (onCall ? seat : null) : 'S';
+  const myTurn = !over && humans.includes(turn);
+  const you: Seat | null = viewer;
 
   // a soft ding when the auction comes round to you
   useEffect(() => {
@@ -259,7 +249,7 @@ export function Bidding({
               </Brackets>
               </View>
             )}
-            {viewer && !cover ? (
+            {viewer ? (
               <View style={{ alignItems: 'center', gap: 6 }}>
                 {/* count the high-card points for you: a mark on each honour and the sum */}
                 <Pressable
@@ -278,11 +268,10 @@ export function Bidding({
                 ) : null}
               </View>
             ) : null}
-            {viewer && !cover ? <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
+            {viewer ? <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.14 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
           </View>
         </View>
       </ScrollView>
-      {cover ? <PassCover who={seatName(turn)} bottom={insets.bottom} onReady={() => setHolder(turn)} /> : null}
     </View>
   );
 }
