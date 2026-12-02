@@ -432,8 +432,6 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (p.faceUp.N ? dH : small.h * 0.8) + 8);
   const tw = trickCard.w;
   const th = trickCard.h;
-  // the trick sits in the open space between the side hands; a face-up side dummy is wider than a column of backs,
-  // so the trick shifts and tightens to keep clear of it
   const sideMaxH = H * 0.24 + sideH + 4 - sideTop;
   const sideWidth = (seat: Seat) => {
     if (!p.faceUp[seat]) return small.h * 0.75 + 24;
@@ -441,8 +439,11 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   };
   const leftEdge = sideWidth('W');
   const rightEdge = W - sideWidth('E');
-  const tcx = (leftEdge + rightEdge) / 2;
-  const spread = Math.max(1.15, Math.min(1.7, (rightEdge - leftEdge) / 2 / tw));
+  // the trick sits in the middle of the screen; only when a side hand would touch it (a narrow phone with dummy
+  // at the side) does it move over, and only as far as it must
+  const minHalf = tw * 1.15;
+  const tcx = Math.min(Math.max(W / 2, leftEdge + minHalf), rightEdge - minHalf);
+  const spread = Math.max(1.15, Math.min(1.7, Math.min(tcx - leftEdge, rightEdge - tcx) / tw));
   const pos: Record<Seat, { x: number; y: number }> = {
     N: { x: tcx - tw / 2, y: cy - th * 1.08 },
     S: { x: tcx - tw / 2, y: cy + th * 0.08 },
