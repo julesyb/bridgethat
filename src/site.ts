@@ -4,6 +4,6 @@
  */
 import { Platform } from 'react-native';
 
-const PUBLIC_SITE = 'https://bridgethat.vercel.app';
+const PUBLIC_SITE = 'https://bridgethat.app';
 
 export const SITE = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin ? window.location.origin : PUBLIC_SITE;

@@ -60,7 +60,7 @@ BUILT FOR BRIDGE PLAYERS
 PRIVATE BY DESIGN
 Your progress stays on your device. Games with friends pass through a live relay that stores nothing. No analytics and no tracking.
 
-Questions or a bridge answer you think is wrong: support@bridgethat.app
+Questions or a bridge answer you think is wrong: support@knowthat.com
 ```
 
 **Category**
