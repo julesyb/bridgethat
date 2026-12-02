@@ -20,7 +20,7 @@ import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
 import { loadRoom, type SavedRoom } from './src/net/saved';
-import { loadHand, type SavedHand } from './src/savedHand';
+import { clearHand, loadHand, type SavedHand } from './src/savedHand';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
 import { Player, type SessionResult } from './src/screens/Player';
@@ -99,8 +99,8 @@ function Main() {
       case 'play':
         return setOverlay({ type: 'play', level: a.level, coached: a.coached, setup: a.daily ? dailySetup(today()) : undefined });
       case 'computer':
-        // an unfinished hand carries on where it was left, without asking for the level again
-        return savedHand ? setOverlay({ type: 'play', resume: savedHand }) : setPage('computer');
+        // an unfinished game is offered first on the level screen; picking a level starts a new one
+        return setPage('computer');
       case 'handReview':
         return setOverlay({ type: 'handReview', index: a.index });
       case 'learn':
@@ -181,7 +181,18 @@ function Main() {
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
       {page === 'home' && <Home go={go} resumable={!!savedHand} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
-      {page === 'computer' && <ComputerLevel onBack={home} onPick={(level) => setOverlay({ type: 'play', level })} />}
+      {page === 'computer' && (
+        <ComputerLevel
+          onBack={home}
+          saved={savedHand}
+          onContinue={() => savedHand && setOverlay({ type: 'play', resume: savedHand })}
+          onPick={(level) => {
+            clearHand();
+            setSavedHand(null);
+            setOverlay({ type: 'play', level });
+          }}
+        />
+      )}
       {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} />}
       {page === 'me' && <Settings onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} />}
     </FadeIn>

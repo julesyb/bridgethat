@@ -2,7 +2,7 @@
  * The opening screen, big and simple: the Hand mark in the family's corner brackets, the wordmark,
  * then Play (which opens to With computer and With friends) and Learn underneath it.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Wordmark } from '../ui/Wordmark';
@@ -99,6 +99,10 @@ export function Home({ go, resumable }: { go: (a: NavIntent) => void; resumable?
   const unitShare = unitLessons.length ? unitLessons.filter((l) => lessonDone(p, l.id)).length / unitLessons.length : 1;
   const fresh = up.type === 'lesson' && up.unit.number === 1 && !Object.keys(p.lessons).length;
   const [playOpen, setPlayOpen] = useState(!!resumable);
+  // a game left part way opens Play, so Continue is one tap away (the saved game loads just after Home appears)
+  useEffect(() => {
+    if (resumable) setPlayOpen(true);
+  }, [resumable]);
   const learnSub = fresh ? t('home.learnFirst') : up.type === 'lesson' ? t('home.next', { title: up.lesson.title }) : up.type === 'test' ? t('home.nextTest', { n: up.unit.number }) : t('home.allDone');
 
   return (

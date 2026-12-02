@@ -10,7 +10,7 @@ export const en = {
   'home.learnFirst': 'Start with your first lesson',
   'home.computer': 'Play with computer',
   'home.computerSub': 'Easy to expert',
-  'home.continue': 'Continue your hand',
+  'home.continue': 'Continue your game',
   'home.friends': 'Play with friends',
   'home.friendsSub': 'Share a game PIN',
   'home.you': 'Your progress and settings',
@@ -19,6 +19,9 @@ export const en = {
   'home.allDone': 'All modules done',
   // levels
   'level.title': 'Play with computer',
+  'level.continue': 'Continue your game',
+  'level.scoreLine': 'We {we}, They {they}',
+  'level.newGame': 'Or start a new game',
   'level.beginner': 'Easy',
   'level.intermediate': 'Medium',
   'level.advanced': 'Hard',

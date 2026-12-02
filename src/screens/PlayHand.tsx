@@ -28,7 +28,7 @@ import { Debrief, type Review } from './Debrief';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
-import { clearHand, saveHand, type SavedHand } from '../savedHand';
+import { saveHand, type SavedHand } from '../savedHand';
 import type { Auction } from '../engine/auction';
 import { seatName, strainText, t } from '../i18n';
 
@@ -39,7 +39,7 @@ import { seatName, strainText, t } from '../i18n';
  */
 /**
  * `level`: fixed robot strength (practice hands); left out, Play with computer uses the strength chosen in Settings.
- * `resume`: an unfinished hand against the computer, picked up where it was left.
+ * `resume`: an unfinished game against the computer, picked up where it was left (mid-hand, or at the next board).
  */
 export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit: () => void; initial?: PlaySetup; level?: Level; coached?: boolean; resume?: SavedHand }) {
   const level = resume ? resume.level : levelProp;
@@ -56,19 +56,33 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
           fresh: bidFirst ? freshDeal() : null,
         },
   );
+  /** the next board, dealt as soon as a hand ends so the sitting (and its score sheet) is kept if you leave now */
+  const upcoming = useRef<FreshDeal | null>(null);
   const next = () =>
-    setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh: bidFirst ? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null }));
+    setGame((g) => {
+      const fresh = bidFirst ? upcoming.current ?? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null;
+      upcoming.current = null;
+      return { id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh };
+    });
   /** the score pad for this sitting: a row per board, points in the We or They column, like a bridge score sheet */
   const [session, setSession] = useState<Session>(() => resume?.session ?? newSession());
   const sessionNow = useRef(session);
   sessionNow.current = session;
+  /** after a board is scored, keep the sitting with the next deal waiting, so Continue picks up at the next board */
+  const keepSitting = (s: Session) => {
+    if (!keep) return;
+    upcoming.current = freshDeal(((game.fresh?.board ?? 0) % 16) + 1);
+    saveHand({ level, session: s, fresh: upcoming.current });
+  };
   const scored = (setup: PlaySetup, declarerTricks: number) => {
-    if (keep) clearHand();
-    setSession((x) => addPlayed(x, setup.board ?? game.fresh?.board ?? x.hands + 1, setup, declarerTricks));
+    const s = addPlayed(sessionNow.current, setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1, setup, declarerTricks);
+    setSession(s);
+    keepSitting(s);
   };
   const passedOut = () => {
-    if (keep) clearHand();
-    setSession((x) => addPassedOut(x, game.fresh?.board ?? x.hands + 1));
+    const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);
+    setSession(s);
+    keepSitting(s);
     next();
   };
   const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
