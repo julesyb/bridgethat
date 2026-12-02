@@ -397,6 +397,45 @@ Chicago (also called **four-deal bridge** or "cavendish" in some places) is the 
 
 After four deals, totals are compared and the difference is recorded (often rounded to the nearest 100 for money play). Players may then change partners.
 
+### 8.5 Chicago in Bridge That
+
+How the app plays and scores a Chicago round. Where this section and 8.1 to 8.4 differ, the app follows this section.
+
+**Choosing the game**
+- The first time you open Play with computer, you choose the game once: **Chicago, 4 deals**, **Rubber** or **Single hands** (no rounds, a running total), and whether to **compare with par** (below). The choice is saved.
+- After that, Play with computer goes straight to the level (Easy, Medium, Hard, Expert), with a line showing the saved game and a Change link. The same setting is in Settings.
+- At a table with friends, the host picks the game in the waiting room, and everyone at the table plays by that choice.
+
+**The round**
+- Four deals. The dealer moves round the table one seat each deal, starting with North.
+- Vulnerability follows the standard order in 8.2: none, dealer's side, dealer's side, both. The screen shows "Deal 2 of 4" and who is vulnerable.
+- A passed-out deal is redealt by the same dealer, so a round always has four played deals.
+
+**Scoring**
+- Trick scores, overtricks, undertricks, slam bonuses and the insult as in Section 6.
+- Game bonus 300 not vulnerable, 500 vulnerable.
+- Part-scores carry forward within the round: two part-scores by the same side can make a game. A game by either side cancels every part-score for game purposes.
+- A part-score made on deal 4 that does not complete a game scores a bonus of **100**.
+- Honors are not scored. There is no rubber bonus.
+
+**The score sheet**
+- One line per deal: deal number, vulnerability, the contract with its declarer, the result (Made, Made +1, Down 2), the points in the **We** or **They** column, and the result against par when par is on.
+- Deals still to play are shown greyed out. The total runs underneath.
+- After deal 4 the side with more points wins the round ("They won the round, 860 to 450"). Then **Play another round**, or go home.
+
+**Stats**
+- Settings and stats shows today, this week and all time: rounds won, total against par, contracts you played and made, and contracts you defended and beat.
+- Today's rounds are listed with Won or Lost, the score and the result against par. Tapping a round opens its hands for review.
+
+### 8.6 Scoring against par (Bridge That)
+
+**Par** is the best result each deal allows when both sides bid and play perfectly with all four hands in view. The app works it out for every deal with its double-dummy solver.
+
+- After each deal the app compares your side's score with par and converts the difference to IMPs using the table in 9.5. Example: par is 4S made by your opponents, 420 to them; you hold them to 2S made +1, 140 to them; you gained 280, which is **+7 IMPs**.
+- The result shows per deal on the score sheet, as a total for the round, and as a total for the day in Stats.
+- Par tells you how well you did with the cards you held. A round can be lost on points while you finish ahead of par, when the other side held the better cards and you made the most of yours.
+- Par can be switched off in the game setting.
+
 ---
 
 ## 9. Duplicate Bridge
