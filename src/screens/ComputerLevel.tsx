@@ -27,9 +27,8 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue, onSettings }:
   return (
     <Screen title={t('level.title')} onBack={onBack}>
       {firstTime ? (
-        <View style={{ gap: 10, marginTop: 4, marginBottom: 18 }}>
-          <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink }}>{t('game.title')}</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.45 }}>{t('game.once')}</Text>
+        <View style={{ gap: 8, marginTop: 4, marginBottom: 16 }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('game.title')}</Text>
           {GAMES.map((g) => {
             const on = game === g.id;
             return (
@@ -38,17 +37,16 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue, onSettings }:
                 onPress={() => setGame(g.id)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
-                style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', padding: 14, borderRadius: radius.card + 4, borderWidth: on ? 2.5 : 1.5, borderColor: on ? c.primary : c.lineControl, backgroundColor: c.surface }}
+                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.card, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.lineControl, backgroundColor: c.surface }}
               >
-                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? c.primary : c.lineControl, marginTop: 1 }} />
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={{ fontFamily: font.semibold, fontSize: size.body + 1, color: c.ink }}>{t(g.title)}</Text>
-                  <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.4 }}>{t(g.sub)}</Text>
-                </View>
+                <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: on ? 6 : 2, borderColor: on ? c.primary : c.lineControl }} />
+                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t(g.title)}</Text>
+                <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t(g.sub)}</Text>
               </Pressable>
             );
           })}
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.inkSoft, marginTop: 10 }}>{t('game.pickLevel')}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>{t('game.once')}</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, marginTop: 8 }}>{t('game.pickLevel')}</Text>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4, padding: 14, borderRadius: radius.card, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
