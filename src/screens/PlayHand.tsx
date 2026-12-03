@@ -17,7 +17,8 @@ import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, trick
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore } from '../engine/scoring';
-import { addPassedOut, addPlayed, newSession, type Session } from '../engine/scorePad';
+import { addPassedOut, addPlayed, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
+import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
 import { ScoreCard } from '../ui/ScoreCard';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
@@ -47,32 +48,42 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const bidFirst = !initial;
   // a hand against the computer is kept on the device until it ends, so leaving mid-hand loses nothing
   const keep = bidFirst;
+  const { p } = useProgress();
+  // Chicago (rounds of four deals) or single hands; a saved game keeps the way it was started
+  const mode: GameMode = resume?.session.mode ?? (bidFirst && p.game === 'chicago' ? 'chicago' : 'single');
+  /** the deal after this sitting's last: Chicago follows its round (a new round after deal 4), single hands the board cycle */
+  const freshAfter = (s: Session, board: number) => (mode === 'chicago' ? chicagoFresh(roundOver(s) ? 0 : dealsPlayed(s)) : freshDeal((board % 16) + 1));
   const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() =>
     resume
       ? { id: 0, setup: resume.setup ?? null, fresh: resume.fresh }
       : {
           id: 0,
           setup: initial ?? (bidFirst ? null : randomSetup()),
-          fresh: bidFirst ? freshDeal() : null,
+          fresh: bidFirst ? (mode === 'chicago' ? chicagoFresh(0) : freshDeal()) : null,
         },
   );
   /** the next board, dealt as soon as a hand ends so the sitting (and its score sheet) is kept if you leave now */
   const upcoming = useRef<FreshDeal | null>(null);
-  const next = () =>
+  const next = () => {
+    // a finished Chicago round: the next deal starts a fresh score sheet
+    const s = sessionNow.current;
+    if (mode === 'chicago' && roundOver(s)) setSession(newSession('chicago'));
     setGame((g) => {
-      const fresh = bidFirst ? upcoming.current ?? freshDeal(((g.fresh?.board ?? 0) % 16) + 1) : null;
+      const fresh = bidFirst ? upcoming.current ?? freshAfter(s, g.fresh?.board ?? 0) : null;
       upcoming.current = null;
       return { id: g.id + 1, setup: bidFirst ? null : randomSetup(), fresh };
     });
+  };
   /** the score pad for this sitting: a row per board, points in the We or They column, like a bridge score sheet */
-  const [session, setSession] = useState<Session>(() => resume?.session ?? newSession());
+  const [session, setSession] = useState<Session>(() => resume?.session ?? newSession(mode));
   const sessionNow = useRef(session);
   sessionNow.current = session;
   /** after a board is scored, keep the sitting with the next deal waiting, so Continue picks up at the next board */
   const keepSitting = (s: Session) => {
     if (!keep) return;
-    upcoming.current = freshDeal(((game.fresh?.board ?? 0) % 16) + 1);
-    saveHand({ level, session: s, fresh: upcoming.current });
+    upcoming.current = freshAfter(s, game.fresh?.board ?? 0);
+    // a finished round is not carried on: Continue starts the next round
+    saveHand({ level, session: mode === 'chicago' && roundOver(s) ? newSession('chicago') : s, fresh: upcoming.current });
   };
   const scored = (setup: PlaySetup, declarerTricks: number) => {
     const s = addPlayed(sessionNow.current, setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1, setup, declarerTricks);
@@ -248,6 +259,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
           onExit={onExit}
           score={p.showScore ? { we: session.we, they: session.they } : undefined}
           chips={[
+            ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'done' ? 0 : 1)), of: CHICAGO_DEALS }) }] : []),
             ...(setup.daily ? [{ text: t('play.today') }] : []),
             ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
             ...(p.showScore && phase === 'play'
@@ -382,6 +394,10 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   const made = final.declarerTricks >= need;
   const defending = sideOf(setup.declarer ?? 'S') === 'EW';
   const good = defending ? !made : made;
+  // Chicago: which deal this was, and after deal 4 who won the round
+  const chicago = session.mode === 'chicago';
+  const dealNo = dealsPlayed(session);
+  const over = chicago && roundOver(session);
   const ch = setup.challenge;
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   return (
@@ -395,7 +411,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
           <View style={{ backgroundColor: c.surface, borderRadius: radius.xl, overflow: 'hidden' }}>
             <View style={{ alignItems: 'center', paddingTop: 22, paddingBottom: 18, paddingHorizontal: 16 }}>
               <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
-                {setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result')}
+                {chicago ? t('chicago.dealOf', { n: dealNo, of: CHICAGO_DEALS }) : setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result')}
               </Text>
               {/* first the answer to "did we win?", in plain words and colour */}
               <Text style={{ fontFamily: font.display, fontSize: 40, color: good ? c.good : c.bad, marginTop: 6 }}>{good ? t('play.youWon') : t('play.youLost')}</Text>
@@ -420,7 +436,15 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
             </View>
             {/* the score sheet for the sitting: every board so far, this one last, and the totals */}
             <View style={{ borderTopWidth: 1, borderTopColor: c.line }}>
-              <ScoreCard rows={session.rows ?? []} we={session.we} they={session.they} />
+              {over ? (
+                <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 4 }}>
+                  <Text style={{ fontFamily: font.display, fontSize: size.title, color: session.we >= session.they ? c.good : c.bad }}>
+                    {session.we === session.they ? t('chicago.roundTied') : session.we > session.they ? t('chicago.youWonRound') : t('chicago.theyWonRound')}
+                  </Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, marginTop: 2 }}>{t('chicago.roundScore', { we: session.we, they: session.they })}</Text>
+                </View>
+              ) : null}
+              <ScoreCard rows={session.rows ?? []} we={session.we} they={session.they} chicago={chicago} />
             </View>
           </View>
           {ch ? (
@@ -430,7 +454,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
           ) : null}
 
           <View style={{ gap: 10, marginTop: 28 }}>
-            <Btn title={t('play.nextHand')} onPress={onNew} />
+            <Btn title={over ? t('chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
             {onDebrief ? <Btn title={t('play.review')} kind="ghost" onPress={onDebrief} /> : null}
           </View>
 

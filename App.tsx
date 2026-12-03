@@ -184,6 +184,7 @@ function Main() {
       {page === 'computer' && (
         <ComputerLevel
           onBack={home}
+          onSettings={() => setPage('me')}
           saved={savedHand}
           onContinue={() => savedHand && setOverlay({ type: 'play', resume: savedHand })}
           onPick={(level) => {

@@ -49,7 +49,12 @@ export const isVulnerable = (board: number, side: 'NS' | 'EW') => ['Both', side]
 export interface FreshDeal {
   deal: Deal;
   board: number;
+  /** Chicago sets these by its own order; otherwise they follow the board number */
+  dealer?: Seat;
+  vul?: 'None' | 'NS' | 'EW' | 'Both';
 }
+export const dealerOf = (f: FreshDeal): Seat => f.dealer ?? dealerFor(f.board);
+export const vulOf = (f: FreshDeal) => f.vul ?? vulnerability(f.board);
 export function freshDeal(board: number = 1 + Math.floor(Math.random() * 16)): FreshDeal {
   return { deal: dealHands(Math.random), board };
 }
@@ -65,7 +70,7 @@ export function setupFromAuction(f: FreshDeal, a: Auction): PlaySetup | null {
     strain: c.strain,
     doubled: c.doubled,
     declarer: c.declarer,
-    vul: isVulnerable(f.board, sideOf(c.declarer)),
+    vul: ['Both', sideOf(c.declarer)].includes(vulOf(f)),
     auction: a,
     board: f.board,
   };

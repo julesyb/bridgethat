@@ -97,6 +97,10 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           <Seg options={LANGS.map((l) => ({ label: l.label, value: l.id as Lang }))} value={p.lang ?? getLang()} onChange={(v) => set('lang', v)} />
         </Block>
         <Divider />
+        <Block label={t('you.game')} sub={t('you.gameSub')}>
+          <Seg options={[{ label: t('game.chicago'), value: 'chicago' as const }, { label: t('game.single'), value: 'single' as const }]} value={p.game ?? 'chicago'} onChange={(v) => set('game', v)} />
+        </Block>
+        <Divider />
         <Block label={t('you.system')} sub={t('you.systemSub')}>
           <Seg options={[{ label: t('you.standardAmerican'), value: 'standard' as Progress['system'] }, { label: 'Acol', value: 'acol' as Progress['system'] }]} value={p.system} onChange={(v) => set('system', v)} />
         </Block>
