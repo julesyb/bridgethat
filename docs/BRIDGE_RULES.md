@@ -402,7 +402,7 @@ After four deals, totals are compared and the difference is recorded (often roun
 How the app plays and scores a Chicago round. Where this section and 8.1 to 8.4 differ, the app follows this section.
 
 **Choosing the game**
-- The first time you open Play with computer, you choose the game once: **Chicago, 4 deals**, **Rubber** or **Single hands** (no rounds, a running total), and whether to **compare with par** (below). The choice is saved.
+- The first time you open Play with computer, you choose the game once: **Chicago** (4 deals, then a winner) or **Single hands** (one at a time, a running total). The choice is saved. Rubber and the par switch are planned and not built yet.
 - After that, Play with computer goes straight to the level (Easy, Medium, Hard, Expert), with a line showing the saved game and a Change link. The same setting is in Settings.
 - At a table with friends, the host picks the game in the waiting room, and everyone at the table plays by that choice.
 
