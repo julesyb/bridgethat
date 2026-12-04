@@ -305,8 +305,12 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             ) : null
           }
           center={
-            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, opacity: 0.9, textAlign: 'center' }}>
-              {''}
+            <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.tableInk, opacity: 0.9, textAlign: 'center', maxWidth: 300, paddingHorizontal: 16 }}>
+              {phase === 'play' && !dummyDown && dummy !== viewer
+                ? st.turn === viewer
+                  ? t('play.youLead', { dummy: nameOf(dummy) })
+                  : t('play.theyLead', { seat: nameOf(st.turn), dummy: nameOf(dummy) })
+                : ''}
             </Text>
           }
         />

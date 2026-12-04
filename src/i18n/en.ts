@@ -138,6 +138,8 @@ export const en = {
   'play.turnHintsOff': 'Turn hints off',
   'play.claim': 'Claim the rest',
   'play.today': "Today's hand",
+  'play.youLead': 'You lead first. Then {dummy} is dummy and lays their cards face up.',
+  'play.theyLead': '{seat} leads first. Then {dummy} is dummy and lays their cards face up.',
   'play.result': 'Result',
   'play.challengeFrom': 'Challenge from {name}',
   'play.aFriend': 'a friend',

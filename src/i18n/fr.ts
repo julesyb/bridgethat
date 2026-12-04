@@ -136,6 +136,8 @@ export const fr: Partial<Record<Key, string>> = {
   'play.turnHintsOff': 'Désactiver les conseils',
   'play.claim': 'Réclamer le reste',
   'play.today': 'Donne du jour',
+  'play.youLead': "Vous entamez. Ensuite {dummy} est le mort et étale ses cartes.",
+  'play.theyLead': "{seat} entame. Ensuite {dummy} est le mort et étale ses cartes.",
   'play.result': 'Résultat',
   'play.challengeFrom': 'Défi de {name}',
   'play.aFriend': 'un ami',
