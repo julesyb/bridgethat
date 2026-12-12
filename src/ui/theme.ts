@@ -147,31 +147,31 @@ export const dark: Palette = { ...darkColors, dark: true };
 
 /**
  * Game mode: every screen at the table (bidding, play, the result, the debrief, live tables) sits on the
- * royal blue board, the same in light and dark. Dark text, white panels and cards, navy buttons.
+ * green felt board, the same in light and dark. Dark text, white panels and cards, deep green buttons.
  */
 export const board: Palette = {
   ...lightColors,
   dark: false,
-  bg: '#5B8CFF',
+  bg: '#3FA36F',
   surface: '#FFFFFF',
   surfaceAlt: 'rgba(255,255,255,0.55)',
-  ink: '#0F1B47', //          deep navy reads better on royal blue than black
-  inkSoft: '#1E2A4A',
-  inkFaint: '#1E2A4A',
+  ink: '#0B2A1A', //          deep green-black reads better on the felt than pure black
+  inkSoft: '#123A25',
+  inkFaint: '#123A25',
   line: 'rgba(11,11,13,0.14)',
   lineControl: 'rgba(11,11,13,0.45)',
   track: 'rgba(11,11,13,0.25)',
-  primary: '#0F1B47',
+  primary: '#0F3D26', //      deep green buttons with white text
   onPrimary: '#FFFFFF',
   primarySoft: 'rgba(255,255,255,0.55)',
   onPrimarySoft: 'rgba(255,255,255,0.18)',
   accent: '#0B0B0D',
   accentSoft: 'rgba(255,255,255,0.55)',
-  brand: '#0F1B47',
-  brandText: '#0F1B47',
+  brand: '#0F3D26',
+  brandText: '#0F3D26',
   good: '#08401F',
   bad: '#6A0012',
-  heart: '#7A0016', //       deep red: 3.6:1 on the blue for large text, 11:1 on white cards,
+  heart: '#7A0016', //       deep red: about 4:1 on the felt for large text, 11:1 on white cards,
   spade: '#0B0B0D',
 };
 

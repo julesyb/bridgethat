@@ -1,5 +1,5 @@
 /**
- * Generated avatars: bold geometric shapes in colours that sit well on the royal blue board.
+ * Generated avatars: bold geometric shapes in colours that sit well on the green board.
  * Made on the device from a short seed string, so nothing is fetched and nothing leaves the phone.
  * The same seed always draws the same avatar, so a seed is all that needs storing or sending to friends.
  */

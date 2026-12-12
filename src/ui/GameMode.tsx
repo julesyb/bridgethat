@@ -1,4 +1,4 @@
-/** Wrap any game screen in this: it switches the colours to the blue board so game mode is unmistakable. */
+/** Wrap any game screen in this: it switches the colours to the green board so game mode is unmistakable. */
 import type { ReactNode } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { board, ThemeContext } from './theme';

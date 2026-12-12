@@ -92,7 +92,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
 
 
   const onTable = !!item.onTable;
-  // at the table the screen turns to the game's blue board, like Play; questions stay on the page colours
+  // at the table the screen turns to the game's green board, like Play; questions stay on the page colours
   const c = onTable ? board : page;
   useThemeColor(c.bg);
   const tableNeedsAction = onTable && (step.kind === 'bid' || step.kind === 'pickcard' || (step.kind === 'table' && !!step.expect));
@@ -124,7 +124,8 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
       ) : (
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 200, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
           <>
-            {item.tag || step.kind !== 'teach' ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? (item.phase === 'do' ? t('player.doCount', { n: doIndex, total: doTotal }) : t('player.question'))}</Text> : null}
+            {/* skill lessons already say "Do 3 of 8" in the header */}
+            {!item.phase && (item.tag || step.kind !== 'teach') ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? t('player.question')}</Text> : null}
             <QuizStep key={i} step={step} feedback={fb} onAnswer={submitQuiz} />
           </>
       </ScrollView>
@@ -275,7 +276,7 @@ function sceneFor(step: SessionStep, state: Phase, picked: string | null): Scene
 }
 
 /**
- * The lesson table: the game's own table (blue board, seat chips, fanned hands, cards that slide into the trick),
+ * The lesson table: the game's own table (green board, seat chips, fanned hands, cards that slide into the trick),
  * with the lesson's note beside it. Tap the seat, card or call the note asks for; a wrong tap shows a hint and the
  * right answer glows. A card you play is the card that goes to the trick.
  */

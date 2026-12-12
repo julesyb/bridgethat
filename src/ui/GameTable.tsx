@@ -231,7 +231,7 @@ function SeatChip({ info, turn, glow, onPress, label, testID }: { info: SeatInfo
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        // on the blue board: whoever's turn it is shows navy, the others soft white
+        // on the green board: whoever's turn it is shows navy, the others soft white
         backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.55)',
         borderRadius: radius.chip,
         // a lesson's glowing seat: solid white with a navy ring (the border is always there, so a glow never shifts the chip)

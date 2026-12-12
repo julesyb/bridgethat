@@ -1,5 +1,5 @@
 /**
- * Review this hand: the same blue table as the game, all four hands face up, stepped through trick by trick.
+ * Review this hand: the same green table as the game, all four hands face up, stepped through trick by trick.
  * The coach studies each of your decisions double-dummy in the background and marks the tricks where
  * a different card would have done better. One panel below the table holds the note and the arrows.
  */
