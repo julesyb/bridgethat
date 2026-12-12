@@ -18,7 +18,7 @@ import { Coach, type CoachTone } from '../ui/Coach';
 import { Btn, Choice, Rich, Progress as Bar, Title } from '../ui/kit';
 import { AuctionView, BidBox, CallText, CardHand, HandView } from '../ui/bridge';
 import { Table } from '../ui/Table';
-import { HandFelt, LearnCard } from '../ui/LearnCard';
+import { HandRow, LearnCard } from '../ui/LearnCard';
 import type { Session, SessionItem, SessionStep } from '../session';
 import type { AuctionDisplay, DealDiagram, Seat } from '../content/types';
 import { parseHand, parseCard, cardId, sameCard, normCall, nextSeat, SEATS, type Card } from '../engine/cards';
@@ -102,7 +102,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   const showContinue = (step.kind === 'teach' || (onTable && (!tableNeedsAction || ready))) && !fb;
   const progress = (i + (showContinue || fb ? 1 : 0)) / session.items.length;
   const answeredQuiz = answers.current.length;
-  const headerSub = item.phase === 'learn' ? t('player.learn')
+  const headerSub = item.phase === 'learn' ? (learnTotal > 1 ? t('player.learnCount', { n: learnIndex, total: learnTotal }) : t('player.learn'))
     : item.phase === 'do' ? t('player.doCount', { n: doIndex, total: doTotal })
     : onTable ? t('player.atTable') : quizTotal ? t('player.answered', { n: answeredQuiz, total: quizTotal }) : '';
 
@@ -126,11 +126,11 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
         <TableStage stepKey={i} step={step} onRecord={record} onCue={(ok) => cue(ok ? 'right' : 'wrong', p)} onReady={() => setReady(true)} footer={showContinue ? continueBtn : null} />
       ) : (
       item.phase === 'learn' && step.kind === 'teach' ? (
-        <ScrollView ref={scroller} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingTop: 12, paddingBottom: 120 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-          <LearnCard key={i} title={step.title} body={step.body} hand={step.hand} auction={step.auction} n={learnIndex} total={learnTotal} />
+        <ScrollView ref={scroller} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 32, paddingBottom: 120 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
+          <LearnCard key={i} title={step.title} body={step.body} hand={step.hand} auction={step.auction} />
         </ScrollView>
       ) : (
-      <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 200, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
+      <ScrollView ref={scroller} contentContainerStyle={item.phase ? { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 200, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' } : { padding: 16, paddingBottom: 200, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
           <>
             {/* skill lessons already say "Do 3 of 8" in the header */}
             {!item.phase && (item.tag || step.kind !== 'teach') ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? t('player.question')}</Text> : null}
@@ -459,16 +459,17 @@ function QuizContext({ step, felt }: { step: SessionStep; felt?: boolean }) {
   const s = step as { hand?: string; diagram?: DealDiagram; auction?: AuctionDisplay; kind: string };
   return (
     <View>
-      {s.auction ? <AuctionView a={s.auction} /> : null}
+      {/* in a skill lesson an auction with no calls yet only says you deal, which the question already says */}
+      {s.auction && !(felt && s.auction.calls.every((x) => x === '?')) ? <AuctionView a={s.auction} /> : null}
       {s.diagram ? (
         <View style={{ marginVertical: 8 }}>
           <Table hands={diagramHands(s.diagram)} contract={s.diagram.contract} centerNote={s.diagram.lead} compactSides />
         </View>
       ) : null}
       {s.hand && s.kind !== 'pickcard' && felt ? (
-        // skill lessons: the hand on the same felt as the Learn card, no point count (counting is the skill)
-        <View style={{ marginVertical: 12 }}>
-          <HandFelt hand={s.hand} showHcp={false} />
+        // skill lessons: the hand laid out exactly as on the Learn card
+        <View style={{ marginTop: 24, marginBottom: 16 }}>
+          <HandRow hand={s.hand} />
         </View>
       ) : s.hand && s.kind !== 'pickcard' ? (
         <View style={{ alignItems: 'center', marginVertical: 10 }}>
