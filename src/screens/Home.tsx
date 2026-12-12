@@ -10,7 +10,7 @@ import { HandMark } from '../ui/HandMark';
 import { Avatar } from '../ui/Avatar';
 import { Brackets } from '../ui/Brackets';
 import { font, radius, size, TILE, TILE_INK, useTheme } from '../ui/theme';
-import { GlyphLearn, GlyphPlay, IconChevron, IconPerson } from '../ui/icons';
+import { GlyphLearn, GlyphPlay, IconChevron, IconPerson, IconRepeat } from '../ui/icons';
 import { FadeIn } from '../ui/motion';
 import { useProgress } from '../progress';
 import { lessonDone, nextUp, pathUnits } from '../content/curriculum';
@@ -131,6 +131,7 @@ export function Home({ go, resumable }: { go: (a: NavIntent) => void; resumable?
           </FadeIn>
         ) : null}
         <BigButton glyph={<GlyphLearn color={c.primary} />} title={t('home.learn')} sub={learnSub} progress={fresh ? undefined : unitShare} onPress={() => go({ type: 'learn' })} />
+        <BigButton glyph={<IconRepeat size={28} color={c.primary} />} title={t('home.practice')} sub={t('home.practiceSub')} onPress={() => go({ type: 'practice' })} />
       </View>
     </Screen>
   );

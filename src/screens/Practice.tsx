@@ -10,12 +10,16 @@ import { t, type Key } from '../i18n';
 import { drillLesson, drillUnlocked } from '../content/curriculum';
 import { dueCount } from '../session';
 import type { NavIntent } from '../nav';
+import { Screen } from '../ui/Screen';
 
+/** Practice by skill: each group is one thing you get better at, each drill deals fresh hands. */
 const GROUPS: { id: string; glyph: string; drills: DrillId[] }[] = [
-  { id: 'counting', glyph: '#', drills: ['hcp', 'balanced', 'tricksNeeded', 'winners'] },
+  { id: 'hand', glyph: '#', drills: ['hcp', 'balanced'] },
+  { id: 'counting', glyph: '13', drills: ['trumpsOut', 'suitLeft', 'shape', 'pointsLeft'] },
   { id: 'bidding', glyph: '1♣', drills: ['opening', 'respond1NT', 'respondMajor', 'overcall'] },
-  { id: 'play', glyph: '♠', drills: ['leadcard'] },
-  { id: 'scoring', glyph: '+', drills: ['score'] },
+  { id: 'declarer', glyph: '♠', drills: ['winners'] },
+  { id: 'defence', glyph: '♥', drills: ['leadcard'] },
+  { id: 'scoring', glyph: '+', drills: ['tricksNeeded', 'score'] },
 ];
 
 export function PracticeBody({ go }: { go: (a: NavIntent) => void }) {
@@ -54,5 +58,14 @@ export function PracticeBody({ go }: { go: (a: NavIntent) => void }) {
         </View>
       ))}
     </View>
+  );
+}
+
+/** The Practice page: every skill drill, reached from Home. */
+export function Practice({ go, onBack }: { go: (a: NavIntent) => void; onBack: () => void }) {
+  return (
+    <Screen title={t('home.practice')} onBack={onBack}>
+      <PracticeBody go={go} />
+    </Screen>
   );
 }

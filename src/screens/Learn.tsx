@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
-import { PracticeBody } from './Practice';
 import { PracticeHands } from './PracticeHands';
 import { Screen } from '../ui/Screen';
 import { Card, Progress as Bar, Rich } from '../ui/kit';
@@ -164,9 +163,6 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
           </Fold>
         );
       })}
-      <Fold open={openSet.has('skills')} onToggle={() => toggle('skills')} title={t('learn.skills')}>
-        <PracticeBody go={go} />
-      </Fold>
       <Fold open={openSet.has('hands')} onToggle={() => toggle('hands')} title={t('learn.practiceHands')}>
         <PracticeHands go={go} />
       </Fold>

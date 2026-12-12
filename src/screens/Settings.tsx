@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import { Screen } from '../ui/Screen';
 import { Card, Divider, Eyebrow, Seg } from '../ui/kit';
 import { font, size, useTheme } from '../ui/theme';
-import { useProgress, type ThemePref, type Progress } from '../progress';
+import { TEXT_SCALES, useProgress, type ThemePref, type Progress } from '../progress';
 import { LANGS, getLang, t, type Lang } from '../i18n';
 
 import { SITE } from '../site';
@@ -86,7 +86,7 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
       <Eyebrow>{t('you.comfort')}</Eyebrow>
       <Card pad={16}>
         <Block label={t('you.textSize')} sub={t('you.textSizeSub')}>
-          <Seg options={[{ label: t('you.standard'), value: 1 }, { label: t('you.large'), value: 1.15 }, { label: t('you.largest'), value: 1.3 }]} value={p.textScale} onChange={(v) => set('textScale', v)} />
+          <Seg options={TEXT_SCALES.map((v, i) => ({ label: t((['you.standard', 'you.large', 'you.larger', 'you.largest'] as const)[i]), value: v as number }))} value={p.textScale} onChange={(v) => set('textScale', v)} />
         </Block>
         <Divider />
         <Block label={t('you.appearance')}>

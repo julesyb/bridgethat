@@ -93,17 +93,17 @@ export const font = {
 };
 
 /**
- * Type scale at "Standard". Larger than the family defaults on purpose: our players are often
- * older and read on phones without glasses. Text size in Settings scales all of it.
+ * Type scale at "Standard": a normal reading size (16 body, as most apps use). Larger sizes are one tap away in
+ * Settings > Text size (Large 18, Larger 21, Largest 23), and phones add their own system text size on top.
  */
 const baseSize = {
-  display: 32,
-  title: 26,
-  heading: 21,
-  body: 18,
-  small: 16,
-  tiny: 14,
-  card: 20,
+  display: 28,
+  title: 23,
+  heading: 19,
+  body: 16,
+  small: 14,
+  tiny: 13,
+  card: 18,
 };
 
 /**

@@ -7,6 +7,7 @@ import {
 import { openingBid, respondTo1NT, respondToMajor, directAction } from './bidding';
 import { leadCardFromHolding } from './leads';
 import { OPENING_FOCUS } from './openingDrills';
+import { COUNTING_GEN } from './countingDrills';
 import { duplicateScore, type ContractSpec } from './scoring';
 import { t, rankText, strainText, callText, seatName, suitWord, type Key } from '../i18n';
 
@@ -281,6 +282,7 @@ const GEN: Record<DrillId, (rng: Rng) => Question> = {
   winners: genWinners,
   leadcard: genLeadCard,
   score: genScore,
+  ...COUNTING_GEN,
 };
 
 /** A fresh question. `focus` narrows the deal to one skill (DRILL_FOCUS); unknown focuses fall back to the whole drill. */

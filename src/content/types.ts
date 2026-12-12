@@ -130,6 +130,10 @@ export const DRILL_IDS = [
   'winners', //        count sure winners for a notrump contract (North + South shown)
   'leadcard', //       which card do you lead from this suit holding?
   'score', //          duplicate score for a contract and result
+  'trumpsOut', //      rounds of trumps played: how many do East-West still hold?
+  'suitLeft', //       a defender shows out: how many did the other start with?
+  'shape', //          three suits shown: how many cards in the fourth?
+  'pointsLeft', //     an opening's range less the honours seen, or 40 less what you can see
 ] as const;
 export type DrillId = (typeof DRILL_IDS)[number];
 

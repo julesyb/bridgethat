@@ -637,6 +637,9 @@ export const unit: Unit = {
           answer: 2,
           explain: "East. The ♣Q would give West 18 points, too many for his 1NT. So play East for it: lead toward your K 10 and finesse the 10. Finessing West's way would be playing against the auction.",
         },
+        { kind: 'drill', drill: 'trumpsOut', count: 3 },
+        { kind: 'drill', drill: 'suitLeft', count: 3 },
+        { kind: 'drill', drill: 'shape', count: 2 },
       ],
     },
 
