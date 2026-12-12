@@ -79,7 +79,7 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
   const isVul = (seat: string) => vul === 'Both' || (vul === 'NS' && (seat === 'N' || seat === 'S')) || (vul === 'EW' && (seat === 'E' || seat === 'W'));
   const callSize = large ? (dense ? size.body + 2 : size.heading + 3) : 17;
   return (
-    <View style={{ backgroundColor: c.surface, borderRadius: 16, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
+    <View style={{ backgroundColor: c.surface, borderRadius: radius.card, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? (dense ? 5 : 10) : 6, borderBottomWidth: explain ? 0 : 1, borderBottomColor: c.line }}>
         {order.map((seat) => {
           const red = large && isVul(seat);

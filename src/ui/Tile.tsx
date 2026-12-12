@@ -6,7 +6,7 @@ import { IconChevron, IconLock } from './icons';
 
 function IconBox({ children }: { children: ReactNode }) {
   const c = useTheme();
-  return <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
+  return <View style={{ width: 48, height: 48, borderRadius: radius.card, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
 }
 
 /** A big, simple list row: icon, title, one line of help, chevron. Minimum 64pt tall. */

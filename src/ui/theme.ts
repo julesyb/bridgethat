@@ -7,13 +7,13 @@
 import { createContext, useContext } from 'react';
 
 const darkColors = {
-  bg: '#0B0B0D',
-  surface: '#141417',
-  surfaceAlt: '#1B1B1F', //  surface-2
-  ink: '#F2F3F5', //         text-1
-  inkSoft: '#9A9CA5', //     text-2
+  bg: '#08090A', //          near-black, very slightly cool (Linear's base)
+  surface: '#111214',
+  surfaceAlt: '#17181B', //  surface-2
+  ink: '#F7F8F8', //         text-1
+  inkSoft: '#8A8F98', //     text-2
   inkFaint: '#7E8086', //    text-3
-  line: 'rgba(255,255,255,0.08)',
+  line: 'rgba(255,255,255,0.07)', // 1px borders do the separating; no shadows on the page
   lineControl: '#626267', // borders on anything you can tap
   track: '#5D5D62',
   primary: '#3FB37A', //     green, lifted so it reads as text on black too: the main button, the Learn card, whose turn it is
@@ -50,9 +50,9 @@ const lightColors: Colors = {
   surface: '#FFFFFF',
   surfaceAlt: '#F2F2F0',
   ink: '#111114',
-  inkSoft: '#565962',
+  inkSoft: '#5E626B',
   inkFaint: '#6B6E76',
-  line: '#E6E6E3',
+  line: '#E8E8E6',
   lineControl: '#8B8D94',
   track: '#8F9198',
   primary: '#1D6B43', //     dark green, white text on it
@@ -116,10 +116,11 @@ export function applyTextScale(scale: number) {
   (Object.keys(baseSize) as (keyof typeof baseSize)[]).forEach((k) => (size[k] = Math.round(baseSize[k] * scale)));
 }
 
+/** Small, consistent corners (after Linear): 6 for small marks, 8 for controls, 10 for cards and panels. */
 export const radius = {
-  card: 12,
-  xl: 20,
-  button: 10,
+  card: 10,
+  xl: 12,
+  button: 8,
   chip: 999,
   small: 6,
   playingCard: 6,

@@ -460,9 +460,10 @@ function FeedbackSheet({ fb, onNext, bottom }: { fb: Feedback | null; onNext: ()
   if (!fb) return null;
   // The coach answers in its own voice: what you chose, what's better, and why.
   const body = (
-    <View style={{ backgroundColor: c.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingBottom: 22 + bottom, maxHeight: '80%', width: '100%', maxWidth: space.maxContent, alignSelf: 'center' }}>
+    <View style={{ backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 1, borderColor: c.line, padding: 22, paddingBottom: 22 + bottom, maxHeight: '80%', width: '100%', maxWidth: space.maxContent, alignSelf: 'center' }}>
       <ScrollView>
         <Coach
+          flat
           tone={fb.correct ? 'good' : 'nudge'}
           title={t(fb.correct ? 'player.correct' : 'player.notQuite')}
           text={(fb.correct ? '' : `${t('player.youChose', { picked: fb.picked, answer: fb.answer })}\n\n`) + fb.explain}
@@ -521,7 +522,7 @@ function QuizStep({ step, feedback, onAnswer, felt }: { step: SessionStep; feedb
   switch (step.kind) {
     case 'teach':
       return (
-        <View style={{ backgroundColor: c.surface, borderRadius: 22, padding: 22, borderWidth: 1, borderColor: c.line }}>
+        <View style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 22, borderWidth: 1, borderColor: c.line }}>
           {step.title ? <Title plain={step.title} size={size.title} style={{ marginBottom: 10 }} /> : null}
           <Rich text={step.body} />
           <QuizContext step={step} felt={felt} />
@@ -575,7 +576,7 @@ function QuizStep({ step, feedback, onAnswer, felt }: { step: SessionStep; feedb
             placeholderTextColor={c.inkSoft}
             editable={!feedback}
             onSubmitEditing={() => num && onAnswer(Number(num) === step.answer, num)}
-            style={{ backgroundColor: c.surface, borderWidth: 1.5, borderColor: feedback ? (Number(num) === step.answer ? c.good : c.bad) : c.line, borderRadius: 16, fontSize: 28, fontFamily: font.semibold, textAlign: 'center', paddingVertical: 14, marginTop: 12, color: c.ink }}
+            style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: feedback ? (Number(num) === step.answer ? c.good : c.bad) : c.line, borderRadius: radius.card, fontSize: 28, fontFamily: font.semibold, textAlign: 'center', paddingVertical: 14, marginTop: 12, color: c.ink }}
           />
           <View style={{ marginTop: 14 }}>
             <Btn title={t('player.check')} disabled={!num || !!feedback} onPress={() => onAnswer(Number(num) === step.answer, num)} />

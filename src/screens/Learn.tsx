@@ -30,11 +30,11 @@ function Fold({ open, onToggle, eyebrow, title, right, bar, children }: { open: 
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        style={({ pressed }) => ({ backgroundColor: pressed ? c.surfaceAlt : c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: open ? c.primary : c.line, paddingVertical: 14, paddingHorizontal: 16, minHeight: 64 })}
+        style={({ pressed }) => ({ backgroundColor: pressed ? c.surfaceAlt : c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: open ? c.lineControl : c.line, paddingVertical: 14, paddingHorizontal: 16, minHeight: 64 })}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            {eyebrow ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.primary }}>{eyebrow}</Text> : null}
+            {eyebrow ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{eyebrow}</Text> : null}
             <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink }}>{title}</Text>
           </View>
           {right ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>{right}</Text> : null}
@@ -125,14 +125,14 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                     key={l.id}
                     onPress={() => (unlocked ? go({ type: 'lesson', id: l.id }) : notify(t(open ? 'learn.finishPrevious' : 'learn.passPrevious')))}
                     accessibilityLabel={l.title}
-                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 68, borderTopWidth: idx ? 1 : 0, borderTopColor: c.line, backgroundColor: current ? c.primarySoft : pressed ? c.surfaceAlt : 'transparent', borderRadius: current ? 16 : 0, opacity: unlocked ? 1 : 0.5 })}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 68, borderTopWidth: idx ? 1 : 0, borderTopColor: c.line, backgroundColor: current || pressed ? c.surfaceAlt : 'transparent', borderRadius: 0, opacity: unlocked ? 1 : 0.5 })}
                   >
                     <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: isDone ? c.primary : current ? c.surface : c.surfaceAlt, borderWidth: current ? 2 : 0, borderColor: c.primary }}>
-                      {isDone ? <IconCheck color={c.onPrimary} size={18} /> : unlocked ? <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.primary }}>{idx + 1}</Text> : <IconLock color={c.inkSoft} size={16} />}
+                      {isDone ? <IconCheck color={c.onPrimary} size={18} /> : unlocked ? <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: current ? c.primary : c.inkSoft }}>{idx + 1}</Text> : <IconLock color={c.inkSoft} size={16} />}
                     </View>
                     <View style={{ flex: 1 }}>
                       <Rich text={l.title} style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: size.body * 1.25 }} />
-                      {l.core ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.primary, marginTop: 2 }}>{t('learn.essential')}</Text> : null}
+                      {l.core ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('learn.essential')}</Text> : null}
                       {current ? <Rich text={l.skill ? t('learn.skill', { skill: l.skill }) : l.summary} style={{ fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.35, marginTop: 2 }} /> : null}
                     </View>
                   </Pressable>

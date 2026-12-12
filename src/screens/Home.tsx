@@ -40,7 +40,7 @@ function BigButton({ glyph, title, sub, onPress, primary, progress, open }: { gl
         transform: [{ scale: pressed ? 0.985 : 1 }],
       })}
     >
-      <View style={{ width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? c.onPrimarySoft : c.primarySoft }}>{glyph}</View>
+      <View style={{ width: 52, height: 52, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? c.onPrimarySoft : c.primarySoft }}>{glyph}</View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: font.display, fontSize: size.title - 3, color: fg }}>{title}</Text>
         <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: size.small, color: fg, opacity: primary ? 0.85 : 0.7, marginTop: 1 }}>
