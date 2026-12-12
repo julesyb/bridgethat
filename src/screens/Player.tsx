@@ -291,7 +291,9 @@ function sceneFor(step: SessionStep, state: Phase, picked: string | null): Scene
 function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepKey: number; step: SessionStep; onRecord: (ok: boolean) => void; onCue: (ok: boolean) => void; onReady: () => void; footer: ReactNode }) {
   const c = useTheme();
   const { p } = useProgress();
-  const { wide, height } = useLayout();
+  const { wide, height, width } = useLayout();
+  // tablets and desktops: a standard table, the note in the middle of it between the four seats
+  const roomy = width >= 700;
   const insets = useSafeAreaInsets();
   // the table stays mounted from step to step; the step's own state starts afresh whenever the step changes
   const fresh = { k: stepKey, state: 'idle' as Phase, tries: 0, picked: null as string | null };
@@ -358,6 +360,14 @@ function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepK
     </View>
   ) : undefined;
 
+  const middle = (
+    <View style={{ gap: 12 }}>
+      {center ? <View style={{ alignItems: 'center' }}>{center}</View> : null}
+      <Coach title={sc.title} text={sc.coach} tone={sc.tone} />
+      {footer}
+    </View>
+  );
+
   const table = shown ? (
     <View style={{ flex: 1, minHeight: wide ? 420 : 330 }}>
       <GameTable
@@ -370,7 +380,8 @@ function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepK
         winner={sc.seatOk && state === 'right' && trick.length === 4 ? (picked as Seat) : null}
         highlight={sc.highlight}
         bids={bids}
-        center={center}
+        center={roomy ? undefined : center}
+        middle={roomy ? middle : undefined}
         active={canTap ? 'S' : null}
         // your chip turns navy while the table waits for your card or call, as in the game
         turn={(sc.cardOk || sc.callOk) && state !== 'right' ? 'S' : null}
@@ -392,7 +403,28 @@ function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepK
     </>
   );
 
-  // wide screens: the note, the bidding box and Continue in a column beside the table
+  // tablets and desktops: the note and Continue in the middle of the table, the bidding box under it
+  if (roomy && table)
+    return (
+      <View style={{ flex: 1 }}>
+        {/* a real table's proportions: on a very wide screen it stays centred instead of pushing West and East to the edges */}
+        <View style={{ flex: 1, width: '100%', maxWidth: Math.round(height * 1.25), alignSelf: 'center' }}>{table}</View>
+        {sc.auction && sc.auction.calls.length > 3 || sc.caption || (sc.callOk && state !== 'right') ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 10, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>{extras}</View>
+        ) : null}
+      </View>
+    );
+  // tablets and desktops with nothing on the table: the note and Continue in the middle of the board
+  if (roomy)
+    return (
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingBottom: 24 + insets.bottom }}>
+        <View style={{ width: '100%', maxWidth: 480, gap: 12 }}>
+          {note}
+          {extras}
+          {footer}
+        </View>
+      </ScrollView>
+    );
   if (wide)
     return (
       <View style={{ flex: 1, flexDirection: 'row' }}>
