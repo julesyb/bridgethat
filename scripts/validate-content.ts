@@ -169,7 +169,12 @@ function checkSkillLesson(l: Lesson) {
   const learnCount = learn === -1 ? l.steps.length : learn;
   if (learnCount > 2) errors.push(`${where}: ${learnCount} Learn steps; a skill lesson has at most 2`);
   l.steps.slice(0, learnCount).forEach((s, i) => {
-    if (s.kind === 'teach' && words(s.body) + words(s.tip) > 50) errors.push(`${where} step ${i + 1}: Learn step has ${words(s.body) + words(s.tip)} words; keep it to 50`);
+    // a Learn card is one rule in large type (the title) and one short line or list under it
+    if (s.kind !== 'teach') return;
+    if (!s.title) errors.push(`${where} step ${i + 1}: Learn card needs the rule as its title`);
+    if (words(s.title) > 12) errors.push(`${where} step ${i + 1}: Learn rule has ${words(s.title)} words; keep it to 12`);
+    if (words(s.body) > 35) errors.push(`${where} step ${i + 1}: Learn line has ${words(s.body)} words; keep it to 35`);
+    if (s.tip) errors.push(`${where} step ${i + 1}: Learn cards have no tip; the title is the rule`);
   });
   const rest = l.steps.slice(learnCount);
   if (rest.some((s) => s.kind === 'teach')) errors.push(`${where}: a teach step after the Do part starts; Learn steps go first`);

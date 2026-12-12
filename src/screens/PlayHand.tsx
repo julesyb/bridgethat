@@ -411,7 +411,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
           <HomeButton onPress={onExit} />
         </View>
         <View style={{ flex: 1, justifyContent: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-          {/* everything about the result sits on one white card, nothing floats on the blue */}
+          {/* everything about the result sits on one white card, nothing floats on the green */}
           <View style={{ backgroundColor: c.surface, borderRadius: radius.xl, overflow: 'hidden' }}>
             <View style={{ alignItems: 'center', paddingTop: 22, paddingBottom: 18, paddingHorizontal: 16 }}>
               <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>

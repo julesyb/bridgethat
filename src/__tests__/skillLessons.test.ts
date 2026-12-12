@@ -20,6 +20,8 @@ describe('skill lessons: learn a little, do a lot', () => {
     expect(s.skill).toBe('Open 1♥ or 1♠ with five');
     const phases = s.items.map((it) => it.phase);
     expect(phases).toEqual(['learn', 'learn', 'do', 'do', 'do', 'do', 'do', 'do', 'do', 'do']);
+    // Learn is its own page with the rule in large type, not a note beside the table
+    for (const it of s.items.filter((x) => x.phase === 'learn')) expect(it.onTable).toBe(false);
     for (const it of s.items.filter((x) => x.phase === 'do')) {
       expect(it.step.kind).toBe('bid');
       expect(it.onTable).toBe(true);

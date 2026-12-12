@@ -105,7 +105,8 @@ function skillSession(lesson: Lesson, unitId: string, warm: SessionItem[], rng: 
   const items: SessionItem[] = warm.map((it) => ({ ...it, tag: t('session.warmUp') }));
   for (const it of expandSteps(lesson.id, lesson.steps, rng)) {
     const learn = it.step.kind === 'teach';
-    const onTable = TABLE_KINDS.has(it.step.kind);
+    // Learn is a plain page with the rule in large type; Do happens at the table
+    const onTable = !learn && TABLE_KINDS.has(it.step.kind);
     items.push({ ...it, onTable, phase: learn ? 'learn' : 'do', tag: undefined });
   }
   return { kind: 'lesson', title: lesson.title, items, lessonId: lesson.id, unitId, skill: lesson.skill };

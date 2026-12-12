@@ -21,17 +21,15 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "12 points opens",
-          body: "Count your high-card points. With **12 or more**, open the bidding. With **9 or fewer**, pass.\n\nThis hand has 12. Open.",
+          title: "**12+** points: open. **9 or fewer**: pass.",
+          body: "12 points. Open.",
           hand: "KQ74.A93.QJ5.864",
-          tip: "12+ HCP: open.",
         },
         {
           kind: 'teach',
-          title: "10 or 11: the Rule of 20",
-          body: "With **10 or 11**, add your points to the number of cards in your **two longest suits**. 20 or more: open. Under 20: pass.\n\nHere: 11 + 5 + 5 = 21. Open.",
+          title: "**10-11**: add your two longest suits. **20+** opens.",
+          body: "11 + 5 + 5 = 21. Open.",
           hand: "AJ853.KQT74.6.J3",
-          tip: "HCP + two longest suits ≥ 20: open.",
         },
         { kind: 'drill', drill: 'opening', focus: 'openOrPass', count: 8 },
       ],
@@ -47,17 +45,15 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "Five cards in a major",
-          body: "With 12 or more points and **five or more** hearts or spades, open that major at the one level.\n\nFive spades here. Open 1♠.",
+          title: "Five hearts or spades: open **1♥** or **1♠**.",
+          body: "Five spades. Open 1♠.",
           hand: "KQ974.A62.K83.75",
-          tip: "Five-card major: open it.",
         },
         {
           kind: 'teach',
-          title: "Two five-card suits",
-          body: "With two five-card suits, open the **higher-ranking** one. Spades rank highest, then hearts, diamonds, clubs.\n\nFive spades and five diamonds. Open 1♠.",
+          title: "Two five-card suits: open the **higher** one.",
+          body: "Spades and diamonds. Open 1♠.",
           hand: "AQ863.5.KJ742.A4",
-          tip: "5-5: open the higher suit.",
         },
         { kind: 'drill', drill: 'opening', focus: 'major', count: 8 },
       ],
@@ -73,17 +69,15 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "No five-card major",
-          body: "No five-card major? Open your **longer minor**, 1♣ or 1♦.\n\nFour diamonds and two clubs. Open 1♦.",
+          title: "No five-card major: open the **longer minor**.",
+          body: "Four diamonds, two clubs. Open 1♦.",
           hand: "AK74.Q93.KJ62.85",
-          tip: "No five-card major: longer minor.",
         },
         {
           kind: 'teach',
-          title: "Minors the same length",
-          body: "With **4-4** in the minors, open 1♦. With **3-3**, open 1♣.\n\nThree diamonds and three clubs. Open 1♣.",
+          title: "Minors equal: **4-4** opens 1♦, **3-3** opens 1♣.",
+          body: "Three of each. Open 1♣.",
           hand: "AQ74.K93.Q62.K85",
-          tip: "4-4: 1♦. 3-3: 1♣.",
         },
         { kind: 'drill', drill: 'opening', focus: 'minor', count: 8 },
       ],
@@ -99,16 +93,14 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "15-17 and balanced",
-          body: "With **15-17** points and a **balanced** hand, open 1NT.\n\n15 points, balanced. Open 1NT.",
+          title: "**15-17** and balanced: open **1NT**.",
+          body: "15 points, balanced. Open 1NT.",
           hand: "KQ5.AJ84.K72.Q93",
-          tip: "15-17 balanced: 1NT.",
         },
         {
           kind: 'teach',
-          title: "Balanced shapes",
-          body: "Balanced means **4-3-3-3**, **4-4-3-2** or **5-3-3-2**: no void, no singleton, at most one doubleton. Any other shape, or points outside 15-17, opens a suit.",
-          tip: "Singleton or void: not 1NT.",
+          title: "Balanced: **4-3-3-3**, **4-4-3-2** or **5-3-3-2**.",
+          body: "A singleton or a void is not balanced.",
         },
         { kind: 'drill', drill: 'opening', focus: 'oneNT', count: 8 },
       ],
@@ -124,17 +116,15 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "20-21 balanced: 2NT",
-          body: "With **20-21** points and a balanced hand, open 2NT.\n\n20 points, balanced. Open 2NT.",
+          title: "**20-21** and balanced: open **2NT**.",
+          body: "20 points, balanced. Open 2NT.",
           hand: "AK5.KQ4.AJ32.K54",
-          tip: "20-21 balanced: 2NT.",
         },
         {
           kind: 'teach',
-          title: "22 or more: 2♣",
-          body: "With **22 or more**, open 2♣, whatever your shape. It says nothing about clubs. It tells partner to keep bidding.\n\n25 points. Open 2♣.",
+          title: "**22+**: open **2♣**, any shape.",
+          body: "25 points. Open 2♣. It says nothing about clubs.",
           hand: "AKQ4.AK5.AQ72.K3",
-          tip: "22+: 2♣.",
         },
         { kind: 'drill', drill: 'opening', focus: 'big', count: 6 },
       ],
@@ -150,17 +140,15 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "A good six-card suit",
-          body: "With **5-10** points and a good **six-card** suit in spades, hearts or diamonds, open at the two level. Good means two of the top three honours.\n\nOpen 2♠.",
+          title: "**5-10** and a good six-card ♠, ♥ or ♦: open **two**.",
+          body: "Good: two of the top three honours. Open 2♠.",
           hand: "KQJ974.83.962.75",
-          tip: "5-10, good six-card suit: open two.",
         },
         {
           kind: 'teach',
-          title: "12 or more: open one",
-          body: "A weak two is for **5-10** points only. With 12 or more and a six-card suit, open it at the one level.\n\n13 points. Open 1♠.",
+          title: "**12+** with six cards: open at the **one** level.",
+          body: "13 points. Open 1♠.",
           hand: "AKJ974.Q3.K62.75",
-          tip: "12+: one level.",
         },
         { kind: 'drill', drill: 'opening', focus: 'weakTwo', count: 8 },
       ],
@@ -176,17 +164,15 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "Seven cards: open three",
-          body: "With **5-10** points and a good **seven-card** suit, open at the three level. It takes bidding room away from the opponents.\n\nOpen 3♠.",
+          title: "**5-10** and a good seven-card suit: open **three**.",
+          body: "Seven spades. Open 3♠.",
           hand: "KQJ9742.8.962.75",
-          tip: "Seven cards, 5-10: open three.",
         },
         {
           kind: 'teach',
-          title: "Six cards: open two",
-          body: "Count the suit before you bid. **Six** cards make a weak two, **seven** make a three-level opening.\n\nSix spades. Open 2♠.",
+          title: "Six cards: **two**. Seven cards: **three**.",
+          body: "Six spades. Open 2♠.",
           hand: "KQJ974.83.962.75",
-          tip: "Six: two. Seven: three.",
         },
         { kind: 'drill', drill: 'opening', focus: 'preempt', count: 8 },
       ],
@@ -202,11 +188,10 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "The Rule of 15",
-          body: "After three passes you can pass the deal out. With a borderline hand, add your points to your **spades**. 15 or more: open. Under 15: pass.\n\nHere: 10 + 5 = 15. Open 1♠.",
+          title: "After three passes: points + spades. **15+** opens.",
+          body: "10 + 5 = 15. Open 1♠.",
           hand: "KQ974.A62.J83.75",
           auction: { dealer: 'W', calls: ['P', 'P', 'P', '?'] },
-          tip: "HCP + spades ≥ 15: open.",
         },
         { kind: 'drill', drill: 'opening', focus: 'fourthSeat', count: 8 },
       ],
@@ -222,8 +207,8 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "Check in this order",
-          body: "- 22+: 2♣\n- 20-21 balanced: 2NT\n- 15-17 balanced: 1NT\n- 12+: one of a suit\n- 5-10 with a good long suit: two or three level\n- Otherwise: pass",
+          title: "Check from the top.",
+          body: "- 22+: 2♣\n- 20-21 balanced: 2NT\n- 15-17 balanced: 1NT\n- 12+: one of a suit\n- 5-10, good long suit: two or three\n- Otherwise: pass",
         },
         { kind: 'drill', drill: 'opening', count: 10 },
       ],
@@ -239,8 +224,8 @@ export const unit: Unit = {
       steps: [
         {
           kind: 'teach',
-          title: "Count, then answer",
-          body: "Partner opened 1♥ or 1♠. Count your points:\n- 0-5: pass\n- 6-10 and 3+ cards in partner's suit: raise one level\n- 11-12 and 4+ cards: jump one level\n- No fit over 1♥: 1♠ with four spades, else 1NT\n- 13+: a new suit",
+          title: "Partner opens 1♥ or 1♠. Count your points.",
+          body: "- 0-5: pass\n- 6-10, 3+ cards: raise to two\n- 11-12, 4+ cards: raise to three\n- No fit over 1♥: 1♠ with four, else 1NT\n- 13+: a new suit",
         },
         {
           kind: 'bid',

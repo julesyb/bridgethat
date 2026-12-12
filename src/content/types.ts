@@ -185,7 +185,8 @@ export type Step =
 /**
  * SKILL LESSONS (the format every lesson is moving to)
  * A lesson with `skill` teaches ONE thing you can do afterwards, and is mostly doing:
- * - Learn: at most 2 teach steps, first, each one rule and one example (about 40 words).
+ * - Learn: at most 2 teach steps, first. The title is the rule in large type (12 words or fewer), the body one short
+ *   line or list (35 words or fewer), plus the example hand. No tip.
  * - Do: everything after, no more teach steps. At least 6 reps (a drill counts `count` times), mostly hands
  *   you act on (bid, pick a card, count) rather than multiple choice. Fresh drill hands where the engine can deal them.
  * - The skill is earned at 80% of the Do reps right; under that, the lesson stays open with fresh hands.

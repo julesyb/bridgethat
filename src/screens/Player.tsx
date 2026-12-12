@@ -18,6 +18,7 @@ import { Coach, type CoachTone } from '../ui/Coach';
 import { Btn, Choice, Rich, Progress as Bar, Title } from '../ui/kit';
 import { AuctionView, BidBox, CallText, CardHand, HandView } from '../ui/bridge';
 import { Table } from '../ui/Table';
+import { HandFelt, LearnCard } from '../ui/LearnCard';
 import type { Session, SessionItem, SessionStep } from '../session';
 import type { AuctionDisplay, DealDiagram, Seat } from '../content/types';
 import { parseHand, parseCard, cardId, sameCard, normCall, nextSeat, SEATS, type Card } from '../engine/cards';
@@ -64,6 +65,8 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   const quizTotal = useMemo(() => session.items.filter((x) => !x.onTable && x.step.kind !== 'teach').length, [session]);
   // skill lessons count the Do reps: "Do 3 of 8"
   const doTotal = useMemo(() => session.items.filter((x) => x.phase === 'do').length, [session]);
+  const learnTotal = useMemo(() => session.items.filter((x) => x.phase === 'learn').length, [session]);
+  const learnIndex = useMemo(() => session.items.slice(0, i + 1).filter((x) => x.phase === 'learn').length, [session, i]);
   const doIndex = useMemo(() => session.items.slice(0, i + 1).filter((x) => x.phase === 'do').length, [session, i]);
 
   const record = (correct: boolean) => {
@@ -122,14 +125,19 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
         // one table for every step in a row, so cards already on it stay put and only new ones slide in
         <TableStage stepKey={i} step={step} onRecord={record} onCue={(ok) => cue(ok ? 'right' : 'wrong', p)} onReady={() => setReady(true)} footer={showContinue ? continueBtn : null} />
       ) : (
+      item.phase === 'learn' && step.kind === 'teach' ? (
+        <ScrollView ref={scroller} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingTop: 12, paddingBottom: 120 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
+          <LearnCard key={i} title={step.title} body={step.body} hand={step.hand} auction={step.auction} n={learnIndex} total={learnTotal} />
+        </ScrollView>
+      ) : (
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 200, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
           <>
             {/* skill lessons already say "Do 3 of 8" in the header */}
             {!item.phase && (item.tag || step.kind !== 'teach') ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? t('player.question')}</Text> : null}
-            <QuizStep key={i} step={step} feedback={fb} onAnswer={submitQuiz} />
+            <QuizStep key={i} step={step} feedback={fb} onAnswer={submitQuiz} felt={item.phase === 'do'} />
           </>
       </ScrollView>
-      )}
+      ))}
       {showContinue && !onTable ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 16 + insets.bottom, backgroundColor: c.bg }}>
           <View style={{ maxWidth: space.maxContent - 32, width: '100%', alignSelf: 'center' }}>
@@ -447,7 +455,7 @@ function FeedbackSheet({ fb, onNext, bottom }: { fb: Feedback | null; onNext: ()
   );
 }
 
-function QuizContext({ step }: { step: SessionStep }) {
+function QuizContext({ step, felt }: { step: SessionStep; felt?: boolean }) {
   const s = step as { hand?: string; diagram?: DealDiagram; auction?: AuctionDisplay; kind: string };
   return (
     <View>
@@ -457,7 +465,12 @@ function QuizContext({ step }: { step: SessionStep }) {
           <Table hands={diagramHands(s.diagram)} contract={s.diagram.contract} centerNote={s.diagram.lead} compactSides />
         </View>
       ) : null}
-      {s.hand && s.kind !== 'pickcard' ? (
+      {s.hand && s.kind !== 'pickcard' && felt ? (
+        // skill lessons: the hand on the same felt as the Learn card, no point count (counting is the skill)
+        <View style={{ marginVertical: 12 }}>
+          <HandFelt hand={s.hand} showHcp={false} />
+        </View>
+      ) : s.hand && s.kind !== 'pickcard' ? (
         <View style={{ alignItems: 'center', marginVertical: 10 }}>
           <HandView hand={s.hand} />
         </View>
@@ -466,7 +479,7 @@ function QuizContext({ step }: { step: SessionStep }) {
   );
 }
 
-function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: Feedback | null; onAnswer: (correct: boolean, picked: string) => void }) {
+function QuizStep({ step, feedback, onAnswer, felt }: { step: SessionStep; feedback: Feedback | null; onAnswer: (correct: boolean, picked: string) => void; felt?: boolean }) {
   const c = useTheme();
   const [picked, setPicked] = useState<string | null>(null);
   const [num, setNum] = useState('');
@@ -478,15 +491,16 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
         <View style={{ backgroundColor: c.surface, borderRadius: 22, padding: 22, borderWidth: 1, borderColor: c.line }}>
           {step.title ? <Title plain={step.title} size={size.title} style={{ marginBottom: 10 }} /> : null}
           <Rich text={step.body} />
-          <QuizContext step={step} />
+          <QuizContext step={step} felt={felt} />
         </View>
       );
     case 'mcq': {
-      const two = step.choices.length === 4 && step.choices.every((x) => x.length <= 14);
+      // short choices sit side by side: two big buttons for Open / Pass, a 2x2 grid for four
+      const two = (step.choices.length === 2 || step.choices.length === 4) && step.choices.every((x) => x.length <= 14);
       return (
         <View>
           {prompt(step.prompt)}
-          <QuizContext step={step} />
+          <QuizContext step={step} felt={felt} />
           <View style={{ flexDirection: two ? 'row' : 'column', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
             {step.choices.map((ch, idx) => (
               <Choice
@@ -506,7 +520,7 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
         <View>
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginBottom: 4 }}>{t('player.trueOrFalse')}</Text>
           {prompt(step.statement)}
-          <QuizContext step={step} />
+          <QuizContext step={step} felt={felt} />
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             {[true, false].map((v) => (
               <Choice key={String(v)} label={t(v ? 'player.true' : 'player.false')} state={feedback ? (v === step.answer ? 'right' : picked === String(v) ? 'wrong' : 'dim') : 'idle'} style={{ flex: 1 }} onPress={feedback ? undefined : () => { setPicked(String(v)); onAnswer(v === step.answer, t(v ? 'player.true' : 'player.false')); }} />
@@ -518,7 +532,7 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
       return (
         <View>
           {prompt(step.prompt)}
-          <QuizContext step={step} />
+          <QuizContext step={step} felt={felt} />
           <TextInput
             value={num}
             onChangeText={(v) => setNum(v.replace(/[^0-9-]/g, ''))}
@@ -560,7 +574,7 @@ function QuizStep({ step, feedback, onAnswer }: { step: SessionStep; feedback: F
       return (
         <View>
           {prompt(step.prompt)}
-          <QuizContext step={step} />
+          <QuizContext step={step} felt={felt} />
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 10, marginBottom: 8 }}>{t('player.tapCard')}</Text>
           <CardHand
             cards={cards}
