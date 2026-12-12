@@ -9,7 +9,7 @@ import { Wordmark } from '../ui/Wordmark';
 import { HandMark } from '../ui/HandMark';
 import { Avatar } from '../ui/Avatar';
 import { Brackets } from '../ui/Brackets';
-import { font, radius, size, TILE, useTheme } from '../ui/theme';
+import { font, radius, size, TILE, TILE_INK, useTheme } from '../ui/theme';
 import { GlyphLearn, GlyphPlay, IconChevron, IconPerson } from '../ui/icons';
 import { FadeIn } from '../ui/motion';
 import { useProgress } from '../progress';
@@ -114,7 +114,7 @@ export function Home({ go, resumable }: { go: (a: NavIntent) => void; resumable?
 
       <View style={{ alignItems: 'center', marginTop: 4 }}>
         <Brackets color={c.primary} arm={26} weight={3.5} pad={16}>
-          <HandMark size={104} tile={TILE} />
+          <HandMark size={104} tile={TILE} ink={TILE_INK} />
         </Brackets>
         <View style={{ marginTop: 18 }}>
           <Wordmark size={36} />

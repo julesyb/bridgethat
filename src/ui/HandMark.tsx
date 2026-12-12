@@ -9,7 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 
 const SPADE = 'M50 8C62 24 92 38 92 62c0 15-15 23-28 13l7 22H29l7-22C23 85 8 77 8 62 8 38 38 24 50 8z';
 
-export function HandMark({ size = 96, tile = '#5B8CFF', ink = '#0B0B0D', animate = true }: { size?: number; tile?: string; ink?: string; animate?: boolean }) {
+export function HandMark({ size = 96, tile = '#1D6B43', ink = '#FFFFFF', animate = true }: { size?: number; tile?: string; ink?: string; animate?: boolean }) {
   const t = useRef(new Animated.Value(animate ? 0 : 1)).current;
   useEffect(() => {
     if (!animate) return;

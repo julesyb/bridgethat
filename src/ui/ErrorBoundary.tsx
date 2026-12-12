@@ -17,8 +17,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#F7F7F5' }}>
         <Text style={{ fontSize: 22, fontWeight: '600', color: '#0B0B0D', textAlign: 'center' }}>{t('error.title')}</Text>
         <Text style={{ fontSize: 16, color: '#4A4A52', marginTop: 8, textAlign: 'center' }}>{t('error.saved')}</Text>
-        <Pressable onPress={() => this.setState({ failed: false })} accessibilityRole="button" style={{ marginTop: 20, minHeight: 48, paddingHorizontal: 24, borderRadius: 12, backgroundColor: '#5B8CFF', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 17, fontWeight: '600', color: '#0B0B0D' }}>{t('error.back')}</Text>
+        <Pressable onPress={() => this.setState({ failed: false })} accessibilityRole="button" style={{ marginTop: 20, minHeight: 48, paddingHorizontal: 24, borderRadius: 12, backgroundColor: '#1D6B43', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 17, fontWeight: '600', color: '#FFFFFF' }}>{t('error.back')}</Text>
         </Pressable>
       </View>
     );
