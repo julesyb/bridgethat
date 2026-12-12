@@ -62,6 +62,9 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   const item: SessionItem = session.items[i];
   const step = item.step;
   const quizTotal = useMemo(() => session.items.filter((x) => !x.onTable && x.step.kind !== 'teach').length, [session]);
+  // skill lessons count the Do reps: "Do 3 of 8"
+  const doTotal = useMemo(() => session.items.filter((x) => x.phase === 'do').length, [session]);
+  const doIndex = useMemo(() => session.items.slice(0, i + 1).filter((x) => x.phase === 'do').length, [session, i]);
 
   const record = (correct: boolean) => {
     answers.current.push({ key: item.key, correct });
@@ -96,7 +99,9 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   const showContinue = (step.kind === 'teach' || (onTable && (!tableNeedsAction || ready))) && !fb;
   const progress = (i + (showContinue || fb ? 1 : 0)) / session.items.length;
   const answeredQuiz = answers.current.length;
-  const headerSub = onTable ? t('player.atTable') : quizTotal ? t('player.answered', { n: answeredQuiz, total: quizTotal }) : '';
+  const headerSub = item.phase === 'learn' ? t('player.learn')
+    : item.phase === 'do' ? t('player.doCount', { n: doIndex, total: doTotal })
+    : onTable ? t('player.atTable') : quizTotal ? t('player.answered', { n: answeredQuiz, total: quizTotal }) : '';
 
   const continueBtn = <Btn title={t('common.continue')} onPress={next} />;
 
@@ -119,7 +124,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
       ) : (
       <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: 200, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
           <>
-            {item.tag || step.kind !== 'teach' ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? t('player.question')}</Text> : null}
+            {item.tag || step.kind !== 'teach' ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.accent, marginBottom: 8 }}>{item.tag ?? (item.phase === 'do' ? t('player.doCount', { n: doIndex, total: doTotal }) : t('player.question'))}</Text> : null}
             <QuizStep key={i} step={step} feedback={fb} onAnswer={submitQuiz} />
           </>
       </ScrollView>

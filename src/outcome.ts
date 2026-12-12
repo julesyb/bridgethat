@@ -30,6 +30,18 @@ export function applyResult(p0: Progress, s: Session, r: SessionResult): { p: Pr
     case 'lesson': {
       const id = s.lessonId!;
       const old = p.lessons[id];
+      if (s.skill) {
+        // a skill is earned by doing it: 80% of the Do reps right, or the lesson stays open with fresh hands
+        passed = pct >= PASS_MARK;
+        firstTime = passed && !old?.done;
+        xp = r.correct * 5 + (firstTime ? 15 : passed ? 5 : 0);
+        p = { ...p, lessons: { ...p.lessons, [id]: { done: !!old?.done || passed, best: Math.max(old?.best ?? 0, pct), attempts: (old?.attempts ?? 0) + 1 } } };
+        headline = t(passed ? 'outcome.skillLearned' : 'outcome.skillNotYet');
+        sub = passed
+          ? t('outcome.skillSub', { skill: s.skill, n: r.correct, total: r.total })
+          : t('outcome.skillNeed', { n: r.correct, total: r.total, need: Math.ceil(r.total * PASS_MARK) });
+        break;
+      }
       firstTime = !old?.done;
       xp = r.correct * 5 + (firstTime ? 15 : 5) + (pct === 1 ? 5 : 0);
       p = { ...p, lessons: { ...p.lessons, [id]: { done: true, best: Math.max(old?.best ?? 0, pct), attempts: (old?.attempts ?? 0) + 1 } } };

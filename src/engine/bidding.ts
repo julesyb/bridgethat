@@ -76,7 +76,7 @@ export function openingBid(hand: Hand, system: BiddingSystem = 'standard'): Advi
   return { call: 'P', accept: [], reason: t('coach.open.pass', { p }) };
 }
 
-function oneLevelSuit(hand: Hand): Advice {
+export function oneLevelSuit(hand: Hand): Advice {
   const L = lengths(hand);
   const max = Math.max(...Object.values(L));
   const longSuits = SUITS.filter((s) => L[s] === max); // S,H,D,C order = high to low

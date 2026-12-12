@@ -115,6 +115,8 @@ export interface DrillStep {
   kind: 'drill';
   drill: DrillId;
   count: number;
+  /** Narrow the drill to one kind of hand (see DRILL_FOCUS). Fresh hands, same SRS key as the drill. */
+  focus?: string;
 }
 
 export const DRILL_IDS = [
@@ -130,6 +132,15 @@ export const DRILL_IDS = [
   'score', //          duplicate score for a contract and result
 ] as const;
 export type DrillId = (typeof DRILL_IDS)[number];
+
+/**
+ * Narrower deals for a drill, so a skill lesson practises exactly its own skill.
+ * opening: openOrPass (Open or Pass, 8-14 HCP), major (1♥/1♠), minor (1♣/1♦), oneNT (1NT or not), big (2NT, 2♣),
+ * weakTwo (2♦/2♥/2♠ or pass), preempt (three-level or less), fourthSeat (Rule of 15 after three passes).
+ */
+export const DRILL_FOCUS: Partial<Record<DrillId, readonly string[]>> = {
+  opening: ['openOrPass', 'major', 'minor', 'oneNT', 'big', 'weakTwo', 'preempt', 'fourthSeat'],
+};
 
 /**
  * A scripted moment at the card table. The coach says something; optionally the learner must DO something
@@ -171,10 +182,21 @@ export type Step =
   | PickCardStep
   | DrillStep;
 
+/**
+ * SKILL LESSONS (the format every lesson is moving to)
+ * A lesson with `skill` teaches ONE thing you can do afterwards, and is mostly doing:
+ * - Learn: at most 2 teach steps, first, each one rule and one example (about 40 words).
+ * - Do: everything after, no more teach steps. At least 6 reps (a drill counts `count` times), mostly hands
+ *   you act on (bid, pick a card, count) rather than multiple choice. Fresh drill hands where the engine can deal them.
+ * - The skill is earned at 80% of the Do reps right; under that, the lesson stays open with fresh hands.
+ * scripts/validate-content.ts enforces this.
+ */
 export interface Lesson {
   /** Globally unique, kebab-case, prefixed with unit number, e.g. "u02-hcp". */
   id: string;
   title: string;
+  /** What you can do after this lesson, as a short plain phrase: "Open or pass any hand". Marks a skill lesson. */
+  skill?: string;
   /** One line shown on the path. */
   summary: string;
   /** true = part of the Quick Start path. Deep Dive includes every lesson. */

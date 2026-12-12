@@ -6,6 +6,7 @@ import {
 } from './cards';
 import { openingBid, respondTo1NT, respondToMajor, directAction } from './bidding';
 import { leadCardFromHolding } from './leads';
+import { OPENING_FOCUS } from './openingDrills';
 import { duplicateScore, type ContractSpec } from './scoring';
 import { t, rankText, strainText, callText, seatName, suitWord, type Key } from '../i18n';
 
@@ -282,7 +283,9 @@ const GEN: Record<DrillId, (rng: Rng) => Question> = {
   score: genScore,
 };
 
-export function generate(drill: DrillId, rng: Rng = Math.random): Question {
+/** A fresh question. `focus` narrows the deal to one skill (DRILL_FOCUS); unknown focuses fall back to the whole drill. */
+export function generate(drill: DrillId, rng: Rng = Math.random, focus?: string): Question {
+  if (focus && drill === 'opening' && OPENING_FOCUS[focus]) return OPENING_FOCUS[focus](rng);
   return GEN[drill](rng);
 }
 
