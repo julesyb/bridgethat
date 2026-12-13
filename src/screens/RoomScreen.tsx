@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
-import { font, radius, size, useTheme } from '../ui/theme';
+import { font, radius, size, useTheme, ThemeContext, type Palette } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { TableFrame } from '../ui/Felt';
@@ -35,8 +35,8 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const RESEND_MS = 4000;
 
 /** `resume`: this device's seat from before a reload or a dropped connection. */
-export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom }) {
-  const c = useTheme();
+export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume, appTheme }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom; appTheme?: Palette }) {
+  const game = useTheme();
   const { p, update } = useProgress();
   const back = resume?.code === code && resume.host === host ? resume : undefined;
   const me = useMemo<Player>(() => ({ id: back?.id ?? newId(), name: name || t(host ? 'room.host' : 'room.guest'), host, joinedAt: back?.joinedAt ?? Date.now(), avatar: p.avatar || undefined, seat: back?.seat }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -46,6 +46,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   // a host coming back carries on with the table it had (as a new session, so every guest takes it)
   const [table, setTable] = useState<Table>(() => (host && back?.table ? { ...back.table, epoch: newId() } : emptyTable(newId())));
   const tableRef = useRef(table);
+  // the waiting room keeps the app's own look; the game itself goes to the dark table
+  const c = table.phase === 'lobby' && appTheme ? appTheme : game;
   // leaving on purpose forgets the seat; a reload or a dropped connection keeps it
   const onExit = () => {
     clearRoom();
@@ -340,9 +342,9 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      {stage()}
-    </View>
+    <ThemeContext.Provider value={c}>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>{stage()}</View>
+    </ThemeContext.Provider>
   );
 }
 

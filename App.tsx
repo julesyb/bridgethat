@@ -163,7 +163,7 @@ function Main() {
       return (
         <GameMode dark>
           <Suspense fallback={<View style={{ flex: 1, backgroundColor: dark.bg }} />}>
-            <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} onExit={() => setOverlay(null)} />
+            <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} appTheme={c} onExit={() => setOverlay(null)} />
           </Suspense>
         </GameMode>
       );
