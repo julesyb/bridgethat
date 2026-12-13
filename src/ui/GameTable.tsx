@@ -15,6 +15,7 @@ import { useLayout } from './layout';
 import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText } from '../i18n';
 import { CallText } from './bridge';
+import Svg, { Defs, RadialGradient, Rect as SvgRect, Stop } from 'react-native-svg';
 
 export interface SeatInfo {
   name: string;
@@ -239,15 +240,20 @@ function SeatChip({ info, turn, glow, onPress, label, testID }: { info: SeatInfo
         alignItems: 'center',
         gap: 8,
         // on the green board: whoever's turn it is shows navy, the others soft white
-        backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.55)',
+        backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.92)',
         borderRadius: radius.chip,
+        shadowColor: '#000000',
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 2,
         // a lesson's glowing seat: solid white with a navy ring (the border is always there, so a glow never shifts the chip)
         ...(glow ? { backgroundColor: '#FFFFFF' } : null),
         borderWidth: 3,
         borderColor: glow ? c.cardBack : 'transparent',
-        paddingVertical: 1,
-        paddingLeft: info.avatar ? 1 : 9,
-        paddingRight: 9,
+        paddingVertical: 2,
+        paddingLeft: info.avatar ? 2 : 12,
+        paddingRight: 12,
       }}
     >
       {info.avatar ? <Avatar seed={info.avatar} size={26} /> : null}
@@ -486,6 +492,16 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden' }}>
+      {/* the felt: a soft light in the middle of the table, falling off to the edges */}
+      <Svg pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <RadialGradient id="felt" cx="50" cy="50" r="72" gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.14} />
+            <Stop offset="0.62" stopColor="#FFFFFF" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <SvgRect x="0" y="0" width="100" height="100" fill="url(#felt)" />
+      </Svg>
       {measured ? (
         <>
       {/* North: dummy face up once it's down, otherwise backs */}
@@ -530,7 +546,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
             left: Math.max(leftEdge, MID_CLEAR),
             right: Math.max(W - rightEdge, MID_CLEAR),
             top: northBottom + (bidOf('N') ? 40 : 0) + 8,
-            bottom: H - handTop + (bidOf('S') ? 40 : 0) + 8,
+            // with no cards in your hand, the note may use the room the hand would take
+            bottom: H - (p.hands.S.length ? handTop : H - bottom0 - 56) + (bidOf('S') ? 40 : 0) + 8,
             alignItems: 'center',
             justifyContent: 'center',
           }}

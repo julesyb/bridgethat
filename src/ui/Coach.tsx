@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { font, radius, size, useTheme } from './theme';
+import { font, size, useTheme } from './theme';
 import { Rich, T } from './kit';
 
 export type CoachTone = 'neutral' | 'good' | 'nudge';
@@ -17,7 +17,7 @@ export function Coach({ text, tone = 'neutral', title, compact, flat }: { text: 
     );
   const [bg, border] = tone === 'good' ? [c.goodSoft, c.goodSoft] : tone === 'nudge' ? [c.surfaceAlt, c.line] : [c.surface, c.line];
   return (
-    <View style={{ backgroundColor: bg, borderRadius: radius.card, padding: compact ? 12 : 16, borderWidth: 1, borderColor: border, marginBottom: compact ? 10 : 14 }}>
+    <View style={{ backgroundColor: bg, borderRadius: compact ? 16 : 20, padding: compact ? 14 : 20, borderWidth: 1, borderColor: border, marginBottom: compact ? 10 : 14 }}>
       {title ? <T style={{ fontFamily: font.display, fontSize: size.heading, marginBottom: 6 }}>{title}</T> : null}
       <Rich text={text} style={{ fontSize: compact ? size.small : size.body - 1, lineHeight: (compact ? size.small : size.body - 1) * 1.45 }} />
     </View>
