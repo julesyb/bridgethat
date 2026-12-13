@@ -59,6 +59,8 @@ export interface GameTableProps {
   middle?: ReactNode;
   /** under the note, outside its scroll area, so a button like Continue is never cut off */
   middleFooter?: ReactNode;
+  /** a framed table (lessons): the felt darkens towards its edges as well as lighting in the middle */
+  vignette?: boolean;
   /** lessons: a ring around a card in a hand (the card to find, or a wrong pick) */
   ringFor?: (seat: Seat, c: Card) => string | undefined;
 }
@@ -499,8 +501,13 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
             <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.14} />
             <Stop offset="0.62" stopColor="#FFFFFF" stopOpacity={0} />
           </RadialGradient>
+          <RadialGradient id="edge" cx="50" cy="50" r="75" gradientUnits="userSpaceOnUse">
+            <Stop offset="0.45" stopColor="#000000" stopOpacity={0} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0.26} />
+          </RadialGradient>
         </Defs>
         <SvgRect x="0" y="0" width="100" height="100" fill="url(#felt)" />
+        {p.vignette ? <SvgRect x="0" y="0" width="100" height="100" fill="url(#edge)" /> : null}
       </Svg>
       {measured ? (
         <>

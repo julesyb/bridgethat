@@ -4,17 +4,18 @@
  *   and the right answer glows; you can't fail, you just learn.
  * - Everything else is a quiz, off the table, with a feedback sheet.
  */
-import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Modal, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { board, font, radius, size, space, ThemeContext, useTheme } from '../ui/theme';
+import { board, dark, font, radius, size, space, ThemeContext, useTheme } from '../ui/theme';
 import { useThemeColor } from '../ui/themeColor';
 import { useLayout } from '../ui/layout';
 import { GameTable, type SeatInfo } from '../ui/GameTable';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { Header } from '../ui/Header';
 import { Coach, type CoachTone } from '../ui/Coach';
+import { Pill } from '../ui/Tiles';
 import { Btn, Choice, Rich, Progress as Bar, Title } from '../ui/kit';
 import { AuctionView, BidBox, CallText, CardHand, HandView } from '../ui/bridge';
 import { Table } from '../ui/Table';
@@ -95,8 +96,8 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
 
 
   const onTable = !!item.onTable;
-  // at the table the screen turns to the game's green board, like Play; questions stay on the page colours
-  const c = onTable ? board : page;
+  // at the table the screen goes dark around a green felt table; questions stay on the page colours
+  const c = onTable ? dark : page;
   useThemeColor(c.bg);
   const tableNeedsAction = onTable && (step.kind === 'bid' || step.kind === 'pickcard' || (step.kind === 'table' && !!step.expect));
   const showContinue = (step.kind === 'teach' || (onTable && (!tableNeedsAction || ready))) && !fb;
@@ -108,9 +109,29 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
 
   const continueBtn = <Btn title={t('common.continue')} onPress={next} />;
 
+  if (onTable)
+    return (
+      <ThemeContext.Provider value={c}>
+        <StatusBar style="light" />
+        {/* one table for every step in a row, so cards already on it stay put and only new ones slide in */}
+        <TableStage
+          stepKey={i}
+          step={step}
+          onRecord={record}
+          onCue={(ok) => cue(ok ? 'right' : 'wrong', p)}
+          onReady={() => setReady(true)}
+          onClose={() => onExit(result())}
+          onNext={showContinue ? next : null}
+          progress={progress}
+          count={session.items.length}
+          sessionTitle={session.title}
+          label={headerSub}
+        />
+      </ThemeContext.Provider>
+    );
+
   return (
     <ThemeContext.Provider value={c}>
-    {onTable ? <StatusBar style="dark" /> : null}
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Header onClose={() => onExit(result())}>
         <View style={{ gap: 6, paddingRight: 8 }}>
@@ -121,11 +142,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
           </Text>
         </View>
       </Header>
-      {onTable ? (
-        // one table for every step in a row, so cards already on it stay put and only new ones slide in
-        <TableStage stepKey={i} step={step} onRecord={record} onCue={(ok) => cue(ok ? 'right' : 'wrong', p)} onReady={() => setReady(true)} footer={showContinue ? continueBtn : null} />
-      ) : (
-      item.phase === 'learn' && step.kind === 'teach' ? (
+      {item.phase === 'learn' && step.kind === 'teach' ? (
         <ScrollView ref={scroller} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 32, paddingBottom: 120 + insets.bottom, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
           <LearnCard key={i} title={step.title} body={step.body} hand={step.hand} auction={step.auction} />
         </ScrollView>
@@ -137,8 +154,8 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
             <QuizStep key={i} step={step} feedback={fb} onAnswer={submitQuiz} felt={item.phase === 'do'} />
           </>
       </ScrollView>
-      ))}
-      {showContinue && !onTable ? (
+      )}
+      {showContinue ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 16 + insets.bottom, backgroundColor: c.bg }}>
           <View style={{ maxWidth: space.maxContent - 32, width: '100%', alignSelf: 'center' }}>
             {continueBtn}
@@ -284,16 +301,29 @@ function sceneFor(step: SessionStep, state: Phase, picked: string | null): Scene
 }
 
 /**
- * The lesson table: the game's own table (green board, seat chips, fanned hands, cards that slide into the trick),
- * with the lesson's note beside it. Tap the seat, card or call the note asks for; a wrong tap shows a hint and the
- * right answer glows. A card you play is the card that goes to the trick.
+ * The lesson table: the game's own table (green felt, seat chips, fanned hands, cards that slide into the trick) as a
+ * picture, with the lesson beside it on wide screens and under it on phones. Tap the seat, card or call the lesson
+ * asks for; a wrong tap shows a hint and the right answer glows. A card you play is the card that goes to the trick.
  */
-function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepKey: number; step: SessionStep; onRecord: (ok: boolean) => void; onCue: (ok: boolean) => void; onReady: () => void; footer: ReactNode }) {
+function TableStage(props: {
+  stepKey: number;
+  step: SessionStep;
+  onRecord: (ok: boolean) => void;
+  onCue: (ok: boolean) => void;
+  onReady: () => void;
+  onClose: () => void;
+  onNext: (() => void) | null;
+  progress: number;
+  count: number;
+  sessionTitle: string;
+  label: string;
+}) {
+  const { stepKey, step, onRecord, onCue, onReady } = props;
   const c = useTheme();
   const { p } = useProgress();
-  const { wide, height, width } = useLayout();
-  // tablets and desktops: a standard table, the note in the middle of it between the four seats
-  const roomy = width >= 700;
+  const { width, height, landscape, short } = useLayout();
+  // tablets, desktops and phones held sideways: the table on the left, the lesson in a panel on the right
+  const side = width >= 760 || (landscape && short);
   const insets = useSafeAreaInsets();
   // the table stays mounted from step to step; the step's own state starts afresh whenever the step changes
   const fresh = { k: stepKey, state: 'idle' as Phase, tries: 0, picked: null as string | null };
@@ -313,7 +343,6 @@ function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepK
 
   // ---- what lies on the table
   const south = cardsOf(sc.hands.S);
-  const shown = SEATS.some((s) => sc.hands[s] !== undefined || sc.hidden?.[s]) || Object.keys(sc.bids).length > 0 || sc.trick.length > 0 || sc.center.length > 0 || !!sc.seatOk || !!sc.highlight;
   const hands = {} as Record<Seat, Card[]>;
   const faceUp: Partial<Record<Seat, boolean>> = {};
   for (const s of SEATS) {
@@ -360,92 +389,105 @@ function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepK
     </View>
   ) : undefined;
 
-  const middle = (
-    <View style={{ gap: 12 }}>
-      {center ? <View style={{ alignItems: 'center' }}>{center}</View> : null}
-      <Coach title={sc.title} text={sc.coach} tone={sc.tone} />
+  const table = (
+    <ThemeContext.Provider value={board}>
+      <View style={{ flex: 1, borderRadius: 24, overflow: 'hidden', backgroundColor: board.table }}>
+        <GameTable
+          hands={hands}
+          faceUp={faceUp}
+          seats={seats}
+          trick={trick}
+          keepTrick
+          vignette
+          bottomInset={8}
+          // a seat tapped as the trick's winner: its card gets the winner's ring
+          winner={sc.seatOk && state === 'right' && trick.length === 4 ? (picked as Seat) : null}
+          highlight={sc.highlight}
+          bids={bids}
+          center={center}
+          active={canTap ? 'S' : null}
+          // your chip turns navy while the table waits for your card or call, as in the game
+          turn={(sc.cardOk || sc.callOk) && state !== 'right' ? 'S' : null}
+          onCard={canTap ? (seat, cd) => seat === 'S' && attempt(sc.cardOk!(cd), cardId(cd)) : undefined}
+          onSeat={sc.seatOk && state !== 'right' ? (s) => attempt(sc.seatOk!.includes(s), s) : undefined}
+          ringFor={sc.cardOk ? ringFor : undefined}
+        />
+      </View>
+    </ThemeContext.Provider>
+  );
+
+  // a short run of steps shows one bar per step; a long one a single bar
+  const filled = stepKey + 1;
+  const bars =
+    props.count <= 14 ? (
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {Array.from({ length: props.count }, (_, k) => (
+          <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k < filled ? c.primary : c.surfaceAlt }} />
+        ))}
+      </View>
+    ) : (
+      <Bar value={props.progress} />
+    );
+  const top = (
+    <View style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Pressable onPress={props.onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body + 2, color: c.inkSoft, marginTop: -2 }}>×</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t('common.close')}</Text>
+        </Pressable>
+        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
+          {filled} / {props.count}
+        </Text>
+      </View>
+      {bars}
     </View>
   );
 
-  const table = shown ? (
-    <View style={{ flex: 1, minHeight: wide ? 420 : 330 }}>
-      <GameTable
-        hands={hands}
-        faceUp={faceUp}
-        seats={seats}
-        trick={trick}
-        keepTrick
-        // a seat tapped as the trick's winner: its card gets the winner's ring
-        winner={sc.seatOk && state === 'right' && trick.length === 4 ? (picked as Seat) : null}
-        highlight={sc.highlight}
-        bids={bids}
-        center={roomy ? undefined : center}
-        middle={roomy ? middle : undefined}
-        middleFooter={roomy ? footer : undefined}
-        active={canTap ? 'S' : null}
-        // your chip turns navy while the table waits for your card or call, as in the game
-        turn={(sc.cardOk || sc.callOk) && state !== 'right' ? 'S' : null}
-        onCard={canTap ? (seat, cd) => seat === 'S' && attempt(sc.cardOk!(cd), cardId(cd)) : undefined}
-        onSeat={sc.seatOk && state !== 'right' ? (s) => attempt(sc.seatOk!.includes(s), s) : undefined}
-        ringFor={sc.cardOk ? ringFor : undefined}
-      />
-    </View>
-  ) : null;
-
-  const note = <Coach title={sc.title} text={sc.coach} tone={sc.tone} compact={!wide} />;
-  const extras = (
-    <>
+  // the step's own title when it has one; otherwise the lesson's name, under where you are in it
+  const eyebrow = sc.title ? props.sessionTitle : props.label;
+  const heading = sc.title ?? props.sessionTitle;
+  const verdict = sc.tone === 'good' ? t('player.correct') : sc.tone === 'nudge' ? t('player.notQuite') : '';
+  const lesson = (
+    <View style={{ gap: side ? 10 : 8 }}>
+      {eyebrow && side ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.brandText }}>{eyebrow}</Text> : null}
+      <Text style={{ fontFamily: font.display, fontSize: side ? Math.round(size.display * 1.05) : size.title, lineHeight: side ? Math.round(size.display * 1.2) : Math.round(size.title * 1.2), letterSpacing: -0.5, color: c.ink }}>{heading}</Text>
+      {verdict ? <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: sc.tone === 'good' ? c.good : c.bad }}>{verdict}</Text> : null}
+      <Rich text={sc.coach} style={{ fontSize: size.body + (side ? 1 : 0), lineHeight: (size.body + (side ? 1 : 0)) * 1.5, color: c.ink }} />
       {sc.auction && sc.auction.calls.length > 3 ? <AuctionView a={sc.auction} /> : null}
-      {sc.caption ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{sc.caption}</Text> : null}
+      {sc.caption ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{sc.caption}</Text> : null}
       {sc.callOk && state !== 'right' ? (
-        <BidBox key={`${stepKey}-${state}`} auction={sc.auction} glow={sc.glowCall} onBid={(call) => attempt(sc.callOk!.map(normCall).includes(normCall(call)), call)} />
-      ) : null}
-    </>
-  );
-
-  // tablets and desktops: the note and Continue in the middle of the table, the bidding box under it
-  if (roomy && table)
-    return (
-      <View style={{ flex: 1 }}>
-        {/* a real table's proportions: on a very wide screen it stays centred instead of pushing West and East to the edges */}
-        <View style={{ flex: 1, width: '100%', maxWidth: Math.round(height * 1.25), alignSelf: 'center' }}>{table}</View>
-        {sc.auction && sc.auction.calls.length > 3 || sc.caption || (sc.callOk && state !== 'right') ? (
-          <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 10, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>{extras}</View>
-        ) : null}
-      </View>
-    );
-  // tablets and desktops with nothing on the table: the note and Continue in the middle of the board
-  if (roomy)
-    return (
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingBottom: 24 + insets.bottom }}>
-        <View style={{ width: '100%', maxWidth: 480, gap: 12 }}>
-          {note}
-          {extras}
-          {footer}
+        <View style={{ marginTop: 6 }}>
+          <BidBox key={`${stepKey}-${state}`} auction={sc.auction} glow={sc.glowCall} onBid={(call) => attempt(sc.callOk!.map(normCall).includes(normCall(call)), call)} />
         </View>
-      </ScrollView>
-    );
-  if (wide)
+      ) : null}
+    </View>
+  );
+  const go = props.onNext ? <Pill big title={t('common.continue')} onPress={props.onNext} /> : null;
+
+  if (side)
     return (
-      <View style={{ flex: 1, flexDirection: 'row' }}>
-        <ScrollView style={{ width: 440, flexGrow: 0 }} contentContainerStyle={{ padding: 20, paddingBottom: 20 + insets.bottom, gap: 12, flexGrow: 1, justifyContent: table ? 'flex-start' : 'center' }}>
-          {note}
-          {extras}
-          {footer}
-        </ScrollView>
-        {table ?? <View style={{ flex: 1 }} />}
+      <View style={{ flex: 1, backgroundColor: c.bg, flexDirection: 'row', paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingLeft: insets.left + 16 }}>
+        {/* a real table's proportions: on a very wide screen it stays centred instead of pushing West and East to the edges */}
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: Math.round(height * 1.3) }}>{table}</View>
+        </View>
+        <View style={{ width: Math.min(420, Math.max(320, width * 0.34)), paddingLeft: 28, paddingRight: insets.right + 28 }}>
+          {top}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 28, paddingBottom: 16 }}>
+            {lesson}
+          </ScrollView>
+          {go}
+        </View>
       </View>
     );
-  // phones and tablets: the note on top, the table in the middle, the bidding box and Continue under it
+  // phones: the table on top, the lesson in a sheet under it
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView style={{ flexGrow: 0, maxHeight: table ? height * 0.36 : undefined }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-        {note}
-      </ScrollView>
-      {table ?? <View style={{ flex: 1 }} />}
-      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + insets.bottom, gap: 10, maxWidth: space.maxContent, width: '100%', alignSelf: 'center' }}>
-        {extras}
-        {footer}
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12 }}>{top}</View>
+      <View style={{ flex: 1, minHeight: Math.round(height * 0.5), paddingHorizontal: 10 }}>{table}</View>
+      <View style={{ flexShrink: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 14, gap: 14 }}>
+        <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>{lesson}</ScrollView>
+        {go}
       </View>
     </View>
   );
