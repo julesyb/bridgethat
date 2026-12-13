@@ -9,6 +9,7 @@ import { HandMark } from '../ui/HandMark';
 import { Avatar } from '../ui/Avatar';
 import { Brackets } from '../ui/Brackets';
 import { BridgeMap } from '../ui/BridgeMap';
+import { useLayout } from '../ui/layout';
 import { CardFan, GLOW_GREEN, Pill, Tile } from '../ui/Tiles';
 import { font, size, TILE, TILE_INK, useTheme } from '../ui/theme';
 import { IconPerson } from '../ui/icons';
@@ -28,6 +29,7 @@ export function Home({ go, saved, onResume }: { go: (a: NavIntent) => void; save
   const part = cur ? cur.lessons.filter((l) => lessonDone(p, l.id)).length / (cur.lessons.length + 1) : 0;
   const fresh = !Object.keys(p.lessons).length;
   const meta = saved ? [t('bid.explainBoard', { n: saved.fresh.board }), saved.level ? t(`level.${saved.level}`) : null].filter(Boolean).join(' · ') : undefined;
+  const pair = useLayout().width >= 600;
   const learnNext = () => {
     if (up.type === 'lesson') go({ type: 'lesson', id: up.lesson.id });
     else if (up.type === 'test') go({ type: 'test', unitId: up.unit.id });
@@ -50,17 +52,20 @@ export function Home({ go, saved, onResume }: { go: (a: NavIntent) => void; save
         <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2 }}>{t('home.tagline')}</Text>
       </View>
 
-      <View style={{ gap: 12, marginTop: 16 }}>
+      {/* side by side when there's room, so both show at once at the same height */}
+      <View style={{ gap: 12, marginTop: 16, flexDirection: pair ? 'row' : 'column' }}>
+        <View style={{ flex: pair ? 1 : undefined }}>
         <Tile
           title={t('home.play')}
           sub={meta}
           glow={GLOW_GREEN}
-          height={210}
+          height={pair ? undefined : 210}
           onPress={() => go({ type: 'playMenu' })}
           art={<View style={{ marginTop: 20 }}><CardFan w={160} /></View>}
           action={saved && onResume ? <Pill title={t('common.continue')} kind="light" onPress={onResume} /> : <Pill title={t('common.start')} kind="light" onPress={() => go({ type: 'playMenu' })} />}
         />
-        <View>
+        </View>
+        <View style={{ flex: pair ? 1 : undefined }}>
           <Tile
             title={t('home.learn')}
             sub={cur ? cur.unit.title : t('learn.allDone')}
