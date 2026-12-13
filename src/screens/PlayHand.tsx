@@ -19,7 +19,7 @@ import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore, madeParts } from '../engine/scoring';
 import { addPassedOut, addPlayed, bestPoints, setBest, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
-import { ScoreCard, resultText, signed } from '../ui/ScoreCard';
+import { ScoreCard, resultText } from '../ui/ScoreCard';
 import { Header } from '../ui/Header';
 import { Pill } from '../ui/Tiles';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
@@ -517,7 +517,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
     const c0 = { level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 };
     if (!made) return c0.doubled ? null : t('score.downEach', { n: need - final.declarerTricks, pts: vul ? 100 : 50 });
     const m = madeParts(c0, final.declarerTricks, vul, Math.abs(pts));
-    return [m.tricks && t('score.partTricks', { n: m.tricks }), m.over && t('score.partOver', { n: m.over }), m.insult && t('score.partDoubled', { n: m.insult }), m.bonus > 0 && t('score.partBonus', { n: m.bonus })].filter(Boolean).join(' · ');
+    return [m.tricks && t('score.partTricks', { n: m.tricks }), m.over && t('score.partOver', { n: m.over }), m.insult && t('score.partDoubled', { n: m.insult }), m.bonus > 0 && t('score.partBonus', { n: m.bonus })].filter(Boolean).join(' + ');
   })();
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
@@ -526,11 +526,18 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
           <View style={{ backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
             {/* what this deal was worth to you, then the contract and result as a scorecard writes them */}
+            {over ? (
+              // the round is over: who won, then the sheet (it already holds this deal and best play)
+              <View style={{ padding: 18 }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('chicago.roundOver')}</Text>
+                <Text style={{ fontFamily: font.display, fontSize: size.heading + 4, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.ink, marginTop: 4 }}>{lead}</Text>
+              </View>
+            ) : (
             <View style={{ padding: 18 }}>
               <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 4 }}>
                 <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.display, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'] }}>
-                  {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : signed(pts)}
+                  {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : pts > 0 ? t('play.youScored', { n: pts }) : pts < 0 ? t('play.theyScored', { n: -pts }) : t('play.noScore')}
                 </Text>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
                   {setup.level}
@@ -542,13 +549,12 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               </View>
               {how ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 6 }}>{how}</Text> : null}
             </View>
+            )}
             {/* best play's score, once the solver has it */}
-            {row?.best !== undefined && pts !== null ? (
-              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('pts.bestPlay')}</Text>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, fontVariant: ['tabular-nums'] }}>{signed(row.best)}</Text>
-                <Text numberOfLines={1} style={{ flex: 1, textAlign: 'right', fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
-                  {row.best > pts ? t('pts.shortLeft', { n: row.best - pts }) : row.best < pts ? t('pts.shortMore', { n: pts - row.best }) : t('pts.shortAll')}
+            {!over && row?.best !== undefined && pts !== null ? (
+              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18 }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: row.best > pts ? c.inkSoft : c.ink }}>
+                  {row.best > pts ? t('pts.underBest', { n: row.best - pts }) : row.best < pts ? t('pts.overBest', { n: pts - row.best }) : t('pts.sameBest')}
                 </Text>
               </View>
             ) : null}
@@ -564,7 +570,6 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               </View>
             ) : null}
           </View>
-          {over ? <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.inkSoft, textAlign: 'center', marginTop: 14 }}>{lead}</Text> : null}
           {ch ? (
             <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textAlign: 'center', marginTop: 14 }}>
               {t('play.challengeLine', { name: ch.name ?? t('play.friend'), theirs: ch.tricks, mine: final.declarerTricks })} {final.declarerTricks > ch.tricks ? t('play.won') : final.declarerTricks === ch.tricks ? t('play.tied') : t('play.lost')}
