@@ -552,9 +552,15 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                 </Text>
               </View>
             ) : null}
-            {rows.length ? (
+            {/* the full sheet only once the round is over; until then just the running total */}
+            {over && rows.length ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
                 <ScoreCard rows={rows} chicago={chicago} total={{ we: session.we, they: session.they }} />
+              </View>
+            ) : rows.length > (chicago ? 0 : 1) ? (
+              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('score.total')}</Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{t('score.totalLine', { we: session.we, they: session.they })}</Text>
               </View>
             ) : null}
           </View>
