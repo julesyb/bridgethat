@@ -72,7 +72,9 @@ describe('robot bidding', () => {
         expect(c.level).toBeLessThanOrEqual(7);
         const side = c.declarer === 'N' || c.declarer === 'S' ? hcp(d.N) + hcp(d.S) : hcp(d.E) + hcp(d.W);
         if (c.level >= 6) expect(side).toBeGreaterThanOrEqual(28);
-        if (side <= 16) expect(c.level).toBeLessThanOrEqual(3);
+        // (an eight-card suit preempts at the four level whatever the points)
+        const eight = [d[c.declarer], d[c.declarer === 'N' ? 'S' : c.declarer === 'S' ? 'N' : c.declarer === 'E' ? 'W' : 'E']].some((h) => c.strain !== 'NT' && h.filter((x) => x.suit === c.strain).length >= 8);
+        if (side <= 16 && !eight) expect(c.level).toBeLessThanOrEqual(3);
         if ((c.level >= 3 && c.strain === 'NT') || (c.level >= 4 && (c.strain === 'H' || c.strain === 'S'))) games++;
       }
     }
@@ -131,7 +133,8 @@ describe('robot bidding: competition, conventions and strength', () => {
   });
 
   it('bids notrump only with their suit stopped', () => {
-    expect(R('KJ4.Q84.K932.Q73', '1D', '1S')).toBe('1NT');
+    expect(R('KJ4.Q84.K932.Q73', '1D', '1S')).toBe('2NT'); // 11 points: an invitation
+    expect(R('KJ4.Q84.K932.873', '1D', '1S')).toBe('1NT');
     expect(R('843.KQ4.A932.QJ3', '1D', '1S')).not.toMatch(/NT/);
   });
 
