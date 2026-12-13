@@ -190,8 +190,8 @@ export function ScoreStory({
         <Text
           style={{
             fontFamily: font.display,
-            fontSize: Math.round(size.display * 1.1),
-            letterSpacing: -0.5,
+            fontSize: size.title,
+            letterSpacing: -0.3,
             color: c.ink,
             marginTop: 12,
           }}
@@ -234,7 +234,7 @@ export function ScoreStory({
               <Text
                 style={{
                   fontFamily: font.display,
-                  fontSize: Math.round(size.display * 1.2),
+                  fontSize: size.title,
                   color: actual >= 0 ? c.good : c.bad,
                   fontVariant: ['tabular-nums'],
                 }}
@@ -255,7 +255,7 @@ export function ScoreStory({
               <Text
                 style={{
                   fontFamily: font.display,
-                  fontSize: Math.round(size.display * 1.2),
+                  fontSize: size.title,
                   color: c.ink,
                   fontVariant: ['tabular-nums'],
                 }}
@@ -264,24 +264,9 @@ export function ScoreStory({
               </Text>
             </View>
           </View>
-          <Text
-            style={{
-              fontFamily: font.regular,
-              fontSize: size.small,
-              color: c.inkSoft,
-              marginTop: 6,
-            }}
-          >
-            {tooSlow
-              ? t('pts.tooBig')
-              : bestPts === null
-                ? t('pts.working')
-                : bestPts > actual
-                  ? t('pts.left', { n: bestPts - actual })
-                  : bestPts < actual
-                    ? t('pts.more', { n: actual - bestPts })
-                    : t('pts.allGot')}
-          </Text>
+          {tooSlow || bestPts === null ? (
+            <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 6 }}>{tooSlow ? t('pts.tooBig') : t('pts.working')}</Text>
+          ) : null}
           {earlyNote ? (
             <Text
               style={{
@@ -299,35 +284,6 @@ export function ScoreStory({
               <Bar value={study.progress} />
             </View>
           ) : null}
-          {pts.length > 1 ? (
-            <Svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', aspectRatio: W / H, marginTop: 12 }}>
-              <Line x1={42} y1={Y(hi)} x2={W - 14} y2={Y(hi)} stroke={c.line} />
-              <SvgText x={36} y={Y(hi) + 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                {signed(hi)}
-              </SvgText>
-              {lo !== hi ? (
-                <>
-                  <Line x1={42} y1={Y(lo)} x2={W - 14} y2={Y(lo)} stroke={c.line} />
-                  <SvgText x={36} y={Y(lo) + 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                    {signed(lo)}
-                  </SvgText>
-                </>
-              ) : null}
-              <Polyline points={line} fill="none" stroke={c.primary} strokeWidth={2.5} />
-              {/* one dot per trick where the score moved, on the line where it lands */}
-              {pts.slice(1).map((x, i) => {
-                const prev = pts[i].p;
-                if (x.p === prev) return null;
-                return <Circle key={x.k} cx={X(x.k)} cy={Y(x.p)} r={5} fill={x.p > prev ? c.good : c.bad} />;
-              })}
-              <SvgText x={46} y={H - 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular}>
-                {first === 0 ? t('pts.start') : t('debrief.trickN', { n: first + 1 })}
-              </SvgText>
-              <SvgText x={W - 14} y={H - 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                {t('pts.end')}
-              </SvgText>
-            </Svg>
-          ) : null}
         </View>
 
         {bidding ? (
@@ -343,16 +299,6 @@ export function ScoreStory({
                 }}
               >
                 {bidding}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: font.regular,
-                  fontSize: size.small,
-                  color: c.inkSoft,
-                  marginTop: 4,
-                }}
-              >
-                {t('pts.bidNote')}
               </Text>
             </View>
           </>
@@ -443,6 +389,38 @@ export function ScoreStory({
         <View style={{ marginTop: 18 }}>
           <Pill big title={t('pts.steps')} onPress={onSteps} />
         </View>
+        {/* the score trick by trick: secondary, below everything you act on */}
+        {pts.length > 1 ? (
+          <View style={{ ...box, padding: 12, marginTop: 18, maxWidth: 360, alignSelf: 'center', width: '100%' }}>
+            <Svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', aspectRatio: W / H }}>
+              <Line x1={42} y1={Y(hi)} x2={W - 14} y2={Y(hi)} stroke={c.line} />
+              <SvgText x={36} y={Y(hi) + 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
+                {signed(hi)}
+              </SvgText>
+              {lo !== hi ? (
+                <>
+                  <Line x1={42} y1={Y(lo)} x2={W - 14} y2={Y(lo)} stroke={c.line} />
+                  <SvgText x={36} y={Y(lo) + 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
+                    {signed(lo)}
+                  </SvgText>
+                </>
+              ) : null}
+              <Polyline points={line} fill="none" stroke={c.primary} strokeWidth={2.5} />
+              {/* one dot per trick where the score moved, on the line where it lands */}
+              {pts.slice(1).map((x, i) => {
+                const prev = pts[i].p;
+                if (x.p === prev) return null;
+                return <Circle key={x.k} cx={X(x.k)} cy={Y(x.p)} r={5} fill={x.p > prev ? c.good : c.bad} />;
+              })}
+              <SvgText x={46} y={H - 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular}>
+                {first === 0 ? t('pts.start') : t('debrief.trickN', { n: first + 1 })}
+              </SvgText>
+              <SvgText x={W - 14} y={H - 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
+                {t('pts.end')}
+              </SvgText>
+            </Svg>
+          </View>
+        ) : null}
         <Text
           style={{
             fontFamily: font.regular,
