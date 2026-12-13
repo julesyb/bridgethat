@@ -2,7 +2,6 @@
  * The opening screen: the Hand mark in the family's corner brackets, the wordmark,
  * then two big tiles, Play and Learn. Each tile carries on where you left off.
  */
-import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Wordmark } from '../ui/Wordmark';
@@ -29,8 +28,6 @@ export function Home({ go, saved, onResume }: { go: (a: NavIntent) => void; save
   const part = cur ? cur.lessons.filter((l) => lessonDone(p, l.id)).length / (cur.lessons.length + 1) : 0;
   const fresh = !Object.keys(p.lessons).length;
   const meta = saved ? [t('bid.explainBoard', { n: saved.fresh.board }), saved.level ? t(`level.${saved.level}`) : null].filter(Boolean).join(' · ') : undefined;
-  // the two tiles are the same size: Play takes the Learn tile's natural height (the bridge sets it)
-  const [learnH, setLearnH] = useState(0);
   const learnNext = () => {
     if (up.type === 'lesson') go({ type: 'lesson', id: up.lesson.id });
     else if (up.type === 'test') go({ type: 'test', unitId: up.unit.id });
@@ -45,25 +42,25 @@ export function Home({ go, saved, onResume }: { go: (a: NavIntent) => void; save
           </Pressable>
         </View>
         <Brackets color={c.primary} arm={16} weight={2.5} pad={9}>
-          <HandMark size={56} tile={TILE} ink={TILE_INK} />
+          <HandMark size={44} tile={TILE} ink={TILE_INK} />
         </Brackets>
-        <View style={{ marginTop: 12 }}>
-          <Wordmark size={26} />
+        <View style={{ marginTop: 8 }}>
+          <Wordmark size={24} />
         </View>
         <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2 }}>{t('home.tagline')}</Text>
       </View>
 
-      <View style={{ gap: 12, marginTop: 24 }}>
+      <View style={{ gap: 12, marginTop: 16 }}>
         <Tile
           title={t('home.play')}
           sub={meta}
           glow={GLOW_GREEN}
-          height={Math.max(230, learnH)}
+          height={210}
           onPress={() => go({ type: 'playMenu' })}
-          art={<View style={{ marginTop: 30 }}><CardFan w={Math.round(Math.min(300, Math.max(170, learnH * 0.62)))} /></View>}
+          art={<View style={{ marginTop: 20 }}><CardFan w={160} /></View>}
           action={saved && onResume ? <Pill title={t('common.continue')} kind="light" onPress={onResume} /> : <Pill title={t('common.start')} kind="light" onPress={() => go({ type: 'playMenu' })} />}
         />
-        <View onLayout={(e) => setLearnH(Math.round(e.nativeEvent.layout.height))}>
+        <View>
           <Tile
             title={t('home.learn')}
             sub={cur ? cur.unit.title : t('learn.allDone')}
