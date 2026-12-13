@@ -17,7 +17,7 @@ import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, trick
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore } from '../engine/scoring';
-import { addPassedOut, addPlayed, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
+import { addPassedOut, addPlayed, bestPoints, setBest, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
 import { ScoreCard, resultText, signed } from '../ui/ScoreCard';
 import { Header } from '../ui/Header';
@@ -25,6 +25,7 @@ import { Pill } from '../ui/Tiles';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
+import { bestFrom, STUDY_FROM } from '../engine/scorePath';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
@@ -87,10 +88,28 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     // a finished round is not carried on: Continue starts the next round
     saveHand({ level, session: mode === 'chicago' && roundOver(s) ? newSession('chicago') : s, fresh: upcoming.current });
   };
+  /** the board just scored, and the pad before it: best play's score is worked out against the same pad */
+  const scoredAt = useRef<{ before: Session; board: number; index: number; setup: PlaySetup } | null>(null);
   const scored = (setup: PlaySetup, declarerTricks: number) => {
-    const s = addPlayed(sessionNow.current, setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1, setup, declarerTricks);
+    const board = setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1;
+    scoredAt.current = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup };
+    const s = addPlayed(sessionNow.current, board, setup, declarerTricks);
     setSession(s);
     keepSitting(s);
+  };
+  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it */
+  const pointsFor = (tricks: number) => {
+    const a = scoredAt.current;
+    return a ? bestPoints(a.before, a.board, a.setup, tricks) : 0;
+  };
+  /** the solver's answer arrives after the hand: best play's score goes on the board's row */
+  const gotBest = (tricks: number) => {
+    const a = scoredAt.current;
+    if (!a) return;
+    const s = setBest(sessionNow.current, a.index, a.board, pointsFor(tricks));
+    if (s === sessionNow.current) return;
+    setSession(s);
+    if (keep && upcoming.current) saveHand({ level, session: mode === 'chicago' && roundOver(s) ? newSession('chicago') : s, fresh: upcoming.current });
   };
   const passedOut = () => {
     const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);
@@ -112,7 +131,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={exit} onRestart={restart} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onBest={gotBest} pointsFor={pointsFor} onExit={exit} onRestart={restart} />
     </FadeIn>
   );
   return (
@@ -148,7 +167,7 @@ function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () =>
   );
 }
 
-function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, declarerTricks: number) => void; onExit: () => void; onRestart: () => void }) {
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onBest, pointsFor, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, declarerTricks: number) => void; onBest?: (declarerTricks: number) => void; pointsFor?: (declarerTricks: number) => number; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
@@ -209,6 +228,12 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     );
     onScored(setup, st.declarerTricks);
     setPhase('done');
+    // once the result is on screen, work out what best play would have scored (from trick 3, all hands seen)
+    const timer = setTimeout(() => {
+      const b = st.tricks.length === 13 ? bestFrom(setup, st, STUDY_FROM) : null;
+      if (b !== null) onBest?.(b);
+    }, 700);
+    return () => clearTimeout(timer);
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hints (the bulb button) bring the coach: the plan before trick one, tips, and the live count
@@ -245,7 +270,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     return (
       <ThemeContext.Provider value={board}>
         <FadeIn style={{ flex: 1, backgroundColor: board.bg }}>
-          <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} />
+          <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} pointsFor={pointsFor} onBack={() => setPhase('done')} />
         </FadeIn>
       </ThemeContext.Provider>
     );
@@ -450,6 +475,16 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                 </Text>
               </View>
             </View>
+            {/* best play's score, once the solver has it: what the hand allowed, and the points left behind */}
+            {row?.best !== undefined && pts !== null ? (
+              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('pts.bestPlay')}</Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, fontVariant: ['tabular-nums'] }}>{signed(row.best)}</Text>
+                <Text style={{ flex: 1, textAlign: 'right', fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
+                  {row.best > pts ? t('pts.left', { n: row.best - pts }) : row.best < pts ? t('pts.more', { n: pts - row.best }) : t('pts.allGot')}
+                </Text>
+              </View>
+            ) : null}
             {/* the running score: both sides, and who is ahead by how much */}
             <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
               {total(t('score.we'), session.we, diff >= 0)}

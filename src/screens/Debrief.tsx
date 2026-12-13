@@ -7,7 +7,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Progress as Bar, Rich } from '../ui/kit';
-import { font, radius, size, useTheme } from '../ui/theme';
+import { dark, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
+import { duplicateScore } from '../engine/scoring';
+import { ScoreStory } from './ScoreStory';
 import { GameTable } from '../ui/GameTable';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { FadeIn } from '../ui/motion';
@@ -25,7 +27,26 @@ export type Review = DecisionReview | null | undefined;
 /**
  * `cache` is owned by the caller, so the coach's work survives leaving and reopening the review.
  */
-export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void }) {
+/**
+ * Opens on the score story (what you scored, what best play would have, and the cards that moved it);
+ * "Step through the tricks" or a tap on a change opens the table, trick by trick.
+ * `pointsFor`: your side's points for a declarer trick total, scored as the score sheet scores it.
+ */
+export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; pointsFor?: (declarerTricks: number) => number; onBack: () => void }) {
+  const { setup, final } = props;
+  const [view, setView] = useState<{ tricks: boolean; at: number }>({ tricks: false, at: 0 });
+  const defending = sideOf(setup.declarer ?? 'S') === 'EW';
+  const pointsFor = props.pointsFor ?? ((n: number) => (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, n, setup.vul));
+  if (!view.tricks)
+    return (
+      <ThemeContext.Provider value={dark}>
+        <ScoreStory setup={setup} final={final} pointsFor={pointsFor} onBack={props.onBack} onSteps={() => setView({ tricks: true, at: 0 })} onTrick={(k) => setView({ tricks: true, at: k })} />
+      </ThemeContext.Provider>
+    );
+  return <TrickByTrick {...props} start={view.at} onBack={() => setView({ tricks: false, at: 0 })} />;
+}
+
+function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void; start: number }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { big, landscape, width } = useLayout();
@@ -33,7 +54,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
   const side = landscape && width >= 900;
   const { p } = useProgress();
   const need = tricksNeeded(setup.level);
-  const [trick, setTrick] = useState(0);
+  const [trick, setTrick] = useState(start);
   const [reviews, setReviews] = useState<Review[]>(() => decisions.map((_, i) => cache[i]));
 
   // Study decisions from the end of the hand backwards (endings are quick), one at a time so the screen stays smooth.

@@ -16,6 +16,8 @@ export interface ScoreRow {
   they: number;
   /** Chicago: who was vulnerable on this deal */
   vul?: Vul;
+  /** points for your side (we minus they) had everyone played perfectly from trick 3, all four hands seen; set once solved */
+  best?: number;
 }
 
 export type GameMode = 'chicago' | 'single';
@@ -59,4 +61,18 @@ export function addPlayed(s: Session, board: number, c: { level: number; strain:
 export function addPassedOut(s: Session, board: number): Session {
   if (s.mode === 'chicago') return s;
   return { ...s, hands: s.hands + 1, rows: [...(s.rows ?? []), { board, contract: null, result: 0, we: 0, they: 0 }] };
+}
+
+/** The points best play would have scored on a board already on the pad, scored exactly as the pad scored it. */
+export function bestPoints(before: Session, board: number, c: { level: number; strain: Strain; doubled?: 0 | 1 | 2; declarer?: Seat; vul: boolean }, declarerTricks: number): number {
+  const rows = addPlayed(before, board, c, declarerTricks).rows!;
+  const r = rows[rows.length - 1];
+  return r.we - r.they;
+}
+
+/** Note best play's score on row `index`, if that row is still the board it was worked out for. */
+export function setBest(s: Session, index: number, board: number, best: number): Session {
+  const rows = s.rows ?? [];
+  if (!rows[index] || rows[index].board !== board) return s;
+  return { ...s, rows: rows.map((r, i) => (i === index ? { ...r, best } : r)) };
 }
