@@ -379,6 +379,8 @@ export const fr: Partial<Record<Key, string>> = {
   'room.guest': 'Invité',
   'room.reconnecting': 'Reconnexion',
   'room.hostAway': 'L’hôte n’est pas connecté. En attente de son retour.',
+  'room.full': 'Cette table est complète.',
+  'room.noTable': 'Aucune table avec ce code. Vérifiez le numéro avec votre ami.',
   'room.leave': 'Quitter la table',
   'room.playBegins': 'Le jeu de la carte commence dans un instant.',
   'room.nextBoard': 'La donne suivante est distribuée dans un instant.',

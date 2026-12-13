@@ -179,6 +179,19 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
 
   // the stages of the game; the video panel stays mounted across all of them, so a call is never dropped
   const stage = (): React.ReactNode => {
+  // a fifth person at a full table sees no cards: only that it is full
+  if (!host && table.phase !== 'lobby' && table.seats && !mySeat) {
+    return (
+      <Screen title={t('room.waitingRoom')} onBack={onExit}>
+        <Card pad={24} style={{ alignItems: 'center' }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center' }}>{t('room.full')}</Text>
+          <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
+            <Btn title={t('room.leave')} kind="ghost" onPress={onExit} />
+          </View>
+        </Card>
+      </Screen>
+    );
+  }
   // ---------- the auction ----------
   if (table.phase === 'auction' && table.fresh && table.auction) {
     const over = auctionOver(table.auction);
@@ -215,8 +228,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
           <Text accessibilityLabel={t('room.tableCode', { code: code.split('').join(' ') })} style={{ fontFamily: font.bold, fontSize: 48, letterSpacing: 10, color: c.ink, marginVertical: 6 }}>
             {code}
           </Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' ? c.bad : c.inkSoft, textAlign: 'center' }}>
-            {status === 'connecting' ? t('room.connecting') : status === 'error' ? t('room.cantReach') : host ? (friendsIn >= expect ? t('room.everyone') : t(expect === 1 ? 'room.friendsHereOne' : 'room.friendsHere', { n: friendsIn, expect })) : t('room.connected')}
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' || (!host && hostAway) ? c.bad : c.inkSoft, textAlign: 'center' }}>
+            {status === 'connecting' ? t('room.connecting') : status === 'error' ? t('room.cantReach') : !host && hostAway ? t('room.noTable') : host ? (friendsIn >= expect ? t('room.everyone') : t(expect === 1 ? 'room.friendsHereOne' : 'room.friendsHere', { n: friendsIn, expect })) : t('room.connected')}
           </Text>
           {host ? (
             <View style={{ alignSelf: 'stretch', marginTop: 16 }}>

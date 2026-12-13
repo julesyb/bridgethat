@@ -390,6 +390,8 @@ export const en = {
   'room.guest': 'Guest',
   'room.reconnecting': 'Reconnecting',
   'room.hostAway': 'The host is not connected. Waiting for them to come back.',
+  'room.full': 'This table is full.',
+  'room.noTable': 'No table with that PIN. Check the number with your friend.',
   'room.leave': 'Leave the table',
   'room.playBegins': 'Play begins in a moment.',
   'room.nextBoard': 'The next board is dealt in a moment.',
