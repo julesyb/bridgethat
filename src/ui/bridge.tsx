@@ -208,7 +208,7 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
         {STRAINS.map((s) =>
           key(
             `${level}${s}`,
-            <Text style={{ fontFamily: font.semibold, fontSize: large ? size.heading + 1 : size.body, color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: large ? size.heading + 1 : size.body, lineHeight: Math.round((large ? size.heading + 1 : size.body) * 1.25), color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
               {level}
               {strainText(s)}
             </Text>,
