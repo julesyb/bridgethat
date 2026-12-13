@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { font, useTheme } from './theme';
 
@@ -7,14 +7,16 @@ import { font, useTheme } from './theme';
  * Finished planks are laid in green, the current one is half laid,
  * the rest are outlines. A marker stands over the current plank.
  * `part` is how far into the current module you are, 0 to 1.
+ * Each plank carries its module's number. With `onPick`, a plank can be tapped to go to that module.
  */
-export function BridgeMap({ total, done, part, current }: { total: number; done: number; part: number; current: number | null }) {
+export function BridgeMap({ total, done, part, current, onPick, labels }: { total: number; done: number; part: number; current: number | null; onPick?: (i: number) => void; labels?: string[] }) {
   const c = useTheme();
   const W = 360;
   const H = 150;
   const left = 10;
   const right = W - 10;
   const deckY = 100;
+  const PH = 18; // plank height: room for the module number inside it
   const gap = 2;
   const pw = (right - left - gap * (total - 1)) / total;
   const x = (i: number) => left + i * (pw + gap);
@@ -39,11 +41,16 @@ export function BridgeMap({ total, done, part, current }: { total: number; done:
   const mx = current === null ? null : x(current) + pw / 2;
 
   return (
-    <View accessibilityRole="image" accessibilityLabel={`${done} of ${total}`} style={{ width: '100%', aspectRatio: W / H }}>
+    <View accessibilityRole={onPick ? undefined : 'image'} accessibilityLabel={onPick ? undefined : `${done} of ${total}`} style={{ width: '100%', aspectRatio: W / H }}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
         <Path d={`M24 ${deckY + 30}h26M96 ${deckY + 40}h34M190 ${deckY + 32}h22M262 ${deckY + 42}h30M320 ${deckY + 30}h22`} stroke={water} strokeOpacity={0.35} strokeWidth={3} strokeLinecap="round" />
-        <Rect x={t1 - 4} y={top} width={8} height={deckY - top + 26} rx={2} fill={steel} />
-        <Rect x={t2 - 4} y={top} width={8} height={deckY - top + 26} rx={2} fill={steel} />
+        {/* the towers stop at the deck and carry on below it, so they never cover a plank's number */}
+        {[t1, t2].map((tx) => (
+          <G key={tx}>
+            <Rect x={tx - 4} y={top} width={8} height={deckY - top - 1} rx={2} fill={steel} />
+            <Rect x={tx - 4} y={deckY + PH + 1} width={8} height={26 - PH} rx={2} fill={steel} />
+          </G>
+        ))}
         <Path d={cable} fill="none" stroke={steel} strokeWidth={1.5} />
         <G stroke={steel} strokeWidth={1}>
           {hangers.map((h) => (
@@ -55,21 +62,46 @@ export function BridgeMap({ total, done, part, current }: { total: number; done:
           const now = i === current;
           return (
             <G key={i}>
-              <Rect x={x(i)} y={deckY} width={pw} height={11} rx={1.5} fill={laid ? c.primary : 'none'} stroke={laid ? 'none' : steel} strokeWidth={1} strokeDasharray={laid || now ? undefined : '3 2'} />
-              {now && part > 0 ? <Rect x={x(i)} y={deckY} width={pw * Math.min(1, part)} height={11} rx={1.5} fill={c.primary} /> : null}
+              <Rect x={x(i)} y={deckY} width={pw} height={PH} rx={2} fill={laid ? c.primary : now ? c.primarySoft : 'none'} stroke={laid ? 'none' : now ? c.primary : steel} strokeWidth={1} strokeDasharray={laid || now ? undefined : '3 2'} />
+              {now && part > 0 ? <Rect x={x(i)} y={deckY + PH - 3} width={pw * Math.min(1, part)} height={3} rx={1.5} fill={c.primary} /> : null}
+              {pw >= 12 ? (
+                <SvgText x={x(i) + pw / 2} y={deckY + PH / 2 + 3.5} fontSize={pw >= 20 ? 10 : 8} fontFamily={font.semibold} fontWeight="600" fill={laid ? c.onPrimary : now ? c.primary : c.inkSoft} textAnchor="middle">
+                  {String(i + 1)}
+                </SvgText>
+              ) : null}
             </G>
           );
         })}
         {mx !== null ? (
           <G>
-            <Path d={`M${mx} ${deckY - 9}V${deckY}`} stroke={c.primary} strokeWidth={1.5} />
-            <Circle cx={mx} cy={deckY - 20} r={11} fill={c.primary} />
-            <SvgText x={mx} y={deckY - 16} fontSize={11} fontFamily={font.semibold} fontWeight="600" fill={c.onPrimary} textAnchor="middle">
-              {String((current ?? 0) + 1)}
-            </SvgText>
+            {/* you are here: a pin over the current plank */}
+            <Path d={`M${mx} ${deckY - 12}V${deckY}`} stroke={c.primary} strokeWidth={1.5} />
+            <Circle cx={mx} cy={deckY - 17} r={6} fill={c.primary} />
           </G>
         ) : null}
       </Svg>
+      {/* one tap target per plank, a little taller than the plank so it is easy to hit */}
+      {onPick
+        ? Array.from({ length: total }, (_, i) => (
+            <Pressable
+              key={i}
+              onPress={() => onPick(i)}
+              accessibilityRole="button"
+              accessibilityLabel={labels?.[i] ?? String(i + 1)}
+              hitSlop={4}
+              style={({ hovered, pressed }: { hovered?: boolean; pressed?: boolean }) => ({
+                position: 'absolute',
+                left: `${(x(i) / W) * 100}%`,
+                width: `${(pw / W) * 100}%`,
+                top: `${((deckY - 30) / H) * 100}%`,
+                height: `${((PH + 44) / H) * 100}%`,
+                borderRadius: 6,
+                backgroundColor: pressed ? c.primarySoft : hovered ? c.surfaceAlt : 'transparent',
+                opacity: pressed || hovered ? 0.6 : 1,
+              })}
+            />
+          ))
+        : null}
     </View>
   );
 }

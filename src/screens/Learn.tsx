@@ -94,6 +94,17 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
         const lessonsDone = cur ? cur.lessons.filter((l) => lessonDone(p, l.id)).length : 0;
         const part = cur ? lessonsDone / (cur.lessons.length + 1) : 0;
         const next = () => (up.type === 'lesson' ? go({ type: 'lesson', id: up.lesson.id }) : up.type === 'test' ? go({ type: 'test', unitId: up.unit.id }) : undefined);
+        // a plank on the bridge goes straight to its module: the next lesson there (or its test once the lessons
+        // are done); a module not yet open offers the test that skips ahead to it
+        const pick = (i: number) => {
+          const { unit, lessons } = units[i];
+          if (!unitUnlocked(p, unit.id)) return go({ type: 'testOut', unitId: unit.id });
+          const nextLesson = lessons.find((l) => !lessonDone(p, l.id));
+          if (nextLesson) return go({ type: 'lesson', id: nextLesson.id });
+          // a finished module opens at its first lesson, to go over it again
+          if (unitTestPassed(p, unit.id)) return go({ type: 'lesson', id: lessons[0].id });
+          return go({ type: 'test', unitId: unit.id });
+        };
         const line = up.type === 'lesson' && cur ? `${t('learn.lessonOf', { n: cur.lessons.findIndex((l) => l.id === up.lesson.id) + 1, total: cur.lessons.length })} · ${up.lesson.title}` : up.type === 'test' ? t('learn.moduleTest') : t('learn.allDone');
         return (
           <Tile
@@ -104,7 +115,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
             action={cur ? <Pill title={Object.keys(p.lessons).length ? t('common.continue') : t('common.start')} onPress={next} /> : undefined}
           >
             <View style={{ marginTop: 14, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-              <BridgeMap total={units.length} done={curIdx ?? units.length} part={part} current={curIdx} />
+              <BridgeMap total={units.length} done={curIdx ?? units.length} part={part} current={curIdx} onPick={pick} labels={units.map((u, i) => `${i + 1}. ${u.unit.title}`)} />
             </View>
           </Tile>
         );
