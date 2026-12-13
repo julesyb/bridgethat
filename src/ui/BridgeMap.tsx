@@ -1,0 +1,75 @@
+import { View } from 'react-native';
+import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { font, useTheme } from './theme';
+
+/**
+ * The course as a bridge: one deck plank per module.
+ * Finished planks are laid in green, the current one is half laid,
+ * the rest are outlines. A marker stands over the current plank.
+ * `part` is how far into the current module you are, 0 to 1.
+ */
+export function BridgeMap({ total, done, part, current }: { total: number; done: number; part: number; current: number | null }) {
+  const c = useTheme();
+  const W = 360;
+  const H = 150;
+  const left = 10;
+  const right = W - 10;
+  const deckY = 100;
+  const gap = 2;
+  const pw = (right - left - gap * (total - 1)) / total;
+  const x = (i: number) => left + i * (pw + gap);
+  // two towers at a third and two thirds, cables hanging between them
+  const t1 = left + (right - left) / 3;
+  const t2 = left + ((right - left) * 2) / 3;
+  const top = 14;
+  const cable = `M${left} ${deckY} Q${(left + t1) / 2} ${deckY - 18} ${t1} ${top} Q${(t1 + t2) / 2} ${deckY + 20} ${t2} ${top} Q${(t2 + right) / 2} ${deckY - 18} ${right} ${deckY}`;
+  // hangers: from the deck up to where the cable sits above it
+  const cableY = (px: number) => {
+    const quad = (a: number, b: number, p0: number, p1: number, p2: number) => {
+      const s = (px - a) / (b - a);
+      return (1 - s) * (1 - s) * p0 + 2 * (1 - s) * s * p1 + s * s * p2;
+    };
+    if (px < t1) return quad(left, t1, deckY, deckY - 18, top);
+    if (px < t2) return quad(t1, t2, top, deckY + 20, top);
+    return quad(t2, right, top, deckY - 18, deckY);
+  };
+  const hangers = Array.from({ length: 13 }, (_, i) => left + ((right - left) * (i + 1)) / 14).filter((h) => Math.abs(h - t1) > 8 && Math.abs(h - t2) > 8);
+  const steel = c.lineControl;
+  const water = c.lineControl;
+  const mx = current === null ? null : x(current) + pw / 2;
+
+  return (
+    <View accessibilityRole="image" accessibilityLabel={`${done} of ${total}`} style={{ width: '100%', aspectRatio: W / H }}>
+      <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
+        <Path d={`M24 ${deckY + 30}h26M96 ${deckY + 40}h34M190 ${deckY + 32}h22M262 ${deckY + 42}h30M320 ${deckY + 30}h22`} stroke={water} strokeOpacity={0.35} strokeWidth={3} strokeLinecap="round" />
+        <Rect x={t1 - 4} y={top} width={8} height={deckY - top + 26} rx={2} fill={steel} />
+        <Rect x={t2 - 4} y={top} width={8} height={deckY - top + 26} rx={2} fill={steel} />
+        <Path d={cable} fill="none" stroke={steel} strokeWidth={1.5} />
+        <G stroke={steel} strokeWidth={1}>
+          {hangers.map((h) => (
+            <Path key={h} d={`M${h} ${cableY(h)}V${deckY}`} />
+          ))}
+        </G>
+        {Array.from({ length: total }, (_, i) => {
+          const laid = i < done;
+          const now = i === current;
+          return (
+            <G key={i}>
+              <Rect x={x(i)} y={deckY} width={pw} height={11} rx={1.5} fill={laid ? c.primary : 'none'} stroke={laid ? 'none' : steel} strokeWidth={1} strokeDasharray={laid || now ? undefined : '3 2'} />
+              {now && part > 0 ? <Rect x={x(i)} y={deckY} width={pw * Math.min(1, part)} height={11} rx={1.5} fill={c.primary} /> : null}
+            </G>
+          );
+        })}
+        {mx !== null ? (
+          <G>
+            <Path d={`M${mx} ${deckY - 9}V${deckY}`} stroke={c.primary} strokeWidth={1.5} />
+            <Circle cx={mx} cy={deckY - 20} r={11} fill={c.primary} />
+            <SvgText x={mx} y={deckY - 16} fontSize={11} fontFamily={font.semibold} fontWeight="600" fill={c.onPrimary} textAnchor="middle">
+              {String((current ?? 0) + 1)}
+            </SvgText>
+          </G>
+        ) : null}
+      </Svg>
+    </View>
+  );
+}
