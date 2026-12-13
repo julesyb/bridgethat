@@ -5,6 +5,7 @@
  * Calls are strings: 'P' (pass), 'X' (double), 'XX' (redouble), or a bid like '1C', '3NT'.
  */
 import { type Hand, type Seat, type Strain, type Suit, SUITS, ACE, KING, hcp, lengths, isBalanced, hasStopper, partnerOf, sideOf } from './cards';
+import { t, suitWord, type Key } from '../i18n';
 import { openingBid, respondTo1NT, respondToMajor, directAction, supportPoints, goodSuit, acolNotrumpRebid, type BiddingSystem } from './bidding';
 
 export type { BiddingSystem } from './bidding';
@@ -1133,4 +1134,73 @@ export function robotsBid(a: Auction, hands: Record<Seat, Hand>, humans: Seat[],
   let cur = a;
   while (!auctionOver(cur) && !humans.includes(toCall(cur))) cur = { ...cur, calls: [...cur.calls, robotCall(hands[toCall(cur)], cur, system)] };
   return cur;
+}
+
+// ---------------------------------------------------------------- what a call means
+
+/**
+ * What call number `i` of the auction says, in a sentence or two: the convention's name when it is one,
+ * then the points and suit lengths it shows. This is the same reading the robots make of each other's calls.
+ */
+export function meaningOf(a: Auction, i: number, system: BiddingSystem = 'standard'): string {
+  const upTo = (n: number): Auction => ({ dealer: a.dealer, calls: a.calls.slice(0, n) });
+  const all = entries(upTo(i + 1));
+  const e = all[i];
+  if (e.call === 'P') return t('mean.pass');
+  if (e.call === 'XX') return t('mean.redouble');
+  const seat = e.seat;
+  const side = sideOf(seat);
+  const partner = partnerOf(seat);
+  const was = shownBy(upTo(i), seat, system);
+  const now = shownBy(upTo(i + 1), seat, system);
+  const b = parseBid(e.call);
+  let label = '';
+  // artificial: the strain named says nothing about that suit (or about a balanced hand)
+  let artificial = false;
+  const name = (k: Key, vars?: Record<string, string | number>) => {
+    label = t(k, vars);
+    artificial = true;
+  };
+  if (!b) label = t(isTakeoutX(all, e) ? 'mean.takeout' : isNegativeX(all, e) ? 'mean.negative' : 'mean.penalty');
+  else {
+    const prior = all.slice(0, i);
+    const bids = prior.filter((x) => parseBid(x.call));
+    const ours = prior.filter((x) => sideOf(x.seat) === side && x.call !== 'P');
+    const mine = ours.filter((x) => x.seat === seat);
+    const theirs = ours.filter((x) => x.seat === partner);
+    const quiet = prior.every((x) => sideOf(x.seat) === side || x.call === 'P');
+    const pLast = theirs[theirs.length - 1];
+    const strong = strongNT(prior, side, system === 'acol');
+    const base = strong?.base ?? (ours[0]?.call === '1NT' && bids[0] === ours[0] && quiet ? ours[0] : null);
+    const seq = base ? ours.filter((x) => x.i > base.i) : [];
+    const lvl = base ? parseBid(base.call)!.level + 1 : 0;
+    const first = seq[0] ? parseBid(seq[0].call) : null;
+    if (twoSuiter(all, e)) name(b.strain === 'NT' ? 'mean.unusual' : 'mean.michaels');
+    else if (isBlackwood(all, e, system)) name('mean.blackwood');
+    else if (pLast && isBlackwood(prior, pLast, system) && b.level === 5 && b.strain !== 'NT' && !prior.some((x) => x.i > pLast.i && x.call !== 'P')) name(`mean.aces.${'CDHS'.indexOf(b.strain)}` as Key);
+    else if (!bids.length && e.call === '2C') name('mean.strong2c');
+    else if (!bids.length && b.strain !== 'NT' && b.level === 2) label = t('mean.weakTwo');
+    else if (!bids.length && b.strain !== 'NT' && b.level >= 3) label = t('mean.preempt');
+    else if (theirs[0]?.call === '2C' && bids[0] === theirs[0] && !mine.length && e.call === '2D' && quiet) name('mean.waiting');
+    else if (base && base.seat !== seat && seq.length === 0 && b.level === lvl && b.strain === 'C') name('mean.stayman');
+    else if (base && base.seat !== seat && seq.length === 0 && b.level === lvl && (b.strain === 'D' || b.strain === 'H')) name('mean.transfer', { suit: suitWord(b.strain === 'D' ? 'H' : 'S') });
+    else if (base && base.seat !== seat && seq.length === 0 && e.call === '2S') name('mean.puppet');
+    else if (base && base.seat === seat && seq.length === 1 && first?.level === lvl && first.strain === 'C' && b.strain === 'D') name('mean.staymanNo');
+    else if (base && base.seat === seat && seq.length === 1 && first?.level === lvl && first.strain !== 'C' && first.strain !== 'NT') name('mean.complete');
+    else if (system === 'standard' && quiet && theirs.length === 1 && bids[0] === theirs[0] && /^1[HS]$/.test(theirs[0].call) && !mine.length && e.call === '2NT') name('mean.jacoby');
+    else if (system === 'standard' && quiet && mine.length === 1 && bids[0] === mine[0] && /^1[HS]$/.test(mine[0].call) && theirs.length === 1 && pLast.call === '2NT' && b.level === 3 && b.strain !== 'NT' && b.strain !== mine[0].call[1])
+      name('mean.shortness', { suit: suitWord(b.strain) });
+    else if (b.strain !== 'NT' && bids.some((x) => sideOf(x.seat) !== side && parseBid(x.call)!.strain === b.strain) && !ours.some((x) => parseBid(x.call)?.strain === b.strain)) name('mean.cue');
+  }
+  const parts: string[] = [];
+  if (now.min !== was.min || now.max !== was.max) {
+    if (now.max >= 30) now.min > 0 && parts.push(t('mean.atLeast', { lo: now.min }));
+    else if (now.min <= 0) parts.push(t('mean.atMost', { hi: now.max }));
+    else parts.push(now.min === now.max ? t('mean.exactly', { lo: now.min }) : t('mean.range', { lo: now.min, hi: now.max }));
+  }
+  for (const s of SUITS) if (now.len[s] > was.len[s] && now.len[s] >= 3 && !(artificial && b?.strain === s)) parts.push(t('mean.len', { n: now.len[s], suit: suitWord(s) }));
+  if (now.nt && !was.nt && !artificial) parts.push(t('mean.balanced'));
+  const detail = parts.length ? parts.join(', ') + '.' : '';
+  if (!label && !detail) return t('mean.natural');
+  return [label, detail ? detail[0].toUpperCase() + detail.slice(1) : ''].filter(Boolean).join(' ');
 }

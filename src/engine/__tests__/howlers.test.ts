@@ -3,8 +3,8 @@
  * thousands of random deals and reading the auctions that went wrong.
  */
 import { describe, it, expect } from 'vitest';
-import { parseHand } from '../cards';
-import { robotCall, type Auction } from '../auction';
+import { parseHand, makeRng, dealHands } from '../cards';
+import { robotCall, robotsBid, meaningOf, type Auction } from '../auction';
 import { openingBid, respondToMajor } from '../bidding';
 
 const A = (dealer: Auction['dealer'], ...calls: string[]): Auction => ({ dealer, calls });
@@ -118,5 +118,27 @@ describe('competitive bidding', () => {
   it('doubles an overbid and partner leaves it in', () => {
     expect(R('983.QJT9.A52.K64', '1S', '2H', '2S', '4H', 'P', 'P')).toBe('X');
     expect(R('AQ752.3.KJ4.Q852', '1S', '2H', '2S', '4H', 'P', 'P', 'X', 'P')).toBe('P');
+  });
+});
+
+describe('what a call means, in plain words', () => {
+  const M = (i: number, ...calls: string[]) => meaningOf(A('N', ...calls), i);
+  it('names conventions and gives the points and lengths shown', () => {
+    expect(M(0, '1NT')).toBe('15 to 17 points, balanced.');
+    expect(M(2, '1NT', 'P', '2D')).toMatch(/^Transfer: shows hearts/);
+    expect(M(4, '1NT', 'P', '2D', 'P', '2H')).toBe('Completes the transfer, as asked.');
+    expect(M(2, '2NT', 'P', '3C')).toMatch(/^Stayman/);
+    expect(M(0, '2C')).toMatch(/says nothing about clubs/);
+    expect(M(2, '1D', '1S', 'X')).toMatch(/^Negative double.*4 or more hearts/);
+    expect(M(1, '1D', '2D')).toMatch(/^Michaels.*5 or more spades, 5 or more hearts/);
+    expect(M(4, '1S', 'P', '2NT', 'P', '3C')).toBe('Shows a singleton or void in clubs.');
+    expect(M(8, '1S', 'P', '2NT', 'P', '3C', 'P', '4NT', 'P', '5H')).toBe('Two aces.');
+  });
+  it('has something to say about every call the robots make', () => {
+    const rng = makeRng(3);
+    for (let k = 0; k < 150; k++) {
+      const a = robotsBid(A((['N', 'E', 'S', 'W'] as const)[k % 4]), dealHands(rng), []);
+      a.calls.forEach((_, i) => expect(meaningOf(a, i).length).toBeGreaterThan(3));
+    }
   });
 });

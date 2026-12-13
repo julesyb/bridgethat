@@ -67,7 +67,8 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
 /** `you`: the seat marked You in the large view (South unless a live room seats you elsewhere; null marks nobody). */
 /** `dense`: the large view with tighter spacing, for a small phone held sideways. */
 /** `who`: a second line under a seat's name, saying who sits there (a friend's name, or Computer) at a live table. */
-export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who }: { who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
+/** `onPick`: makes each call tappable (to ask what it means); `picked` is the call number shown as chosen. */
+export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who, onPick, picked }: { onPick?: (index: number) => void; picked?: number | null; who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const names: Record<string, string> = { W: seatName('W'), N: seatName('N'), E: seatName('E'), S: seatName('S') };
@@ -122,8 +123,13 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
       <View style={{ paddingVertical: large ? 6 : 4 }}>
         {rows.map((r, i) => (
           <View key={i} style={{ flexDirection: 'row', paddingVertical: large ? 6 : 3, minHeight: large ? callSize * (dense ? 1.4 : 1.7) : undefined, alignItems: 'center' }}>
-            {[0, 1, 2, 3].map((j) => (
-              <View key={j} style={{ flex: 1, alignItems: 'center' }}>
+            {[0, 1, 2, 3].map((j) => {
+              const index = i * 4 + j - pad;
+              const tappable = !!onPick && !!r[j] && r[j] !== '?';
+              const chosen = tappable && picked === index;
+              return (
+              <Pressable key={j} disabled={!tappable} onPress={() => onPick?.(index)} accessibilityRole={tappable ? 'button' : undefined} accessibilityLabel={tappable ? t('bid.whatMeans', { call: callText(r[j]!) }) : undefined} style={{ flex: 1, alignItems: 'center' }}>
+                <View style={{ paddingHorizontal: 10, paddingVertical: 2, borderRadius: 10, backgroundColor: chosen ? c.surfaceAlt : 'transparent' }}>
                 {r[j] === '?' ? (
                   <View accessibilityLabel={t('bid.yourCall')} style={{ width: callSize * 2.6, height: callSize * 1.5, borderRadius: 10, borderWidth: 2, borderColor: c.primary, borderStyle: 'dashed' }} />
                 ) : r[j] === 'P' ? (
@@ -133,8 +139,10 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
                 ) : (
                   <Text> </Text>
                 )}
-              </View>
-            ))}
+                </View>
+              </Pressable>
+              );
+            })}
           </View>
         ))}
       </View>
