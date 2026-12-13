@@ -16,7 +16,7 @@ import { applyContentLang } from './src/content/lang';
 import { Home } from './src/screens/Home';
 import type { NavIntent, Page } from './src/nav';
 import { Learn } from './src/screens/Learn';
-import { Practice } from './src/screens/Practice';
+import { PlayMenu } from './src/screens/PlayMenu';
 import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
@@ -104,8 +104,9 @@ function Main() {
         return setPage('computer');
       case 'handReview':
         return setOverlay({ type: 'handReview', index: a.index });
+      case 'playMenu':
+        return setPage('play');
       case 'learn':
-      case 'practice':
       case 'friends':
       case 'me':
         return setPage(a.type);
@@ -183,7 +184,7 @@ function Main() {
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
       {page === 'home' && <Home go={go} resumable={!!savedHand} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
-      {page === 'practice' && <Practice go={go} onBack={home} />}
+      {page === 'play' && <PlayMenu go={go} onBack={home} resumable={!!savedHand} />}
       {page === 'computer' && (
         <ComputerLevel
           onBack={home}

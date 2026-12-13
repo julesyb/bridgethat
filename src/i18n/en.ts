@@ -2,10 +2,10 @@
 export const en = {
   // home
   'home.tagline': 'Learn bridge. Play bridge.',
-  'home.practice': 'Practice',
-  'home.practiceSub': 'Counting, bidding, play, scoring',
-  'home.withComputer': 'Play the computer',
-  'home.withFriends': 'Play with friends',
+  'home.withComputer': 'Computer',
+  'home.withFriends': 'Friends',
+  'home.play': 'Play',
+  'home.playSub': 'Computer or friends',
   'home.learn': 'Learn',
   'home.learnFirst': 'Start with your first lesson',
   'home.computer': 'Play with computer',
@@ -204,6 +204,8 @@ export const en = {
   'debrief.tricksFor': '{n} tricks for {seat}',
   'debrief.studying': 'Checking your play.',
   'debrief.studyingTrick': 'Checking this trick.',
+  'learn.lessons': 'Lessons',
+  'learn.practice': 'Practice',
   'learn.today': "Learn from today's hands",
   'learn.todayEmpty': 'Hands you play today show here, with a review of your bidding and play.',
   'learn.played': '{n} played',

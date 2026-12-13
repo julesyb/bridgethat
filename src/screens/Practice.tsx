@@ -10,7 +10,6 @@ import { t, type Key } from '../i18n';
 import { drillLesson, drillUnlocked } from '../content/curriculum';
 import { dueCount } from '../session';
 import type { NavIntent } from '../nav';
-import { Screen } from '../ui/Screen';
 
 /** Practice by skill: each group is one thing you get better at, each drill deals fresh hands. */
 const GROUPS: { id: string; glyph: string; drills: DrillId[] }[] = [
@@ -61,11 +60,3 @@ export function PracticeBody({ go }: { go: (a: NavIntent) => void }) {
   );
 }
 
-/** The Practice page: every skill drill, reached from Home. */
-export function Practice({ go, onBack }: { go: (a: NavIntent) => void; onBack: () => void }) {
-  return (
-    <Screen title={t('home.practice')} onBack={onBack}>
-      <PracticeBody go={go} />
-    </Screen>
-  );
-}

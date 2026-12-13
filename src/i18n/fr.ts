@@ -6,10 +6,10 @@ import type { Key } from './en';
 
 export const fr: Partial<Record<Key, string>> = {
   'home.tagline': 'Apprendre le bridge. Jouer au bridge.',
-  'home.practice': 'S’entraîner',
-  'home.practiceSub': 'Compter, enchérir, jouer, marquer',
-  'home.withComputer': "Jouer contre l'ordinateur",
-  'home.withFriends': 'Jouer entre amis',
+  'home.withComputer': 'Ordinateur',
+  'home.withFriends': 'Amis',
+  'home.play': 'Jouer',
+  'home.playSub': 'Ordinateur ou amis',
   'home.learn': 'Apprendre',
   'home.learnFirst': 'Votre première leçon',
   'home.computer': "Jouer contre l'ordinateur",
@@ -201,6 +201,8 @@ export const fr: Partial<Record<Key, string>> = {
   'debrief.tricksFor': '{n} levées pour {seat}',
   'debrief.studying': 'Analyse de votre jeu en cours.',
   'debrief.studyingTrick': 'Analyse de cette levée en cours.',
+  'learn.lessons': 'Leçons',
+  'learn.practice': 'S’entraîner',
   'learn.today': 'Apprendre des donnes du jour',
   'learn.todayEmpty': 'Les donnes jouées aujourd’hui s’affichent ici, avec une analyse de vos enchères et de votre jeu.',
   'learn.played': '{n} jouées',

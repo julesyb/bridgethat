@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { PracticeHands } from './PracticeHands';
 import { Screen } from '../ui/Screen';
-import { Card, Progress as Bar, Rich } from '../ui/kit';
+import { Card, Progress as Bar, Rich, Seg } from '../ui/kit';
+import { PracticeBody } from './Practice';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { IconCheck, IconChevron, IconLock, IconStar } from '../ui/icons';
 import { useProgress, today } from '../progress';
@@ -62,6 +63,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
   // everything folded except the module you're working on
   const [openSet, setOpenSet] = useState<Set<string>>(() => new Set(up.type === 'done' ? [] : [up.unit.id]));
   const todays = (p.handLog ?? []).map((h, i) => ({ h, i })).filter(({ h }) => h.date === today()).reverse();
+  const [tab, setTab] = useState<'lessons' | 'practice'>('lessons');
   const toggle = (id: string) =>
     setOpenSet((cur) => {
       const next = new Set(cur);
@@ -72,6 +74,18 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
 
   return (
     <Screen title={t('home.learn')} onBack={onBack}>
+      <View style={{ marginBottom: 12 }}>
+        <Seg options={[{ label: t('learn.lessons'), value: 'lessons' as const }, { label: t('learn.practice'), value: 'practice' as const }]} value={tab} onChange={setTab} />
+      </View>
+      {tab === 'practice' ? (
+        <>
+          <PracticeBody go={go} />
+          <Fold open={openSet.has('hands')} onToggle={() => toggle('hands')} title={t('learn.practiceHands')}>
+            <PracticeHands go={go} />
+          </Fold>
+        </>
+      ) : (
+        <>
       <Fold open={openSet.has('today')} onToggle={() => toggle('today')} title={t('learn.today')} right={todays.length ? t('learn.played', { n: todays.length }) : undefined}>
         {todays.length ? (
           <Card pad={4}>
@@ -163,9 +177,8 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
           </Fold>
         );
       })}
-      <Fold open={openSet.has('hands')} onToggle={() => toggle('hands')} title={t('learn.practiceHands')}>
-        <PracticeHands go={go} />
-      </Fold>
+        </>
+      )}
     </Screen>
   );
 }
