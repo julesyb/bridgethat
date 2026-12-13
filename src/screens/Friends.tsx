@@ -95,10 +95,10 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
           <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, paddingLeft: p.avatar ? 0 : 9 }}>{p.name ? `${p.name} · ${t('you.change')}` : t('friends.addName')}</Text>
         </Pressable>
         <View style={{ opacity: live ? 1 : 0.5 }} pointerEvents={live ? 'auto' : 'none'}>
-          <Tile title={t('friends.newTitle')} sub={t('friends.newSub')} glow={GLOW_GREEN} height={170} onPress={() => setStep({ kind: 'count' })} action={<Pill title={t('common.start')} kind="light" onPress={() => setStep({ kind: 'count' })} />} />
+          <Tile title={t('friends.newTitle')} sub={t('friends.newSub')} glow={GLOW_GREEN} height={190} onPress={() => setStep({ kind: 'count' })} action={<Pill title={t('common.start')} kind="light" onPress={() => setStep({ kind: 'count' })} />} />
         </View>
-        <View style={{ backgroundColor: c.surface, borderRadius: TILE_RADIUS, borderWidth: 1, borderColor: c.line, padding: 22, gap: 16 }}>
-          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('friends.joinTitle')}</Text>
+        <View style={{ backgroundColor: c.surface, borderRadius: TILE_RADIUS, borderWidth: 1, borderColor: c.line, padding: 22, minHeight: 190, justifyContent: 'space-between' }}>
+          <Text style={{ fontFamily: font.display, fontSize: Math.round(size.display * 0.93), color: c.ink, letterSpacing: -0.5 }}>{t('friends.joinTitle')}</Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <TextInput
               value={pin}
