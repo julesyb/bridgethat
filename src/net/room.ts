@@ -23,19 +23,7 @@ export type RoomMessage =
   | { t: 'call'; seat: Seat; call: Call; from: string }
   /** a guest's card, checked and applied by the host */
   | { t: 'play'; seat: Seat; card: Card; from: string }
-  | { t: 'end' }
-  /** video at the table (web): connection setup passed between two players' browsers; the video itself goes direct */
-  | VideoSignal;
-
-export interface VideoSignal {
-  t: 'rtc';
-  from: string;
-  /** a player's id, or '*' for everyone */
-  to: string;
-  kind: 'hello' | 'offer' | 'answer' | 'ice' | 'bye';
-  sdp?: string;
-  candidate?: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
-}
+  | { t: 'end' };
 
 export type RoomStatus = 'connecting' | 'live' | 'error';
 

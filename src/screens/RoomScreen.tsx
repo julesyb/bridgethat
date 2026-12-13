@@ -4,7 +4,7 @@
  * Each player calls and plays from their own seat and sees only their own hand (and dummy once the opening lead is made).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
@@ -14,8 +14,7 @@ import { TableHeader } from '../ui/TableHeader';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { shareOrCopy } from '../ui/share';
 import { SITE } from '../site';
-import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus, type VideoSignal } from '../net/room';
-import { VideoBar } from '../ui/VideoBar';
+import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
 import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../net/table';
 import { isRed, partnerOf, sideOf, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
@@ -54,8 +53,6 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const [note, setNote] = useState('');
 
   const send = (m: RoomMessage) => room.current?.send(m);
-  // video (website): setup messages for it go to the video panel
-  const videoInbox = useRef<((s: VideoSignal) => void) | null>(null);
   // the host applies a change, then sends the whole table to everyone
   const commit = (next: Table | null) => {
     if (!next) return;
@@ -73,8 +70,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
       },
       onPeople: setPeople,
       onMessage: (m: RoomMessage) => {
-        if (m.t === 'rtc') videoInbox.current?.(m);
-        else if (m.t === 'sync-request') {
+        if (m.t === 'sync-request') {
           if (host) send({ t: 'table', table: tableRef.current });
         } else if (m.t === 'table') {
           if (!host && isNewer(tableRef.current, m.table)) {
@@ -98,17 +94,6 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const lobbySeats = table.seats ?? assignSeats(null, people);
   const mySeat: Seat | null = SEAT_ORDER.find((s) => lobbySeats[s]?.id === me.id) ?? null;
   const viewer: Seat = mySeat ?? 'S';
-  const insets = useSafeAreaInsets();
-  const { width: screenW } = useWindowDimensions();
-  // each player's video says where they sit and who they are, like the seats: West · Gus
-  const videoLabel = (id: string) => {
-    const seat = SEAT_ORDER.find((s) => lobbySeats[s]?.id === id);
-    const who = people.find((x) => x.id === id)?.name ?? '';
-    return seat ? `${seatName(seat)} · ${who}` : who;
-  };
-  const video = (
-    <VideoBar me={me.id} present={people.map((x) => x.id).filter((id) => id !== me.id)} label={videoLabel} send={(sig) => send(sig)} inbox={videoInbox} top={insets.top + (screenW < 600 ? 104 : 64)} />
-  );
 
   // remember the seat (and, for the host, the table) so a reload comes back to it
   useEffect(() => {
@@ -177,7 +162,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
 
   const start = () => commit(dealTable(tableRef.current, assignSeats(tableRef.current.seats, people)));
 
-  // the stages of the game; the video panel stays mounted across all of them, so a call is never dropped
+  // the stages of the game
   const stage = (): React.ReactNode => {
   // a fifth person at a full table sees no cards: only that it is full
   if (!host && table.phase !== 'lobby' && table.seats && !mySeat) {
@@ -346,7 +331,6 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   return (
     <View style={{ flex: 1 }}>
       {stage()}
-      {video}
     </View>
   );
 }

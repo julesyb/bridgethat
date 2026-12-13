@@ -1,10 +1,10 @@
 import { Avatar, AvatarPicker } from '../ui/Avatar';
 import { useState, type ReactNode } from 'react';
-import { Alert, Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Screen } from '../ui/Screen';
 import { Card, Divider, Eyebrow, Seg } from '../ui/kit';
-import { font, size, useTheme } from '../ui/theme';
+import { font, radius, size, useTheme } from '../ui/theme';
 import { TEXT_SCALES, useProgress, type ThemePref, type Progress } from '../progress';
 import { LANGS, getLang, t, type Lang } from '../i18n';
 
@@ -70,16 +70,25 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           ))}
         </View>
       </Card>
-      <Eyebrow>{t('you.avatar')}</Eyebrow>
+      <Eyebrow>{t('you.nameAvatar')}</Eyebrow>
       <Card pad={16}>
         {picking ? (
           <AvatarPicker value={p.avatar} onChange={(v) => { set('avatar', v); setPicking(false); }} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-            <Avatar seed={p.avatar} size={64} />
-            <Pressable onPress={() => setPicking(true)} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: c.lineControl, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink }}>{t('you.change')}</Text>
+            <Pressable onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel={t('you.changeAvatar')}>
+              <Avatar seed={p.avatar} size={64} />
             </Pressable>
+            <TextInput
+              value={p.name}
+              onChangeText={(v) => set('name', v.slice(0, 20))}
+              placeholder={t('friends.yourName')}
+              placeholderTextColor={c.inkFaint}
+              accessibilityLabel={t('friends.yourName')}
+              autoComplete="name"
+              maxLength={20}
+              style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.button, borderWidth: 1, borderColor: c.lineControl, backgroundColor: c.surface, color: c.ink, fontFamily: font.medium, fontSize: size.body }}
+            />
           </View>
         )}
       </Card>
