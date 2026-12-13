@@ -25,7 +25,8 @@ import { Pill } from '../ui/Tiles';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
-import { bestFrom, STUDY_FROM } from '../engine/scorePath';
+import { bestTotal, studyHand } from '../engine/handStudy';
+import type { PointsFor } from './ScoreStory';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
@@ -51,7 +52,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const bidFirst = !initial;
   // a hand against the computer is kept on the device until it ends, so leaving mid-hand loses nothing
   const keep = bidFirst;
-  const { p } = useProgress();
+  const { p, update } = useProgress();
   // Chicago (rounds of four deals) or single hands; a saved game keeps the way it was started
   const mode: GameMode = resume?.session.mode ?? (bidFirst && p.game === 'chicago' ? 'chicago' : 'single');
   /** the deal after this sitting's last: Chicago follows its round (a new round after deal 4), single hands the board cycle */
@@ -68,9 +69,12 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   /** the next board, dealt as soon as a hand ends so the sitting (and its score sheet) is kept if you leave now */
   const upcoming = useRef<FreshDeal | null>(null);
   const next = () => {
-    // a finished Chicago round: the next deal starts a fresh score sheet
+    // a finished Chicago round: the sheet is kept, and the next deal starts a fresh one
     const s = sessionNow.current;
-    if (mode === 'chicago' && roundOver(s)) setSession(newSession('chicago'));
+    if (mode === 'chicago' && roundOver(s)) {
+      keepSheet(s);
+      setSession(newSession('chicago'));
+    }
     setGame((g) => {
       const fresh = bidFirst ? upcoming.current ?? freshAfter(s, g.fresh?.board ?? 0) : null;
       upcoming.current = null;
@@ -81,6 +85,11 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const [session, setSession] = useState<Session>(() => resume?.session ?? newSession(mode));
   const sessionNow = useRef(session);
   sessionNow.current = session;
+  /** a finished sitting goes on the list of past score sheets */
+  const keepSheet = (s: Session) => {
+    if (!keep || !(s.rows ?? []).some((r) => r.contract)) return;
+    update((x) => ({ ...x, sheets: [...(x.sheets ?? []), { date: today(), mode, we: s.we, they: s.they, rows: s.rows ?? [] }].slice(-20) }));
+  };
   /** after a board is scored, keep the sitting with the next deal waiting, so Continue picks up at the next board */
   const keepSitting = (s: Session) => {
     if (!keep) return;
@@ -89,24 +98,43 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     saveHand({ level, session: mode === 'chicago' && roundOver(s) ? newSession('chicago') : s, fresh: upcoming.current });
   };
   /** the board just scored, and the pad before it: best play's score is worked out against the same pad */
-  const scoredAt = useRef<{ before: Session; board: number; index: number; setup: PlaySetup } | null>(null);
-  const scored = (setup: PlaySetup, declarerTricks: number) => {
+  type ScoredAt = { before: Session; board: number; index: number; setup: PlaySetup };
+  const scoredAt = useRef<ScoredAt | null>(null);
+  /** studies still feeding best play's score to the pad; let go when the game closes */
+  const studies = useRef(new Set<() => void>());
+  useEffect(() => () => studies.current.forEach((stop) => stop()), []);
+  const scored = (setup: PlaySetup, final: PlayState) => {
     const board = setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1;
-    scoredAt.current = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup };
-    const s = addPlayed(sessionNow.current, board, setup, declarerTricks);
+    const a: ScoredAt = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup };
+    scoredAt.current = a;
+    const s = addPlayed(sessionNow.current, board, setup, final.declarerTricks);
     setSession(s);
     keepSitting(s);
+    // best play is worked out in the background, carrying on into the next deal; its score goes on this board's row as it becomes known
+    if (final.tricks.length < 13) return;
+    const study = studyHand(setup, final);
+    let last: number | null = null;
+    const note = () => {
+      const b = bestTotal(study);
+      if (b !== null && b !== last) gotBest(a, (last = b));
+      if (study.done) {
+        stop();
+        studies.current.delete(stop);
+      }
+    };
+    const stop = study.subscribe(note);
+    studies.current.add(stop);
+    note();
   };
-  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it */
-  const pointsFor = (tricks: number) => {
+  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it (another level: undoubled) */
+  const pointsFor: PointsFor = (tricks, lvl) => {
     const a = scoredAt.current;
-    return a ? bestPoints(a.before, a.board, a.setup, tricks) : 0;
+    if (!a) return 0;
+    return bestPoints(a.before, a.board, lvl === undefined ? a.setup : { ...a.setup, level: lvl, doubled: lvl === a.setup.level ? a.setup.doubled : 0 }, tricks);
   };
-  /** the solver's answer arrives after the hand: best play's score goes on the board's row */
-  const gotBest = (tricks: number) => {
-    const a = scoredAt.current;
-    if (!a) return;
-    const s = setBest(sessionNow.current, a.index, a.board, pointsFor(tricks));
+  /** best play's score goes on the board's row */
+  const gotBest = (a: ScoredAt, tricks: number) => {
+    const s = setBest(sessionNow.current, a.index, a.board, bestPoints(a.before, a.board, a.setup, tricks));
     if (s === sessionNow.current) return;
     setSession(s);
     if (keep && upcoming.current) saveHand({ level, session: mode === 'chicago' && roundOver(s) ? newSession('chicago') : s, fresh: upcoming.current });
@@ -131,7 +159,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onBest={gotBest} pointsFor={pointsFor} onExit={exit} onRestart={restart} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} />
     </FadeIn>
   );
   return (
@@ -141,6 +169,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
         <LeaveCard
           onSave={onExit}
           onEnd={() => {
+            keepSheet(sessionNow.current);
             clearHand();
             onExit();
           }}
@@ -167,7 +196,7 @@ function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () =>
   );
 }
 
-function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onBest, pointsFor, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, declarerTricks: number) => void; onBest?: (declarerTricks: number) => void; pointsFor?: (declarerTricks: number) => number; onExit: () => void; onRestart: () => void }) {
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
@@ -226,14 +255,8 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
         made !== defending ? 20 : 8,
       ),
     );
-    onScored(setup, st.declarerTricks);
+    onScored(setup, st);
     setPhase('done');
-    // once the result is on screen, work out what best play would have scored (from trick 3, all hands seen)
-    const timer = setTimeout(() => {
-      const b = st.tricks.length === 13 ? bestFrom(setup, st, STUDY_FROM) : null;
-      if (b !== null) onBest?.(b);
-    }, 700);
-    return () => clearTimeout(timer);
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hints (the bulb button) bring the coach: the plan before trick one, tips, and the live count
@@ -312,6 +335,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
         <GameTable
           vignette
           trump={setup.strain}
+          showTrump
           {...tableProps({
             st,
             viewer,

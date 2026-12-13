@@ -397,7 +397,7 @@ Chicago (also called **four-deal bridge** or "cavendish" in some places) is the 
 
 After four deals, totals are compared and the difference is recorded (often rounded to the nearest 100 for money play). Players may then change partners.
 
-### 8.5 Chicago in Bridge That
+### 8.5 Chicago in BridgeThat
 
 How the app plays and scores a Chicago round. Where this section and 8.1 to 8.4 differ, the app follows this section.
 
@@ -427,7 +427,7 @@ How the app plays and scores a Chicago round. Where this section and 8.1 to 8.4 
 - Settings and stats shows today, this week and all time: rounds won, total against par, contracts you played and made, and contracts you defended and beat.
 - Today's rounds are listed with Won or Lost, the score and the result against par. Tapping a round opens its hands for review.
 
-### 8.6 Scoring against par (Bridge That)
+### 8.6 Scoring against par (BridgeThat)
 
 **Par** is the best result each deal allows when both sides bid and play perfectly with all four hands in view. The app works it out for every deal with its double-dummy solver.
 
@@ -999,7 +999,7 @@ The standard British system, developed in the 1930s at the Acol Road club in Lon
 - **Limit bids** are central: responder's raises and NT bids are limited in range; opener's rebid of 2NT or 3NT limits the hand.
 - Responses to 1NT (12-14): Stayman and transfers are now standard; in older Acol, 2-level suit responses were weak takeouts.
 
-#### Acol in Bridge That
+#### Acol in BridgeThat
 
 Settings, "Bidding system": Acol. The computer bids, and the coach explains, modern standard Acol as taught by the English Bridge Union. Differences from the app's Standard American:
 

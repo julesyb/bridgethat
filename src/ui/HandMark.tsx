@@ -1,5 +1,5 @@
 /**
- * The Bridge That mark, "the Hand", drawn live: two cards behind at -22 and +22 degrees, one upright on top
+ * The BridgeThat mark, "the Hand", drawn live: two cards behind at -22 and +22 degrees, one upright on top
  * with a thin tile-coloured gap, a frame line and a spade. On first show the back cards fan out from behind,
  * like a hand being spread (skipped when the device asks for reduced motion).
  */
@@ -51,7 +51,7 @@ export function HandMark({ size = 96, tile = '#1D6B43', ink = '#FFFFFF', animate
   );
   const gap = S * 0.02;
   return (
-    <View accessibilityRole="image" accessibilityLabel="Bridge That" style={{ width: S, height: S, borderRadius: S * 0.24, backgroundColor: tile, overflow: 'hidden' }}>
+    <View accessibilityRole="image" accessibilityLabel="BridgeThat" style={{ width: S, height: S, borderRadius: S * 0.24, backgroundColor: tile, overflow: 'hidden' }}>
       {back(-1)}
       {back(1)}
       <View style={{ position: 'absolute', left: cx - W / 2 - gap, top: cy - H / 2 - gap, width: W + 2 * gap, height: H + 2 * gap, borderRadius: r + gap, backgroundColor: tile, padding: gap }}>

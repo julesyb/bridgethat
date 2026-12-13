@@ -2,6 +2,7 @@
  * The opening screen: the Hand mark in the family's corner brackets, the wordmark,
  * then two big tiles, Play and Learn. Each tile carries on where you left off.
  */
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Wordmark } from '../ui/Wordmark';
@@ -28,6 +29,8 @@ export function Home({ go, saved, onResume }: { go: (a: NavIntent) => void; save
   const part = cur ? cur.lessons.filter((l) => lessonDone(p, l.id)).length / (cur.lessons.length + 1) : 0;
   const fresh = !Object.keys(p.lessons).length;
   const meta = saved ? [t('bid.explainBoard', { n: saved.fresh.board }), saved.level ? t(`level.${saved.level}`) : null].filter(Boolean).join(' · ') : undefined;
+  // the two tiles are the same size: Play takes the Learn tile's natural height (the bridge sets it)
+  const [learnH, setLearnH] = useState(0);
   const learnNext = () => {
     if (up.type === 'lesson') go({ type: 'lesson', id: up.lesson.id });
     else if (up.type === 'test') go({ type: 'test', unitId: up.unit.id });
@@ -55,22 +58,24 @@ export function Home({ go, saved, onResume }: { go: (a: NavIntent) => void; save
           title={t('home.play')}
           sub={meta}
           glow={GLOW_GREEN}
-          height={230}
+          height={Math.max(230, learnH)}
           onPress={() => go({ type: 'playMenu' })}
-          art={<View style={{ marginTop: 30 }}><CardFan w={170} /></View>}
+          art={<View style={{ marginTop: 30 }}><CardFan w={Math.round(Math.min(300, Math.max(170, learnH * 0.62)))} /></View>}
           action={saved && onResume ? <Pill title={t('common.continue')} kind="light" onPress={onResume} /> : <Pill title={t('common.start')} kind="light" onPress={() => go({ type: 'playMenu' })} />}
         />
-        <Tile
-          title={t('home.learn')}
-          sub={cur ? cur.unit.title : t('learn.allDone')}
-          chip={cur && curIdx !== null ? t('learn.moduleOf', { n: curIdx + 1, total: units.length }) : undefined}
-          onPress={() => go({ type: 'learn' })}
-          action={cur ? <Pill title={fresh ? t('common.start') : t('common.continue')} onPress={learnNext} /> : undefined}
-        >
-          <View style={{ marginTop: 14, marginHorizontal: -4, width: '100%', maxWidth: 380 }}>
-            <BridgeMap total={units.length} done={curIdx ?? units.length} part={part} current={curIdx} />
-          </View>
-        </Tile>
+        <View onLayout={(e) => setLearnH(Math.round(e.nativeEvent.layout.height))}>
+          <Tile
+            title={t('home.learn')}
+            sub={cur ? cur.unit.title : t('learn.allDone')}
+            chip={cur && curIdx !== null ? t('learn.moduleOf', { n: curIdx + 1, total: units.length }) : undefined}
+            onPress={() => go({ type: 'learn' })}
+            action={cur ? <Pill title={fresh ? t('common.start') : t('common.continue')} onPress={learnNext} /> : undefined}
+          >
+            <View style={{ marginTop: 14, marginHorizontal: -4, width: '100%', maxWidth: 380 }}>
+              <BridgeMap total={units.length} done={curIdx ?? units.length} part={part} current={curIdx} />
+            </View>
+          </Tile>
+        </View>
       </View>
     </Screen>
   );

@@ -1,7 +1,7 @@
 import { useWindowDimensions } from 'react-native';
 
 /**
- * Screen classes. Bridge That runs on small phones, big phones, foldables (nearly square inner screens),
+ * Screen classes. BridgeThat runs on small phones, big phones, foldables (nearly square inner screens),
  * every iPad size in either orientation, and desktop browsers.
  */
 export function useLayout() {

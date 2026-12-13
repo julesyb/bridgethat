@@ -13,7 +13,7 @@ import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
 import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
-import { rankText } from '../i18n';
+import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
 import Svg, { Defs, RadialGradient, Rect as SvgRect, Stop } from 'react-native-svg';
 
@@ -42,6 +42,8 @@ export interface GameTableProps {
   bottomInset?: number;
   /** the contract's strain: trumps sit on the left of every face-up hand */
   trump?: Strain;
+  /** show the trump suit on the felt, in the top corner (play and review) */
+  showTrump?: boolean;
   /** something to float just above your hand (the coach's tip), clear of dummy and the trick */
   aboveHand?: ReactNode;
   /** keep a finished trick on the table (the review steps through tricks; nothing sweeps away) */
@@ -509,6 +511,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         <SvgRect x="0" y="0" width="100" height="100" fill="url(#felt)" />
         {p.vignette ? <SvgRect x="0" y="0" width="100" height="100" fill="url(#edge)" /> : null}
       </Svg>
+      {/* trumps, on the table itself where you look while you play */}
+      {p.showTrump && p.trump ? <TrumpBadge strain={p.trump} right={!!p.faceUp.W && !p.faceUp.E} size={Math.round(Math.max(44, Math.min(64, W * 0.06)))} /> : null}
       {measured ? (
         <>
       {/* North: dummy face up once it's down, otherwise backs */}
@@ -638,6 +642,7 @@ function sameTable(a: GameTableProps, b: GameTableProps) {
     a.active === b.active &&
     a.bottomInset === b.bottomInset &&
     a.trump === b.trump &&
+    a.showTrump === b.showTrump &&
     a.keepTrick === b.keepTrick &&
     a.center === b.center &&
     a.middle === b.middle &&
@@ -663,5 +668,19 @@ function sameTable(a: GameTableProps, b: GameTableProps) {
         a.seats[s].tricks === b.seats[s].tricks &&
         a.seats[s].avatar === b.seats[s].avatar,
     )
+  );
+}
+
+/** The trump suit as a card-white tile in the corner of the felt, named under it: Trumps, or No trumps. It sits on the side away from a face-up West. */
+function TrumpBadge({ strain, size: n, right }: { strain: Strain; size: number; right?: boolean }) {
+  const c = useTheme();
+  const nt = strain === 'NT';
+  return (
+    <View pointerEvents="none" accessibilityLabel={nt ? t('table.noTrumps') : t('table.trumpsAre', { suit: SUIT_SYMBOL[strain] })} style={{ position: 'absolute', top: 14, [right ? 'right' : 'left']: 14, alignItems: 'center', gap: 4, zIndex: 5 }}>
+      <View style={{ width: n, height: n, borderRadius: n * 0.22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
+        <Text style={{ fontFamily: nt ? font.display : undefined, fontSize: nt ? n * 0.4 : n * 0.66, lineHeight: nt ? n * 0.5 : n * 0.8, color: nt ? c.cardInk : isRed(strain) ? c.cardRed : c.cardInk }}>{nt ? 'NT' : SUIT_SYMBOL[strain]}</Text>
+      </View>
+      <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: '#FFFFFF', opacity: 0.92 }}>{nt ? t('table.noTrumps') : t('table.trumps')}</Text>
+    </View>
   );
 }
