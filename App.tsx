@@ -187,8 +187,7 @@ function Main() {
       {page === 'play' && <PlayMenu go={go} onBack={home} />}
       {page === 'computer' && (
         <ComputerLevel
-          onBack={home}
-          onSettings={() => setPage('me')}
+          onBack={() => setPage('play')}
           saved={savedHand}
           onContinue={() => savedHand && setOverlay({ type: 'play', resume: savedHand })}
           onPick={(level) => {
@@ -198,7 +197,7 @@ function Main() {
           }}
         />
       )}
-      {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} />}
+      {page === 'friends' && <Friends pin={linkPin} onBack={() => setPage('play')} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} />}
       {page === 'me' && <Settings onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} />}
     </FadeIn>
   );
