@@ -17,7 +17,7 @@ import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, radius, size, space, useTheme } from '../ui/theme';
 import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
-import { auctionOver, contractOf, robotCall, toCall, type Auction, type Call } from '../engine/auction';
+import { auctionOver, contractOf, meaningOf, robotCall, seatAt, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
 import { dealerOf, setupFromAuction, vulOf, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { useProgress } from '../progress';
@@ -108,6 +108,8 @@ export function Bidding({
   const a = auction ?? own;
   const humans: Seat[] = live ? (onCall ? [seat] : []) : ['S'];
   const [explain, setExplain] = useState(false);
+  // tap a call in the auction to read what it shows (against the computer, where every call follows the system)
+  const [picked, setPicked] = useState<number | null>(null);
   const over = auctionOver(a);
   const turn = toCall(a);
   const viewer: Seat | null = live ? (onCall ? seat : null) : 'S';
@@ -189,7 +191,17 @@ export function Bidding({
         <View style={{ width: '100%', maxWidth: short ? 980 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 12, flexDirection: short ? 'row' : 'column', alignItems: short ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: short ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
-            <AuctionView large dense={tight} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <AuctionView large dense={tight} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            {!live && picked !== null && picked < a.calls.length ? (
+              <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
+                  {seatAt(a, picked) === viewer ? t('bid.meansYou', { call: callText(a.calls[picked]) }) : t('bid.means', { seat: seatName(seatAt(a, picked)), call: callText(a.calls[picked]) })}
+                </Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, p.system ?? 'standard')}</Text>
+              </FadeIn>
+            ) : !live && !over && a.calls.some((x) => x !== 'P') ? (
+              <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: -6 }}>{t('bid.tapCall')}</Text>
+            ) : null}
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>

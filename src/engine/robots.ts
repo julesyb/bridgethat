@@ -23,12 +23,12 @@ export const LEVELS: { id: Level; title: string; blurb: string }[] = [
 ];
 
 /** Cards left in a hand at which advanced robots switch to solving the ending. */
-const PERFECT_ENDING = 6;
+const PERFECT_ENDING = 7;
 /** Random layouts of the hidden cards solved per decision. */
 const SAMPLES = 8;
 /** Expert robots start solving with more cards left, over more layouts. */
-const EXPERT_ENDING = 7;
-const EXPERT_SAMPLES = 12;
+const EXPERT_ENDING = 8;
+const EXPERT_SAMPLES = 10;
 
 /** The seats whose cards the player on turn can see: their own (declarer's too when playing dummy) and dummy. */
 export function visibleSeats(s: PlayState): Seat[] {
@@ -95,7 +95,7 @@ export function robotCard(s: PlayState, level: Level, rng: () => number = Math.r
       if (!hands) return botCard(s);
       for (const c of legal) {
         const next = playCard({ ...s, hands }, c);
-        const v = ddTricks(next, 50_000);
+        const v = ddTricks(next, 150_000);
         if (v === null) return botCard(s);
         score.set(c, score.get(c)! + next.declarerTricks + v);
       }

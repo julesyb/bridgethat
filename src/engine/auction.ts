@@ -5,6 +5,7 @@
  * Calls are strings: 'P' (pass), 'X' (double), 'XX' (redouble), or a bid like '1C', '3NT'.
  */
 import { type Hand, type Seat, type Strain, type Suit, SUITS, ACE, KING, hcp, lengths, isBalanced, hasStopper, partnerOf, sideOf } from './cards';
+import { t, suitWord, type Key } from '../i18n';
 import { openingBid, respondTo1NT, respondToMajor, directAction, supportPoints, goodSuit, acolNotrumpRebid, type BiddingSystem } from './bidding';
 
 export type { BiddingSystem } from './bidding';
@@ -105,6 +106,8 @@ interface Shown {
   len: Record<Suit, number>;
   /** showed a balanced hand */
   nt: boolean;
+  /** asked a question (Stayman) rather than naming a suit */
+  asked?: boolean;
 }
 
 const MAJOR = (s: Strain): s is 'H' | 'S' => s === 'H' || s === 'S';
@@ -129,6 +132,57 @@ function isTakeoutX(all: Entry[], e: Entry): boolean {
   const bids = before.filter((x) => parseBid(x.call));
   const last = bids.length ? parseBid(bids[bids.length - 1].call)! : null;
   return !!last && sideOf(bids[0].seat) !== sideOf(e.seat) && last.strain !== 'NT' && last.level <= 4;
+}
+
+/** Responder's double of a suit overcall (through 2S) after partner opened one of a suit: negative, showing the unbid majors. */
+function isNegativeX(all: Entry[], e: Entry): boolean {
+  if (e.call !== 'X') return false;
+  const acts = all.slice(0, e.i).filter((x) => x.call !== 'P');
+  if (acts.length !== 2) return false;
+  const [o, v] = acts;
+  const ob = parseBid(o.call);
+  const vb = parseBid(v.call);
+  if (!ob || !vb || o.seat !== partnerOf(e.seat) || v.i !== e.i - 1) return false;
+  return ob.level === 1 && ob.strain !== 'NT' && vb.strain !== 'NT' && rank(vb) <= rank({ level: 2, strain: 'S' });
+}
+
+/** The suits an unbid major would be found in after a negative double. */
+function negativeSuits(all: Entry[], e: Entry): Suit[] {
+  const named = all.slice(0, e.i).map((x) => parseBid(x.call)?.strain);
+  const majors = (['S', 'H'] as Suit[]).filter((s) => !named.includes(s));
+  return majors.length ? majors : SUITS.filter((s) => !named.includes(s));
+}
+
+/**
+ * A two-suited overcall straight over their one-level suit opening: the cuebid (Michaels) or the jump to 2NT (Unusual).
+ * Returns the suits it promises five of: both majors over a minor, the other major (plus an unnamed minor) over a major,
+ * and the two lowest unbid suits for 2NT. Null for any other call.
+ */
+function twoSuiter(all: Entry[], e: Entry): Suit[] | null {
+  const b = parseBid(e.call);
+  if (!b || b.level !== 2) return null;
+  const acts = all.slice(0, e.i).filter((x) => x.call !== 'P');
+  if (acts.length !== 1 || acts[0].i !== e.i - 1) return null;
+  const o = parseBid(acts[0].call);
+  if (!o || o.level !== 1 || o.strain === 'NT') return null;
+  if (b.strain === o.strain) return MAJOR(o.strain) ? [o.strain === 'H' ? 'S' : 'H'] : ['S', 'H'];
+  if (b.strain === 'NT') return (['C', 'D', 'H'] as Suit[]).filter((s) => s !== o.strain).slice(0, 2);
+  return null;
+}
+
+/** A double that is for penalty: not a takeout double and not a negative double. */
+const isPenaltyX = (all: Entry[], e: Entry) => e.call === 'X' && !isTakeoutX(all, e) && !isNegativeX(all, e);
+
+/**
+ * Our strong notrump that Stayman and transfers apply over at the three level: a 2NT opening, or 2C - 2D - 2NT,
+ * with the opponents silent throughout. Returns that 2NT bid and the points it promises at least.
+ */
+function strongNT(all: Entry[], side: 'NS' | 'EW', acol: boolean): { base: Entry; min: number } | null {
+  if (all.some((x) => sideOf(x.seat) !== side && x.call !== 'P')) return null;
+  const ours = all.filter((x) => x.call !== 'P');
+  if (ours[0]?.call === '2NT') return { base: ours[0], min: 20 };
+  if (ours[0]?.call === '2C' && ours[1]?.call === '2D' && ours[2]?.call === '2NT') return { base: ours[2], min: acol ? 23 : 22 };
+  return null;
 }
 
 /** Blackwood: 4NT after a suit bid by the asker's side, or after 1M - 2NT (Jacoby; not in Acol). Otherwise 4NT over our notrump is quantitative. */
@@ -168,6 +222,10 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
       if (balancing) range(Math.max(0, sh.min - 3), sh.max - 3);
     };
     if (e.call === 'X') {
+      if (isNegativeX(all, e)) {
+        atLeast(bidsBefore[bidsBefore.length - 1].call[0] === '1' ? 6 : 8);
+        negativeSuits(all, e).forEach((s) => suit(s, 4));
+      }
       if (isTakeoutX(all, e)) {
         atLeast(12);
         lighter();
@@ -176,6 +234,26 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
       continue;
     }
     if (!b) continue;
+    // Michaels or the Unusual 2NT: five cards in each of two suits
+    const two = twoSuiter(all, e);
+    if (two) {
+      range(8, 16);
+      two.forEach((s) => suit(s, 5));
+      continue;
+    }
+    // Stayman, transfers and their answers over our 2NT say little about strength beyond the 2NT itself
+    const ladder = strongNT(all, sideOf(seat), acol);
+    if (ladder && e.i > ladder.base.i) {
+      const mineAfter = myBids.filter((x) => x.i > ladder.base.i).length;
+      const opener = ladder.base.seat === seat;
+      if (!opener && mineAfter === 0) {
+        if (b.level === 3 && (b.strain === 'D' || b.strain === 'H')) suit(b.strain === 'D' ? 'H' : 'S', 5);
+        else atLeast(Math.max(0, 25 - ladder.min));
+        if (b.level === 3 && b.strain === 'C') sh.asked = true;
+      } else if (opener && mineAfter === 0 && partnerBids[partnerBids.length - 1]?.call === '3C' && (b.strain === 'H' || b.strain === 'S')) suit(b.strain, 4);
+      else if (!opener && b.level === 4 && (b.strain === 'H' || b.strain === 'S')) suit(b.strain, Math.max(4, sh.len[b.strain] + 1));
+      continue;
+    }
     // answering partner's takeout double: forced to bid, so a cheapest-level suit shows 0-8
     const px = partnerActs.length === 1 && isTakeoutX(all, partnerActs[0]) ? partnerActs[0] : null;
     if (px && !myBids.length) {
@@ -188,10 +266,11 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
       } else if (oppStrains.includes(b.strain)) atLeast(12); // cuebid
       else {
         suit(b.strain, 4);
-        if (b.level >= GAME[b.strain]) atLeast(10);
-        else if (free) range(6, 10);
-        else if (b.level > cheapestLevel(before, b.strain)) range(9, 11);
-        else range(0, 8);
+        const jumped = b.level > cheapestLevel(before, b.strain);
+        if (free) range(6, 10);
+        else if (!jumped) range(0, 8); // forced, even when the cheapest level is already game
+        else if (b.level >= GAME[b.strain]) atLeast(10);
+        else range(9, 11);
       }
       continue;
     }
@@ -234,7 +313,10 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
         else if (b.strain === 'NT') {
           sh.nt = true;
           atLeast((b.level === 2 ? 8 : b.level === 3 ? 10 : 16) + off);
-        } else atLeast(10 + off);
+        } else {
+          atLeast(10 + off);
+          suit(b.strain as Suit, 5);
+        }
         continue;
       }
       if (pFirst.level === 2 && pFirst.strain === 'C') continue; // 2D waiting
@@ -254,7 +336,13 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
         } else atLeast(b.level === 1 ? 6 : 13);
       } else {
         atLeast(b.level === 1 ? 6 : acol ? 9 : 10);
-        if (b.level > cheapestLevel(before, b.strain)) atLeast(17); // strong jump shift
+        // a strong jump shift needs an unpassed hand and a quiet auction; otherwise a jump is just a long suit
+        const passedHand = before.some((x) => x.seat === seat && x.i < firstBid.i);
+        if (b.level > cheapestLevel(before, b.strain) && !passedHand && !oppStrains.length) atLeast(17);
+        else if (b.level > cheapestLevel(before, b.strain)) {
+          suit(b.strain, 6);
+          range(6, 10);
+        }
         suit(b.strain, 4);
       }
       continue;
@@ -306,6 +394,12 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
     if (firstBid.seat === seat && myBids.length === 1 && pLast && !oppBid) {
       const o = parseBid(firstBid.call)!;
       const pl = parseBid(pLast.call)!;
+      // answers to Jacoby 2NT: 3M 18+, 3NT 15-17, 4M a minimum, and a new suit at the three level shows shortness there
+      if (!acol && o.level === 1 && MAJOR(o.strain) && pLast.call === '2NT' && partnerBids.length === 1) {
+        if (b.strain === o.strain) b.level === 3 ? atLeast(18) : atMost(14);
+        else if (b.strain === 'NT') range(15, 17);
+        continue;
+      }
       // 1x - 1NT - 3x: a jump in opener's own suit shows 16-18, as it does after a new suit
       if (o.level === 1 && o.strain !== 'NT' && pl.level === 1 && pl.strain === 'NT' && b.strain === o.strain && b.level === 3) {
         suit(o.strain, 6);
@@ -366,7 +460,9 @@ function respondToMinor(hand: Hand, minor: 'C' | 'D', system: BiddingSystem = 's
   // Acol: 1NT 6-9, raises 6-9 and 10-12, 2NT 10-12
   const low = system === 'acol' ? 9 : 10;
   if (p < 6) return 'P';
-  if (L.H >= 4 || L.S >= 4) return L.S > L.H ? '1S' : '1H';
+  // longer diamonds first when the hand is strong enough to bid twice; otherwise majors up the line (spades first with five-five)
+  if (minor === 'C' && p >= 12 && L.D >= 5 && L.D > Math.max(L.H, L.S)) return '1D';
+  if (L.H >= 4 || L.S >= 4) return L.S > L.H || (L.S >= 5 && L.S === L.H) ? '1S' : '1H';
   if (minor === 'C' && L.D >= 4) return '1D';
   // game values with clubs over 1D: a forcing new suit rather than a limit raise
   if (p >= 13 && minor === 'D' && L.C >= 4) return '2C';
@@ -408,8 +504,15 @@ function compete(hand: Hand, a: Auction, open: Bid): Call {
     if (d !== 'P') return d;
     // too strong to pass: double first, bid again later
     if (p >= 17) return 'X';
-    // two five-card suits: overcall the higher one
+    // two five-card suits: Michaels or the Unusual 2NT when the suits fit, otherwise overcall the higher one
     const two = SUITS.filter((s) => s !== open.strain && L[s] >= 5);
+    if (two.length >= 2 && !balancing && p >= 8) {
+      const has = (x: Suit[]) => x.every((s) => two.includes(s));
+      const lowest = (['C', 'D', 'H'] as Suit[]).filter((s) => s !== open.strain).slice(0, 2);
+      const other: Suit = open.strain === 'H' ? 'S' : 'H';
+      if (MAJOR(open.strain) ? two.includes(other) : has(['S', 'H'])) return `2${open.strain}`;
+      if (has(lowest)) return '2NT';
+    }
     if (two.length >= 2 && p >= 10) return `${levelOver(open)(two[0])}${two[0]}`;
     return 'P';
   }
@@ -429,6 +532,246 @@ function compete(hand: Hand, a: Auction, open: Bid): Call {
   if (s && p >= need - 1 && (level(s) === open.level || L[s] >= 6)) return `${level(s)}${s}`;
   if (p >= need + 3 && short) return 'X';
   return 'P';
+}
+
+/**
+ * They opened and responded (1x - pass - 1y, a raise, or 1NT) and our side has been silent:
+ * a takeout double with support for the unbid suits, or a good long suit. Stays out above the two level.
+ */
+function competeLate(hand: Hand, a: Auction): Call {
+  const bids = entries(a).filter((e) => parseBid(e.call));
+  const lb = lastBid(a)!;
+  if (bids.length !== 2 || lb.level > 2 || parseBid(bids[0].call)!.level !== 1 || a.calls.some((c) => c === 'X' || c === 'XX')) return 'P';
+  const p = hcp(hand);
+  const L = lengths(hand);
+  const theirs = SUITS.filter((s) => bids.some((e) => parseBid(e.call)!.strain === s));
+  const unbid = SUITS.filter((s) => !theirs.includes(s));
+  const level = levelOver(lb);
+  const s = unbid.filter((x) => L[x] >= 5 && goodSuit(hand, x)).sort((x, y) => L[y] - L[x])[0];
+  if (s && ((level(s) === 1 && p >= 8) || (level(s) === 2 && p >= 11 && (L[s] >= 6 || p >= 13)))) return `${level(s)}${s}`;
+  const shape = unbid.every((x) => L[x] >= (unbid.length === 2 ? 4 : 3)) && theirs.every((x) => L[x] <= (theirs.length === 2 ? 3 : 2));
+  if (lb.strain !== 'NT' && shape && p >= (lb.level === 1 ? 12 : 13)) return 'X';
+  return 'P';
+}
+
+/** Partner showed two suits (Michaels or the Unusual 2NT): choose between them. With no liking for the major, 3C asks for the minor. */
+function advanceTwoSuiter(hand: Hand, a: Auction, suits: Suit[], legal: Call[]): Call {
+  const L = lengths(hand);
+  const level = levelOver(lastBid(a)!);
+  const take = (c: Call) => (legal.includes(c) ? c : 'P');
+  if (suits.length === 1) {
+    // the other major and an unnamed minor
+    const m = suits[0];
+    if (L[m] >= 3 || (L[m] === 2 && L.C <= 3 && L.D <= 3)) return take(bidOf(L[m] >= 3 && supportPoints(hand, m) >= 14 ? Math.max(4, level(m)) : level(m), m));
+    return take(bidOf(level('C'), 'C'));
+  }
+  const s = [...suits].sort((x, y) => L[y] - L[x] || Number(MAJOR(y)) - Number(MAJOR(x)) || SUITS.indexOf(y) - SUITS.indexOf(x))[0];
+  const game = MAJOR(s) && L[s] >= 3 && supportPoints(hand, s) >= 14;
+  return take(bidOf(game ? Math.max(4, level(s)) : level(s), s));
+}
+
+/** Partner's negative double, RHO passed: opener must answer. A four-card major partner showed, notrump with their suit stopped, or a suit of our own. */
+function answerNegativeX(hand: Hand, a: Auction, mine: Suit, shown: Suit[], theirs: Suit, legal: Call[]): Call {
+  const p = hcp(hand);
+  const L = lengths(hand);
+  const level = levelOver(lastBid(a)!);
+  const take = (l: number, s: Strain) => (legal.includes(bidOf(l, s)) ? bidOf(l, s) : null);
+  const fit = shown.filter((s) => s !== mine && L[s] >= 4).sort((x, y) => L[y] - L[x])[0];
+  if (fit) {
+    const c = take(p >= 19 ? Math.max(GAME[fit], level(fit)) : p >= 16 ? level(fit) + 1 : level(fit), fit) ?? take(level(fit), fit);
+    if (c) return c;
+  }
+  if (isBalanced(hand) && hasStopper(hand, theirs)) {
+    const c = p >= 18 ? take(Math.max(2, level('NT')) + (level('NT') === 1 ? 0 : 0), 'NT') ?? take(3, 'NT') : take(level('NT'), 'NT');
+    if (c && (p >= 18 || level('NT') <= 2)) return c;
+  }
+  if (L[mine] >= 6) return take(p >= 16 ? level(mine) + 1 : level(mine), mine) ?? 'P';
+  const second = SUITS.filter((s) => s !== mine && s !== theirs && L[s] >= 4 && (level(s) <= 2 && (rank({ level: level(s), strain: s }) < rank({ level: 2, strain: mine }) || p >= 16)))[0];
+  if (second) return take(level(second), second) ?? 'P';
+  if (L[mine] >= 5) return take(level(mine), mine) ?? 'P';
+  if (hasStopper(hand, theirs)) return take(level('NT'), 'NT') ?? 'P';
+  const best = shown.filter((s) => s !== mine).sort((x, y) => L[y] - L[x])[0] ?? mine;
+  return take(level(best), best) ?? take(level(mine), mine) ?? 'P';
+}
+
+/**
+ * Stayman and transfers over our 2NT (opened, or rebid after 2C - 2D). Null when this isn't such an auction.
+ * `min` is what the 2NT promised, so game needs 25 - min and slam 33 - min from the other hand.
+ */
+function overStrongNT(hand: Hand, all: Entry[], seat: Seat, legal: Call[], acol: boolean): Call | null {
+  const ctx = strongNT(all, sideOf(seat), acol);
+  if (!ctx) return null;
+  const seq = all.filter((x) => x.i > ctx.base.i && x.call !== 'P');
+  const p = hcp(hand);
+  const L = lengths(hand);
+  const take = (c: Call) => (legal.includes(c) ? c : 'P');
+  const game = ctx.min === 20 ? (acol ? 4 : 5) : 25 - ctx.min;
+  const slam = 33 - ctx.min;
+  const flat = Object.values(L).sort().join('') === '3334';
+  if (ctx.base.seat !== seat) {
+    // responder
+    if (seq.length === 0) {
+      const five = L.S >= 5 && L.S >= L.H ? 'S' : L.H >= 5 ? 'H' : null;
+      if (five) return take(five === 'S' ? '3H' : '3D');
+      if (p >= game && (L.S === 4 || L.H === 4) && !flat) return take('3C');
+      if (p >= slam) return take('6NT');
+      if (p >= slam - 2) return take('4NT');
+      return p >= game ? take('3NT') : 'P';
+    }
+    if (seq.length === 2) {
+      const mine = seq[0].call;
+      const reply = parseBid(seq[1].call)!.strain;
+      if (mine === '3D' || mine === '3H') {
+        const m: Suit = mine === '3D' ? 'H' : 'S';
+        if (p < game) return 'P';
+        if (L[m] >= 6) return take(p >= slam - 1 ? '4NT' : `4${m}`);
+        return take(p >= slam ? '6NT' : '3NT');
+      }
+      if (mine === '3C') {
+        if (reply !== 'NT' && reply !== 'D' && L[reply] >= 4) return take(p >= slam - 1 ? '4NT' : `4${reply}`);
+        return take(p >= slam ? '6NT' : '3NT');
+      }
+    }
+    return 'P';
+  }
+  // the 2NT bidder
+  if (seq.length === 1) {
+    const c = seq[0].call;
+    if (c === '3C') return take(L.H >= 4 ? '3H' : L.S >= 4 ? '3S' : '3D');
+    if (c === '3D') return take('3H');
+    if (c === '3H') return take('3S');
+    if (c === '4NT') return hcp(hand) > ctx.min ? take('6NT') : 'P';
+    return 'P';
+  }
+  if (seq.length === 3 && seq[2].call === '3NT') {
+    const first = seq[0].call;
+    // a transfer then 3NT offers a choice: the major with three, else notrump
+    if (first === '3D' && L.H >= 3) return take('4H');
+    if (first === '3H' && L.S >= 3) return take('4S');
+    // Stayman then 3NT over our 3H: partner has four spades
+    if (first === '3C' && seq[1].call === '3H' && L.S >= 4) return take('4S');
+  }
+  return 'P';
+}
+
+/**
+ * Partner has bid two suits and the next hand passed: with more cards in the first, go back to it
+ * at the cheapest level rather than pass the second (a simple preference, promising nothing extra).
+ */
+function preference(hand: Hand, all: Entry[], seat: Seat, legal: Call[]): Call | null {
+  const n = all.length;
+  if (n < 2 || all[n - 1].call !== 'P') return null;
+  const pe = all[n - 2];
+  const pb = parseBid(pe.call);
+  if (!pb || pb.strain === 'NT' || pb.level > 2 || all.some((e) => sideOf(e.seat) !== sideOf(seat) && e.call !== 'P')) return null;
+  const pSuits = all.filter((e) => e.seat === pe.seat && parseBid(e.call) && parseBid(e.call)!.strain !== 'NT').map((e) => parseBid(e.call)!.strain as Suit);
+  if (pSuits.length !== 2 || pSuits[0] === pSuits[1] || all.some((e) => e.seat === seat && parseBid(e.call)?.strain === pSuits[0])) return null;
+  const L = lengths(hand);
+  if (L[pSuits[0]] <= L[pb.strain as Suit] || L[pb.strain as Suit] >= 4) return null;
+  const c = bidOf(levelOver(pb)(pSuits[0]), pSuits[0]);
+  return parseBid(c)!.level <= 2 && legal.includes(c) ? c : null;
+}
+
+/** Rough count of the tricks this hand takes on defense against their suit contract: [in all, in trumps]. */
+function defensiveTricks(hand: Hand, trump: Suit): [number, number] {
+  const L = lengths(hand);
+  let side = 0;
+  for (const s of SUITS) {
+    if (s === trump) continue;
+    const has = (r: number) => hand.some((c) => c.suit === s && c.rank === r);
+    let t = (has(ACE) ? 1 : 0) + (has(KING) && L[s] >= 2 ? (has(ACE) ? 1 : 0.5) : 0) + (has(KING) && has(KING - 1) && !has(ACE) ? 0.5 : 0);
+    if (L[s] >= 6) t = Math.min(t, 1);
+    side += t;
+  }
+  const ht = (r: number, need: number) => (hand.some((c) => c.suit === trump && c.rank === r) && L[trump] >= need ? 1 : 0);
+  const trumps = ht(ACE, 1) + ht(KING, 2) + ht(KING - 1, 3) + ht(KING - 2, 4) + (L[trump] >= 5 ? 0.5 * (L[trump] - 4) : 0);
+  return [side + trumps, trumps];
+}
+
+/** Double their contract for penalty: our side has bid (so the double is not for takeout) and they look to be going down. */
+function penaltyDouble(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: BiddingSystem): boolean {
+  if (!legal.includes('X')) return false;
+  const lb = lastBid(a)!;
+  const tried = entries({ dealer: a.dealer, calls: [...a.calls, 'X'] });
+  if (!isPenaltyX(tried, tried[tried.length - 1])) return false;
+  const ps = shownBy(a, partnerOf(seat), system);
+  const mine = hcp(hand);
+  if (lb.strain === 'NT') return lb.level <= 3 ? mine + ps.min >= (lb.level === 1 ? 22 : 24) && mine >= 9 : mine + ps.min >= 22;
+  const [tricks, trumps] = defensiveTricks(hand, lb.strain);
+  const need = 8 - lb.level;
+  if (tricks + Math.min(3, ps.min / 6) >= need + 1 && trumps >= (lb.level <= 3 ? 2 : lb.level === 4 ? 1 : 0)) return true;
+  // the balance of the points is ours and they have climbed high: double on values
+  if (lb.level >= 4) return mine + ps.min >= 24 && tricks >= 2;
+  return lb.level === 3 && mine + ps.min >= 26 && trumps >= 1.5;
+}
+
+/**
+ * Must this player bid? Partner's last call was forcing and the next hand passed:
+ * a strong 2C auction below game, a new suit by an unpassed responder, opener's reverse or jump shift,
+ * a cuebid of their suit, a two-suited overcall, or any call below game after Jacoby 2NT.
+ */
+function mustBid(a: Auction, seat: Seat, system: BiddingSystem): boolean {
+  const all = entries(a);
+  const n = all.length;
+  if (n < 2 || all[n - 1].call !== 'P') return false;
+  const pe = all[n - 2];
+  const pb = parseBid(pe.call);
+  if (!pb || pb.level >= GAME[pb.strain]) return false;
+  const side = sideOf(seat);
+  const partner = partnerOf(seat);
+  const bids = all.filter((e) => parseBid(e.call));
+  const ours = bids.filter((e) => sideOf(e.seat) === side);
+  const theirs = bids.filter((e) => sideOf(e.seat) !== side);
+  const opened = bids[0] === ours[0];
+  if (twoSuiter(all, pe)) return true;
+  if (pb.strain !== 'NT' && theirs.some((e) => parseBid(e.call)!.strain === pb.strain) && !ours.some((e) => e.i < pe.i && parseBid(e.call)!.strain === pb.strain)) return true; // a cuebid
+  if (!opened) return false;
+  if (ours[0].call === '2C') return !theirs.length || pb.strain !== 'NT';
+  if (system === 'standard' && (ours[0].call === '1H' || ours[0].call === '1S') && ours[1]?.call === '2NT' && !theirs.length) return true;
+  const o = parseBid(ours[0].call)!;
+  if (o.level !== 1 || o.strain === 'NT' || pb.strain === 'NT') return false;
+  const newSuit = !ours.some((e) => e.i < pe.i && parseBid(e.call)!.strain === pb.strain);
+  if (!newSuit) return false;
+  const myLast = [...ours].reverse().find((e) => e.seat === seat);
+  if (ours[0].seat === seat) {
+    // I opened: an unpassed responder's new suit is forcing, unless I have just limited my hand in notrump
+    const passedHand = all.some((e) => e.seat === partner && e.i < ours[0].i);
+    return !passedHand && pb.level <= 3 && !(myLast && parseBid(myLast.call)!.strain === 'NT');
+  }
+  // partner opened and now shows a second suit: forcing when it is a reverse or a jump
+  const mine = ours.filter((e) => e.seat === seat);
+  const pBids = ours.filter((e) => e.seat === partner);
+  if (pBids.length !== 2 || !mine.length || theirs.length) return false;
+  const before = all.slice(0, pe.i);
+  const jump = pb.level > cheapestLevel(before, pb.strain);
+  const reverse = pb.level === 2 && parseBid(mine[0].call)!.level === 1 && STRAIN_ORDER.indexOf(pb.strain) > STRAIN_ORDER.indexOf(o.strain);
+  return jump || reverse;
+}
+
+/** The cheapest sensible call when passing is not allowed: a known fit, a preference, a long suit of our own, or notrump. */
+function forcedCall(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: BiddingSystem): Call | null {
+  const all = entries(a);
+  const L = lengths(hand);
+  const partner = partnerOf(seat);
+  const ps = shownBy(a, partner, system);
+  const level = levelOver(lastBid(a)!);
+  const theirs = new Set(all.filter((e) => sideOf(e.seat) !== sideOf(seat) && parseBid(e.call) && !all.some((x) => x.i < e.i && sideOf(x.seat) === sideOf(seat) && parseBid(x.call)?.strain === parseBid(e.call)!.strain)).map((e) => parseBid(e.call)!.strain));
+  const pSuits = all.filter((e) => e.seat === partner && parseBid(e.call) && parseBid(e.call)!.strain !== 'NT').map((e) => parseBid(e.call)!.strain as Suit).filter((s) => !theirs.has(s) && ps.len[s] >= 3);
+  const mySuits = SUITS.filter((s) => !theirs.has(s)).sort((x, y) => L[y] - L[x]);
+  const stopped = [...theirs].every((x) => x === 'NT' || hasStopper(hand, x));
+  const order: Strain[] = [];
+  for (const s of [...SUITS].sort((x, y) => Number(MAJOR(y)) - Number(MAJOR(x)))) if (!theirs.has(s) && ps.len[s] >= 4 && L[s] + ps.len[s] >= 8) order.push(s);
+  if (L[mySuits[0]] >= 6) order.push(mySuits[0]);
+  for (const s of pSuits) if (L[s] >= 3) order.push(s);
+  if (stopped && isBalanced(hand)) order.push('NT');
+  if (L[mySuits[0]] >= 5) order.push(mySuits[0]);
+  if (pSuits.length) order.push([...pSuits].sort((x, y) => L[y] + ps.len[y] - L[x] - ps.len[x])[0]);
+  order.push('NT', mySuits[0]);
+  for (const s of order) {
+    const c = bidOf(level(s), s);
+    if (level(s) <= 7 && legal.includes(c)) return c;
+  }
+  return null;
 }
 
 /** Partner's takeout double, RHO passed: we must bid. Cheapest level 0-8, jump 9-11, game 12+. */
@@ -474,7 +817,9 @@ function blackwood(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: Bi
   const steps: Record<Suit, number> = { C: aces === 0 ? 4 : 0, D: 1, H: 2, S: 3 };
   const missing = 4 - aces - steps[r.strain as Suit];
   const ourSuits = all.filter((e) => e.i < ask.i && sideOf(e.seat) === sideOf(seat) && parseBid(e.call) && parseBid(e.call)!.strain !== 'NT');
-  const trump = parseBid(ourSuits[ourSuits.length - 1].call)!.strain;
+  // after Jacoby 2NT the trump suit is the opened major, whatever shortness was shown since
+  const jacoby = system === 'standard' && /^1[HS]$/.test(ourSuits[0].call) && all.find((e) => e.i > ourSuits[0].i && e.seat === partnerOf(ourSuits[0].seat) && e.call !== 'P')?.call === '2NT';
+  const trump = jacoby ? parseBid(ourSuits[0].call)!.strain : parseBid(ourSuits[ourSuits.length - 1].call)!.strain;
   if (missing >= 2 && r.strain === trump) return 'P';
   const l = Math.max(missing >= 2 ? 5 : 6, levelOver(lastBid(a)!)(trump));
   return take(bidOf(Math.min(l, 7), trump));
@@ -512,11 +857,23 @@ function openerRebid(hand: Hand, x: Suit, y: Suit, legal: Call[]): Call | null {
   const take = (level: number, s: Strain) => (legal.includes(bidOf(level, s)) ? bidOf(level, s) : null);
   const level = levelOver({ level: 1, strain: y });
   if (MAJOR(y) && L[y] >= 4) return null;
-  if (isBalanced(hand)) return p >= 18 && p <= 19 ? take(2, 'NT') : null;
-  if (p < 15) return null;
+  if (isBalanced(hand)) {
+    if (p >= 18 && p <= 19) return take(2, 'NT');
+    // a minimum with four spades shows them at the one level rather than hiding them in 1NT
+    return p <= 14 && y === 'H' && L.S >= 4 ? take(1, 'S') : null;
+  }
   // a second suit: the longest, then the higher-ranking
   const seconds = SUITS.filter((s) => s !== x && s !== y && L[s] >= 4).sort((s, t) => L[t] - L[s]);
-  if (p >= 19) return seconds.length && level(seconds[0]) <= 2 ? take(level(seconds[0]) + 1, seconds[0]) : null;
+  if (p >= 19) {
+    if (seconds.length && level(seconds[0]) <= 2) return take(level(seconds[0]) + 1, seconds[0]);
+    // one long suit and game values: game in a six-card major, 3NT with the unbid suits held, else the jump rebid
+    if (L[x] >= 6) {
+      if (MAJOR(x)) return take(4, x);
+      if (SUITS.every((s) => s === x || s === y || hasStopper(hand, s))) return take(3, 'NT');
+      return take(level(x) + 1, x);
+    }
+    return null;
+  }
   if (L[x] >= 6 && p >= 16) return take(level(x) + 1, x);
   for (const s of seconds) {
     const reverse = level(s) === 2 && STRAIN_ORDER.indexOf(s) > STRAIN_ORDER.indexOf(x);
@@ -537,7 +894,8 @@ function place(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: Biddin
   // a free bid needs some values (passing partner's bid is always fine)
   if (myFirstCall && mine < 6) return 'P';
   // suits the opponents have bid are theirs, not ours (unless partner has bid it too)
-  const oppBids = all.filter((e) => sideOf(e.seat) !== sideOf(seat) && parseBid(e.call));
+  // (a cuebid of a suit we named first does not make it theirs)
+  const oppBids = all.filter((e) => sideOf(e.seat) !== sideOf(seat) && parseBid(e.call) && !all.some((x) => x.i < e.i && sideOf(x.seat) === sideOf(seat) && parseBid(x.call)?.strain === parseBid(e.call)!.strain));
   const theirs = new Set(oppBids.map((e) => parseBid(e.call)!.strain));
   // natural notrump needs their suits stopped: by me, or by partner's notrump bid made over them
   const partnerStops = (x: Strain) => {
@@ -560,7 +918,8 @@ function place(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: Biddin
   if (majors.length) strain = majors[0];
   else if (minors.length && !(total >= 25 && stopped && ntShape)) strain = minors[0];
   else if (minors.length) strain = 'NT';
-  else if (L[myLong] >= 6 && !ps.nt) strain = myLong;
+  // (a long minor with game values and their suits held plays in 3NT, the nearer game)
+  else if (L[myLong] >= 6 && !ps.nt && !(total >= 25 && !MAJOR(myLong) && ps.min > 0 && stopped && SUITS.every((x) => L[x] >= 1))) strain = myLong;
   else if ((ps.min > 0 || isBalanced(hand)) && stopped) strain = 'NT';
   else if (L[myLong] >= 5) strain = myLong;
   else {
@@ -571,6 +930,8 @@ function place(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: Biddin
     strain = back;
   }
   if (strain !== 'NT' && L[strain] <= ps.len[strain]) total += supportPoints(hand, strain) - mine; // dummy's shortness
+  // a ninth and tenth trump are worth a little when deciding whether to compete or invite, never enough for slam alone
+  if (strain !== 'NT' && fit(strain) >= 9 && total < 25) total += Math.min(2, fit(strain) - 8);
 
   const game = GAME[strain];
   const target = total >= 33 ? 6 : total >= (strain === 'C' || strain === 'D' ? 29 : 25) ? game : total >= 23 ? Math.min(3, game - 1) : strain === 'NT' ? 1 : 2;
@@ -591,13 +952,28 @@ function place(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: Biddin
     return 'P';
   }
   // with an agreed fit, invite by jumping to the three level, so partner bids game with a maximum
-  const level = target >= game || (strain !== 'NT' && fit(strain) >= 8) ? target : cheapest;
+  // (an invitation in notrump is a raise to 2NT, not the cheapest notrump bid)
+  const level = target >= game || (strain !== 'NT' && fit(strain) >= 8) || (strain === 'NT' && target === 2 && total >= 24) ? target : cheapest;
   const call = bidOf(level, strain);
   return legal.includes(call) ? call : 'P';
 }
 
 /** A robot's call: the system's openings and responses (Standard American by default, or Acol), then sensible placement. */
 export function robotCall(hand: Hand, a: Auction, system: BiddingSystem = 'standard'): Call {
+  const c = planCall(hand, a, system);
+  if (c !== 'P') return c;
+  const seat = toCall(a);
+  const legal = legalCalls(a);
+  const all = entries(a);
+  // Stayman and transfer auctions over 2NT run to their own script, passes included
+  if (strongNT(all, sideOf(seat), system === 'acol')) return c;
+  if (mustBid(a, seat, system)) return forcedCall(hand, a, seat, legal, system) ?? c;
+  const pref = preference(hand, all, seat, legal);
+  if (pref) return pref;
+  return lastBid(a) && sideOf(lastBid(a)!.seat) !== sideOf(seat) && penaltyDouble(hand, a, seat, legal, system) ? 'X' : c;
+}
+
+function planCall(hand: Hand, a: Auction, system: BiddingSystem): Call {
   const seat = toCall(a);
   const legal = legalCalls(a);
   const take = (c: Call) => (legal.includes(c) ? c : null);
@@ -609,7 +985,12 @@ export function robotCall(hand: Hand, a: Auction, system: BiddingSystem = 'stand
   const ourActions = all.filter((e) => sideOf(e.seat) === sideOf(seat) && e.call !== 'P');
   const bw = blackwood(hand, a, seat, legal, system);
   if (bw) return bw;
+  const nt = overStrongNT(hand, all, seat, legal, system === 'acol');
+  if (nt) return nt;
   if (myActions.length >= 4) return 'P';
+  // partner doubled them for penalty: leave it in
+  const n = all.length;
+  if (n >= 2 && all[n - 1].call === 'P' && isPenaltyX(all, all[n - 2])) return 'P';
 
   // nobody has bid: open (or pass)
   if (!opening) return take(openingBid(hand, system).call) ?? 'P';
@@ -617,8 +998,28 @@ export function robotCall(hand: Hand, a: Auction, system: BiddingSystem = 'stand
 
   // they opened and our side is silent: overcall, double, or pass (lighter in the pass-out seat)
   if (sideOf(opening.seat) !== sideOf(seat) && !ourActions.length) {
-    if (bids.length > 1) return 'P';
+    if (bids.length > 1) return take(competeLate(hand, a)) ?? 'P';
     return take(compete(hand, a, open)) ?? 'P';
+  }
+
+  // partner's Michaels cuebid or Unusual 2NT: choose one of the suits
+  const pOnly = all.filter((e) => e.seat === partner && e.call !== 'P');
+  const pTwo = pOnly.length === 1 ? twoSuiter(all, pOnly[0]) : null;
+  if (pTwo && !myActions.length) {
+    if (all.some((e) => e.seat === seat && e.i > pOnly[0].i)) return 'P'; // I declined once already
+    if (all[all.length - 1].call === 'P') return advanceTwoSuiter(hand, a, pTwo, legal);
+    // they bid over it: compete only with a real fit
+    const L = lengths(hand);
+    const s = pTwo.filter((x) => L[x] >= 3).sort((x, y) => L[y] - L[x])[0];
+    const lv = s ? levelOver(lastBid(a)!)(s) : 9;
+    return s && lv <= 3 ? take(bidOf(lv, s)) ?? 'P' : 'P';
+  }
+  // my own two-suiter: partner has chosen. Over a 3C that asked for my minor, pass with clubs or correct to diamonds
+  if (myActions.length === 1 && twoSuiter(all, myActions[0])) {
+    const shown = twoSuiter(all, myActions[0])!;
+    const pb = pOnly.length === 1 ? pOnly[0].call : '';
+    if (shown.length === 1 && pb === '3C' && lengths(hand).D > lengths(hand).C) return take('3D') ?? 'P';
+    return 'P';
   }
 
   // partner's takeout double and RHO passed: a forced response
@@ -650,11 +1051,34 @@ export function robotCall(hand: Hand, a: Auction, system: BiddingSystem = 'stand
       else if (open.level === 1 && MAJOR(open.strain)) c = respondToMajor(hand, open.strain, system).call;
       else if (open.level === 1) c = respondToMinor(hand, open.strain as 'C' | 'D', system);
       else if (open.level === 2 && open.strain === 'C') c = '2D';
-      else if (open.level === 2 && open.strain === 'NT') c = hcp(hand) >= (system === 'acol' ? 4 : 5) ? '3NT' : 'P';
       else c = place(hand, a, seat, legal, system);
       return take(c) ?? 'P';
     }
+    // they overcalled a suit: a negative double shows the unbid major(s) without the strength or length to bid one
+    const over = bids.length === 2 ? bids[1] : null;
+    const tried = entries({ dealer: a.dealer, calls: [...a.calls, 'X'] });
+    if (over && legal.includes('X') && isNegativeX(tried, tried[tried.length - 1])) {
+      const L = lengths(hand);
+      const p = hcp(hand);
+      const ov = parseBid(over.call)!;
+      const o = open.strain as Suit;
+      const want = negativeSuits(tried, tried[tried.length - 1]);
+      const lv = levelOver(ov);
+      const majorsUnbid = want.every((s) => MAJOR(s));
+      const shape = majorsUnbid ? (want.length === 2 && ov.level === 1 ? want.every((s) => L[s] >= 4) : want.some((s) => L[s] >= 4)) : want.every((s) => L[s] >= 4);
+      // a five-card major we are strong enough to bid ourselves is bid, not doubled
+      const canBid = want.some((s) => L[s] >= 5 && (lv(s) === 1 || p >= 10));
+      const raise = MAJOR(o) && L[o] >= 3;
+      if (shape && !canBid && !raise && p >= (ov.level === 1 ? 6 : 8)) return 'X';
+    }
     return place(hand, a, seat, legal, system);
+  }
+
+  // partner's negative double of their overcall: I opened and must answer
+  if (opening.seat === seat && myActions.length === 1 && all.length >= 2 && all[all.length - 1].call === 'P' && isNegativeX(all, all[all.length - 2])) {
+    const x = all[all.length - 2];
+    const theirs = parseBid(bids[1].call)!.strain as Suit;
+    return answerNegativeX(hand, a, open.strain as Suit, negativeSuits(all, x), theirs, legal);
   }
 
   // I opened: answer partner's conventions
@@ -670,6 +1094,15 @@ export function robotCall(hand: Hand, a: Auction, system: BiddingSystem = 'stand
       if (pc.strain === 'C') return take(L.H >= 4 ? '2H' : L.S >= 4 ? '2S' : '2D') ?? 'P';
     }
     if (pc && quiet && open.level === 2 && open.strain === 'C' && pc.level === 2 && pc.strain === 'D') return take(rebidAfter2C(hand)) ?? 'P';
+    // Jacoby 2NT: shortness first, then strength (3M 18+, 3NT 15-17, 4M a minimum)
+    // (with slam values opposite the 13 partner promised, go straight to asking for aces)
+    if (system === 'standard' && pc && quiet && bids.length === 2 && open.level === 1 && MAJOR(open.strain) && pBid!.call === '2NT' && hcp(hand) < 19) {
+      const L = lengths(hand);
+      const p = hcp(hand);
+      const short = SUITS.filter((s) => s !== open.strain && L[s] <= 1).sort((x, y) => L[x] - L[y])[0];
+      const c = short ? `3${short}` : p >= 18 ? `3${open.strain}` : p >= 15 ? '3NT' : `4${open.strain}`;
+      if (take(c)) return c;
+    }
     // Acol: a balanced 15-19 opened a suit to rebid notrump (1NT 15-17, 2NT 17-18, 3NT 19)
     if (system === 'acol' && pc && quiet && open.level === 1 && open.strain !== 'NT' && pc.level === 1 && pc.strain !== 'NT' && pc.strain !== open.strain) {
       const r = acolNotrumpRebid(hand, pc.strain as Suit);
@@ -701,4 +1134,73 @@ export function robotsBid(a: Auction, hands: Record<Seat, Hand>, humans: Seat[],
   let cur = a;
   while (!auctionOver(cur) && !humans.includes(toCall(cur))) cur = { ...cur, calls: [...cur.calls, robotCall(hands[toCall(cur)], cur, system)] };
   return cur;
+}
+
+// ---------------------------------------------------------------- what a call means
+
+/**
+ * What call number `i` of the auction says, in a sentence or two: the convention's name when it is one,
+ * then the points and suit lengths it shows. This is the same reading the robots make of each other's calls.
+ */
+export function meaningOf(a: Auction, i: number, system: BiddingSystem = 'standard'): string {
+  const upTo = (n: number): Auction => ({ dealer: a.dealer, calls: a.calls.slice(0, n) });
+  const all = entries(upTo(i + 1));
+  const e = all[i];
+  if (e.call === 'P') return t('mean.pass');
+  if (e.call === 'XX') return t('mean.redouble');
+  const seat = e.seat;
+  const side = sideOf(seat);
+  const partner = partnerOf(seat);
+  const was = shownBy(upTo(i), seat, system);
+  const now = shownBy(upTo(i + 1), seat, system);
+  const b = parseBid(e.call);
+  let label = '';
+  // artificial: the strain named says nothing about that suit (or about a balanced hand)
+  let artificial = false;
+  const name = (k: Key, vars?: Record<string, string | number>) => {
+    label = t(k, vars);
+    artificial = true;
+  };
+  if (!b) label = t(isTakeoutX(all, e) ? 'mean.takeout' : isNegativeX(all, e) ? 'mean.negative' : 'mean.penalty');
+  else {
+    const prior = all.slice(0, i);
+    const bids = prior.filter((x) => parseBid(x.call));
+    const ours = prior.filter((x) => sideOf(x.seat) === side && x.call !== 'P');
+    const mine = ours.filter((x) => x.seat === seat);
+    const theirs = ours.filter((x) => x.seat === partner);
+    const quiet = prior.every((x) => sideOf(x.seat) === side || x.call === 'P');
+    const pLast = theirs[theirs.length - 1];
+    const strong = strongNT(prior, side, system === 'acol');
+    const base = strong?.base ?? (ours[0]?.call === '1NT' && bids[0] === ours[0] && quiet ? ours[0] : null);
+    const seq = base ? ours.filter((x) => x.i > base.i) : [];
+    const lvl = base ? parseBid(base.call)!.level + 1 : 0;
+    const first = seq[0] ? parseBid(seq[0].call) : null;
+    if (twoSuiter(all, e)) name(b.strain === 'NT' ? 'mean.unusual' : 'mean.michaels');
+    else if (isBlackwood(all, e, system)) name('mean.blackwood');
+    else if (pLast && isBlackwood(prior, pLast, system) && b.level === 5 && b.strain !== 'NT' && !prior.some((x) => x.i > pLast.i && x.call !== 'P')) name(`mean.aces.${'CDHS'.indexOf(b.strain)}` as Key);
+    else if (!bids.length && e.call === '2C') name('mean.strong2c');
+    else if (!bids.length && b.strain !== 'NT' && b.level === 2) label = t('mean.weakTwo');
+    else if (!bids.length && b.strain !== 'NT' && b.level >= 3) label = t('mean.preempt');
+    else if (theirs[0]?.call === '2C' && bids[0] === theirs[0] && !mine.length && e.call === '2D' && quiet) name('mean.waiting');
+    else if (base && base.seat !== seat && seq.length === 0 && b.level === lvl && b.strain === 'C') name('mean.stayman');
+    else if (base && base.seat !== seat && seq.length === 0 && b.level === lvl && (b.strain === 'D' || b.strain === 'H')) name('mean.transfer', { suit: suitWord(b.strain === 'D' ? 'H' : 'S') });
+    else if (base && base.seat !== seat && seq.length === 0 && e.call === '2S') name('mean.puppet');
+    else if (base && base.seat === seat && seq.length === 1 && first?.level === lvl && first.strain === 'C' && b.strain === 'D') name('mean.staymanNo');
+    else if (base && base.seat === seat && seq.length === 1 && first?.level === lvl && first.strain !== 'C' && first.strain !== 'NT') name('mean.complete');
+    else if (system === 'standard' && quiet && theirs.length === 1 && bids[0] === theirs[0] && /^1[HS]$/.test(theirs[0].call) && !mine.length && e.call === '2NT') name('mean.jacoby');
+    else if (system === 'standard' && quiet && mine.length === 1 && bids[0] === mine[0] && /^1[HS]$/.test(mine[0].call) && theirs.length === 1 && pLast.call === '2NT' && b.level === 3 && b.strain !== 'NT' && b.strain !== mine[0].call[1])
+      name('mean.shortness', { suit: suitWord(b.strain) });
+    else if (b.strain !== 'NT' && bids.some((x) => sideOf(x.seat) !== side && parseBid(x.call)!.strain === b.strain) && !ours.some((x) => parseBid(x.call)?.strain === b.strain)) name('mean.cue');
+  }
+  const parts: string[] = [];
+  if (now.min !== was.min || now.max !== was.max) {
+    if (now.max >= 30) now.min > 0 && parts.push(t('mean.atLeast', { lo: now.min }));
+    else if (now.min <= 0) parts.push(t('mean.atMost', { hi: now.max }));
+    else parts.push(now.min === now.max ? t('mean.exactly', { lo: now.min }) : t('mean.range', { lo: now.min, hi: now.max }));
+  }
+  for (const s of SUITS) if (now.len[s] > was.len[s] && now.len[s] >= 3 && !(artificial && b?.strain === s)) parts.push(t('mean.len', { n: now.len[s], suit: suitWord(s) }));
+  if (now.nt && !was.nt && !artificial) parts.push(t('mean.balanced'));
+  const detail = parts.length ? parts.join(', ') + '.' : '';
+  if (!label && !detail) return t('mean.natural');
+  return [label, detail ? detail[0].toUpperCase() + detail.slice(1) : ''].filter(Boolean).join(' ');
 }

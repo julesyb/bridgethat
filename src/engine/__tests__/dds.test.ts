@@ -1,6 +1,6 @@
-import { makeRng, shuffle, fullDeck, sortHand, nextSeat, sideOf, type Card, type Seat, type Suit } from '../cards';
+import { makeRng, shuffle, fullDeck, sortHand, nextSeat, sideOf, dealHands, type Card, type Seat, type Suit } from '../cards';
 import { ddTricks } from '../dds';
-import { beats } from '../play';
+import { beats, newPlay, playCard, botCard, legalCards } from '../play';
 
 /** Plain minimax, no pruning: slow but obviously correct. */
 function brute(hands: Record<Seat, Card[]>, trump: Suit | null, decl: Seat, turn: Seat, trick: { seat: Seat; card: Card }[]): number {
@@ -37,5 +37,28 @@ describe('double-dummy solver', () => {
       checked++;
     }
     expect(checked).toBe(300);
+  });
+
+  it('agrees with itself one card deeper: the value of a position is the best value its moves lead to', () => {
+    const rng = makeRng(7);
+    const strains = ['NT', 'S', 'H', 'D', 'C'] as const;
+    for (let i = 0; i < 60; i++) {
+      let st = newPlay(dealHands(rng), strains[i % 5], (['N', 'E', 'S', 'W'] as Seat[])[i % 4]);
+      // play down to five to eight cards each, sometimes stopping in the middle of a trick
+      while (st.tricks.length < 5 + (i % 4)) st = playCard(st, botCard(st));
+      for (let k = 0; k < i % 3; k++) st = playCard(st, botCard(st));
+      const declSide = sideOf(st.turn) === sideOf(st.declarer);
+      const values = legalCards(st.hands[st.turn], st.trick).map((c) => {
+        const next = playCard(st, c);
+        return next.declarerTricks - st.declarerTricks + ddTricks(next)!;
+      });
+      expect(ddTricks(st)).toBe(declSide ? Math.max(...values) : Math.min(...values));
+    }
+  });
+  it('solves a whole deal', () => {
+    const rng = makeRng(1);
+    dealHands(rng);
+    const tricks = ddTricks(newPlay(dealHands(rng), 'S', 'S'), 20_000_000);
+    expect(tricks).toBe(10);
   });
 });

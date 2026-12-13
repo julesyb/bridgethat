@@ -64,6 +64,8 @@ export function openingBid(hand: Hand, system: BiddingSystem = 'standard'): Advi
       if (L[s] === 6 && goodSuit(hand, s) && longest === 6 && !(s !== 'S' && L.S >= 4) && !(s !== 'H' && L.H >= 4))
         return { call: '2' + s, accept: [], reason: t('coach.open.weakTwo', { p, suit: suitWord(s, true), sym: sym(s) }) };
     }
+    // eight or more cards: too good a suit to pass, so preempt at the four level
+    for (const s of SUITS) if (L[s] >= 8) return { call: '4' + s, accept: ['3' + s], reason: '', ambiguous: true };
     for (const s of SUITS) {
       if (L[s] === 7 && goodSuit(hand, s))
         return { call: '3' + s, accept: [], reason: t('coach.open.preempt', { p, sym: sym(s) }) };
@@ -189,6 +191,11 @@ export function respondToMajor(hand: Hand, major: 'H' | 'S', system: BiddingSyst
       return { call: '2' + s, accept: [], reason: t('coach.maj.twoOverOne', { p, suit: suitWord(s, true), sym: sym(s) }) };
     }
   }
+  // 11+ with two equal suits to choose from, or none of four cards: still too strong for 1NT. Clubs with four-four, diamonds with five-five
+  if (p >= 11) {
+    const m: Suit = L.D >= 5 && L.D >= L.C ? 'D' : L.C >= L.D ? 'C' : 'D';
+    return { call: '2' + m, accept: [], reason: '', ambiguous: true };
+  }
   return { call: '1NT', accept: [], reason: '', ambiguous: true };
 }
 
@@ -257,6 +264,8 @@ function acolOpening(hand: Hand): Advice {
       if (p >= 6 && L[s] === 6 && goodSuit(hand, s) && longest === 6 && !(s !== 'S' && L.S >= 4) && !(s !== 'H' && L.H >= 4))
         return { call: '2' + s, accept: [], reason: t('coach.acol.weakTwo', { pts, suit: suitWord(s), sym: sym(s) }) };
     }
+    // eight or more cards: too good a suit to pass, so preempt at the four level
+    for (const s of SUITS) if (L[s] >= 8) return { call: '4' + s, accept: ['3' + s], reason: '', ambiguous: true };
     for (const s of SUITS) {
       if (L[s] === 7 && goodSuit(hand, s))
         return { call: '3' + s, accept: [], reason: t('coach.acol.preempt', { pts, suit: suitWord(s), sym: sym(s) }) };
