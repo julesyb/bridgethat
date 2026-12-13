@@ -364,7 +364,6 @@ function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepK
     <View style={{ gap: 12 }}>
       {center ? <View style={{ alignItems: 'center' }}>{center}</View> : null}
       <Coach title={sc.title} text={sc.coach} tone={sc.tone} />
-      {footer}
     </View>
   );
 
@@ -382,6 +381,7 @@ function TableStage({ stepKey, step, onRecord, onCue, onReady, footer }: { stepK
         bids={bids}
         center={roomy ? undefined : center}
         middle={roomy ? middle : undefined}
+        middleFooter={roomy ? footer : undefined}
         active={canTap ? 'S' : null}
         // your chip turns navy while the table waits for your card or call, as in the game
         turn={(sc.cardOk || sc.callOk) && state !== 'right' ? 'S' : null}

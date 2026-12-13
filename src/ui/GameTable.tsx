@@ -56,6 +56,8 @@ export interface GameTableProps {
    * chip instead of in the middle. While a trick is on the table the note floats above your hand instead.
    */
   middle?: ReactNode;
+  /** under the note, outside its scroll area, so a button like Continue is never cut off */
+  middleFooter?: ReactNode;
   /** lessons: a ring around a card in a hand (the card to find, or a wrong pick) */
   ringFor?: (seat: Seat, c: Card) => string | undefined;
 }
@@ -536,6 +538,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
           <ScrollView style={{ width: '100%', maxWidth: 480, flexGrow: 0 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
             {p.middle}
           </ScrollView>
+          {p.middleFooter ? <View style={{ width: '100%', maxWidth: 480, paddingTop: 12 }}>{p.middleFooter}</View> : null}
         </View>
       ) : null}
 
