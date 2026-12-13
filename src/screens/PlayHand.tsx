@@ -552,10 +552,9 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
             )}
             {/* best play's score, once the solver has it */}
             {!over && row?.best !== undefined && pts !== null ? (
-              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18 }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: row.best > pts ? c.inkSoft : c.ink }}>
-                  {row.best > 0 ? t('pts.perfectYou', { n: row.best }) : row.best < 0 ? t('pts.perfectThey', { n: -row.best }) : t('pts.perfectZero')} · {row.best > pts ? t('pts.underBest', { n: row.best - pts }) : row.best < pts ? t('pts.overBest', { n: pts - row.best }) : t('pts.sameBest')}
-                </Text>
+              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('pts.bestPossible')}</Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{row.best > 0 ? t('pts.youN', { n: row.best }) : row.best < 0 ? t('pts.themN', { n: -row.best }) : '0'}</Text>
               </View>
             ) : null}
             {/* the full sheet only once the round is over; until then just the running total */}
