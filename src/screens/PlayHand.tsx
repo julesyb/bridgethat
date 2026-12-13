@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
-import { font, radius, size, useTheme } from '../ui/theme';
+import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
+import { TableFrame } from '../ui/Felt';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { GameControls } from '../ui/GameControls';
@@ -149,7 +150,6 @@ function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () =>
 
 function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, declarerTricks: number) => void; onExit: () => void; onRestart: () => void }) {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
   const declarer: Seat = setup.declarer ?? 'S';
@@ -240,7 +240,15 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const showCounts = hints && !defending;
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
-  if (phase === 'debrief') return <FadeIn style={{ flex: 1 }}><Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} /></FadeIn>;
+  // the review keeps the full green board it always had
+  if (phase === 'debrief')
+    return (
+      <ThemeContext.Provider value={board}>
+        <FadeIn style={{ flex: 1, backgroundColor: board.bg }}>
+          <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} onBack={() => setPhase('done')} />
+        </FadeIn>
+      </ThemeContext.Provider>
+    );
 
   // against the computer your seat reads You, so you can find yourself at a glance
   const nameOf = (seat: Seat): string => (seat === 'S' ? t('seat.you') : seatName(seat));
@@ -248,34 +256,36 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
   const faceUp: Seat[] = [viewer, ...(declarer !== viewer && controller(declarer) === viewer ? [declarer] : []), ...(dummyDown ? [dummy] : [])];
 
-  return (
-    <View style={{ flex: 1, backgroundColor: c.table }}>
-      {/* top of the table: the contract in brackets, details as chips */}
-      <View style={{ backgroundColor: c.table }}>
-        <TableHeader
-          level={setup.level}
-          strain={setup.strain}
-          doubled={setup.doubled ?? 0}
-          by={nameOf(declarer)}
-          onExit={onExit}
-          score={p.showScore ? { we: session.we, they: session.they } : undefined}
-          chips={[
-            ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'done' ? 0 : 1)), of: CHICAGO_DEALS }) }] : []),
-            ...(setup.daily ? [{ text: t('play.today') }] : []),
-            ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
-            ...(p.showScore && phase === 'play'
-              ? [
-                  { text: t('play.tricksChip', { ns: defending ? st.defenderTricks : st.declarerTricks, ew: defending ? st.declarerTricks : st.defenderTricks }) },
-                ]
-              : []),
-          ]}
-          right={<GameControls />}
-        />
-        {showCounts ? <CountStrip count={count} /> : null}
-      </View>
+  const header = (column: boolean) => (
+    <TableHeader
+      column={column}
+      level={setup.level}
+      strain={setup.strain}
+      doubled={setup.doubled ?? 0}
+      by={nameOf(declarer)}
+      onExit={onExit}
+      score={p.showScore ? { we: session.we, they: session.they } : undefined}
+      chips={[
+        ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'done' ? 0 : 1)), of: CHICAGO_DEALS }) }] : []),
+        ...(setup.daily ? [{ text: t('play.today') }] : []),
+        ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
+        ...(p.showScore && phase === 'play'
+          ? [
+              { text: t('play.tricksChip', { ns: defending ? st.defenderTricks : st.declarerTricks, ew: defending ? st.declarerTricks : st.defenderTricks }) },
+            ]
+          : []),
+      ]}
+      right={<GameControls />}
+      below={showCounts ? <CountStrip count={count} column={column} /> : null}
+    />
+  );
 
-      <View style={{ flex: 1 }}>
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* the contract, score and details: beside the table on wide screens, above it on phones */}
+      <TableFrame side={header(true)} details={header(false)}>
         <GameTable
+          vignette
           trump={setup.strain}
           {...tableProps({
             st,
@@ -289,7 +299,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             legal,
             onPlay: play,
           })}
-          bottomInset={insets.bottom}
+          bottomInset={8}
           aboveHand={
             tipShown || claimable ? (
               <View style={{ width: '100%', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
@@ -301,7 +311,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
                     onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
                   />
                 ) : null}
-                {claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: c.surface }} /> : null}
+                {claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: '#FFFFFF' }} /> : null}
               </View>
             ) : null
           }
@@ -315,7 +325,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             </Text>
           }
         />
-      </View>
+      </TableFrame>
 
       {/* sheets over the table */}
       {phase === 'done' ? (
@@ -365,16 +375,16 @@ function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff
 }
 
 /** One quiet line of the counts a declarer keeps in their head. */
-function CountStrip({ count }: { count: LiveCount }) {
+function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
   const c = useTheme();
   const toGo = Math.max(0, count.need - count.won);
   const item = (label: string, v: string) => (
-    <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.tableInk }}>
-      {label} <Text style={{ fontFamily: font.bold }}>{v}</Text>
+    <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
+      {label} <Text style={{ fontFamily: font.bold, color: c.ink }}>{v}</Text>
     </Text>
   );
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, paddingBottom: 2 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: column ? 'flex-start' : 'center', gap: 16, paddingBottom: 2 }}>
       {/* just the two numbers that matter: tricks still needed, and trumps the defenders hold */}
       {item(toGo ? t('count.stillNeed') : t('play.made'), toGo ? String(toGo) : '\u2713')}
       {count.trumpsOut !== null ? item(t('count.trumpsOut'), String(count.trumpsOut)) : null}

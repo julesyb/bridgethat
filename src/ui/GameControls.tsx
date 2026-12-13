@@ -4,7 +4,7 @@
  */
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useLayout } from './layout';
-import { font, radius, size, useTheme } from './theme';
+import { font, onFill, onFillInk, radius, size, softFill, useTheme } from './theme';
 import { IconBulb, IconSound } from './icons';
 import { useProgress } from '../progress';
 import { cue } from './feedback';
@@ -17,7 +17,7 @@ export function GameControls() {
   const d = big ? 52 : 44;
   // on narrow phones the bulb stands alone so the contract in the middle has room
   const narrow = useWindowDimensions().width < 420;
-  const btn = (on: boolean) => ({ width: d, height: d, borderRadius: radius.chip, backgroundColor: on ? c.cardBack : 'rgba(255,255,255,0.55)', alignItems: 'center' as const, justifyContent: 'center' as const });
+  const btn = (on: boolean) => ({ width: d, height: d, borderRadius: radius.chip, backgroundColor: on ? onFill(c) : softFill(c), alignItems: 'center' as const, justifyContent: 'center' as const });
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <Pressable
@@ -25,10 +25,10 @@ export function GameControls() {
         accessibilityRole="switch"
         accessibilityState={{ checked: p.tips }}
         accessibilityLabel={p.tips ? t('common.hintsOn') : t('common.hintsOff')}
-        style={({ pressed }) => ({ height: d, borderRadius: radius.chip, backgroundColor: p.tips ? c.cardBack : 'rgba(255,255,255,0.55)', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: narrow ? 0 : 12, paddingRight: narrow ? 0 : 16, width: narrow ? d : undefined, justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
+        style={({ pressed }) => ({ height: d, borderRadius: radius.chip, backgroundColor: p.tips ? onFill(c) : softFill(c), flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: narrow ? 0 : 12, paddingRight: narrow ? 0 : 16, width: narrow ? d : undefined, justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
       >
-        <IconBulb color={p.tips ? '#FFFFFF' : c.ink} size={22} />
-        {narrow ? null : <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.tips ? '#FFFFFF' : c.ink }}>{t('common.hints')}</Text>}
+        <IconBulb color={p.tips ? onFillInk(c) : c.ink} size={22} />
+        {narrow ? null : <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.tips ? onFillInk(c) : c.ink }}>{t('common.hints')}</Text>}
       </Pressable>
       <Pressable
         onPress={() => {

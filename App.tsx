@@ -9,7 +9,7 @@ import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { GameMode } from './src/ui/GameMode';
 import { useLayout } from './src/ui/layout';
 import { useThemeColor } from './src/ui/themeColor';
-import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
+import { ThemeContext, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { deviceLang, setLang } from './src/i18n';
 import { applyContentLang } from './src/content/lang';
@@ -155,14 +155,14 @@ function Main() {
     if (overlay?.type === 'results') return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
     if (overlay?.type === 'play')
       return (
-        <GameMode>
+        <GameMode dark>
           <PlayHand initial={overlay.setup} level={overlay.level} coached={overlay.coached} resume={overlay.resume} onExit={() => { setOverlay(null); setPage('home'); }} />
         </GameMode>
       );
     if (overlay?.type === 'room')
       return (
-        <GameMode>
-          <Suspense fallback={<View style={{ flex: 1, backgroundColor: board.bg }} />}>
+        <GameMode dark>
+          <Suspense fallback={<View style={{ flex: 1, backgroundColor: dark.bg }} />}>
             <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} onExit={() => setOverlay(null)} />
           </Suspense>
         </GameMode>
@@ -175,7 +175,7 @@ function Main() {
   // every screen change fades in, so moving around never snaps or blinks
   if (screen)
     return (
-      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: overlay!.type === 'play' || overlay!.type === 'room' ? board.bg : c.bg }}>
+      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: overlay!.type === 'play' || overlay!.type === 'room' ? dark.bg : c.bg }}>
         {screen}
       </FadeIn>
     );

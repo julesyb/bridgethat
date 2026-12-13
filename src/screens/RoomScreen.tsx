@@ -5,12 +5,12 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
+import { TableFrame } from '../ui/Felt';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { shareOrCopy } from '../ui/share';
 import { SITE } from '../site';
@@ -286,6 +286,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   return (
     <RoomTable setup={setup} by={nameOf(declarer)} code={code} tricks={p.showScore ? `${t('side.NS')} ${ns}  ·  ${t('side.EW')} ${ew}` : undefined} onExit={onExit}>
       <GameTable
+        vignette
         trump={setup.strain}
         {...tableProps({
           st,
@@ -386,11 +387,12 @@ function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal
 
 function RoomTable({ setup, by, code, tricks, onExit, children }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2 }; by: string; code: string; tricks?: string; onExit: () => void; children: React.ReactNode }) {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
+  const header = (column: boolean) => <TableHeader column={column} level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel={t('room.leave')} chips={[{ text: t('room.table', { code }) }, ...(tricks ? [{ text: tricks }] : [])]} />;
   return (
-    <View style={{ flex: 1, backgroundColor: c.table }}>
-      <TableHeader level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel={t('room.leave')} chips={[{ text: t('room.table', { code }) }, ...(tricks ? [{ text: tricks }] : [])]} />
-      <View style={{ flex: 1, paddingBottom: insets.bottom }}>{children}</View>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <TableFrame side={header(true)} details={header(false)}>
+        {children}
+      </TableFrame>
     </View>
   );
 }

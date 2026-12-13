@@ -1,0 +1,71 @@
+/**
+ * The card table as a picture: green felt in a rounded panel on the dark game screen. Everything inside it takes
+ * the board's colours; everything around it the dark screen's.
+ */
+import type { ReactNode } from 'react';
+import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { board, ThemeContext } from './theme';
+import { useLayout } from './layout';
+
+export const FELT_RADIUS = 24;
+
+export function Felt({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <ThemeContext.Provider value={board}>
+      <View style={[{ flex: 1, borderRadius: FELT_RADIUS, overflow: 'hidden', backgroundColor: board.table }, style]}>
+        {/* the felt: lighter in the middle, darker towards the edges */}
+        <Svg pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+          <Defs>
+            <RadialGradient id="feltPanel" cx="50" cy="50" r="75" gradientUnits="userSpaceOnUse">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.14} />
+              <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
+              <Stop offset="1" stopColor="#000000" stopOpacity={0.26} />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill="url(#feltPanel)" />
+        </Svg>
+        {children}
+      </View>
+    </ThemeContext.Provider>
+  );
+}
+
+/** Tablets, desktops and phones held sideways put the details beside the table instead of above it. */
+export function useSideLayout() {
+  const { width, landscape, short } = useLayout();
+  return width >= 760 || (landscape && short);
+}
+
+/**
+ * The game screen: the table, and its details (contract, score, controls) beside it on wide screens or above it
+ * on phones. `children` is the table itself; it is put on the felt here.
+ */
+export function TableFrame({ side, details, children }: { side: ReactNode; details: ReactNode; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const { width, height } = useLayout();
+  const wide = useSideLayout();
+  if (wide)
+    return (
+      <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingLeft: insets.left + 16 }}>
+        {/* a real table's proportions: on a very wide screen it stays centred instead of pushing West and East to the edges */}
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: Math.round(height * 1.3) }}>
+            <Felt>{children}</Felt>
+          </View>
+        </View>
+        <ScrollView style={{ width: Math.min(380, Math.max(280, width * 0.3)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: 24, paddingRight: insets.right + 24, gap: 18 }}>
+          {side}
+        </ScrollView>
+      </View>
+    );
+  return (
+    <View style={{ flex: 1 }}>
+      {details}
+      <View style={{ flex: 1, paddingHorizontal: 8, paddingTop: 6, paddingBottom: insets.bottom + 8 }}>
+        <Felt>{children}</Felt>
+      </View>
+    </View>
+  );
+}

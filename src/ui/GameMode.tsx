@@ -1,14 +1,18 @@
-/** Wrap any game screen in this: it switches the colours to the green board so game mode is unmistakable. */
+/**
+ * Wrap any game screen in this: it switches the colours to the green board so game mode is unmistakable.
+ * `dark`: the dark game screen, with the table drawn as a felt panel on it (see Felt).
+ */
 import type { ReactNode } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { board, ThemeContext } from './theme';
+import { board, dark as darkPalette, ThemeContext } from './theme';
 import { useThemeColor } from './themeColor';
 
-export function GameMode({ children }: { children: ReactNode }) {
-  useThemeColor(board.bg);
+export function GameMode({ children, dark }: { children: ReactNode; dark?: boolean }) {
+  const pal = dark ? darkPalette : board;
+  useThemeColor(pal.bg);
   return (
-    <ThemeContext.Provider value={board}>
-      <StatusBar style="dark" />
+    <ThemeContext.Provider value={pal}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
       {children}
     </ThemeContext.Provider>
   );

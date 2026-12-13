@@ -1,7 +1,7 @@
 /** Bridge visuals: playing cards, hands, the auction and the bidding box. All styling from theme tokens. */
 import { useState } from 'react';
 import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
-import { font, radius, size, useTheme } from './theme';
+import { font, onFill, onFillInk, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
 import {
   type Card, type Suit, SUITS, SUIT_SYMBOL, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken } from '../engine/cards';
@@ -88,8 +88,8 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
               {/* every seat gets the same slots, so names, red lines and labels line up across the row */}
               <View style={{ height: large ? 34 : 22, justifyContent: 'center', paddingHorizontal: 2, borderBottomWidth: large ? 3 : 0, borderBottomColor: red ? c.heart : 'transparent' }}>
                 {large && seat === you ? (
-                  <View style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingHorizontal: 12, height: 26, justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>{t('seat.you')}</Text>
+                  <View style={{ backgroundColor: onFill(c), borderRadius: 999, paddingHorizontal: 12, height: 26, justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: onFillInk(c) }}>{t('seat.you')}</Text>
                   </View>
                 ) : (
                   <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === (you ?? 'S') ? c.ink : c.inkSoft }}>{names[seat]}</Text>

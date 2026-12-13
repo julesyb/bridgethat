@@ -264,6 +264,7 @@ export const en = {
   'friends.playingAs': 'Playing as {name}.',
   // lesson table
   'table.partner': 'Partner',
+  'table.contract': 'Contract',
   'table.opponent': 'Opponent',
   'table.won': 'won',
   // lesson player

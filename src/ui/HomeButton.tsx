@@ -4,7 +4,7 @@
  */
 import { Pressable, Text } from 'react-native';
 import { IconBack } from './icons';
-import { font, radius, size, useTheme } from './theme';
+import { font, radius, size, softFill, useTheme } from './theme';
 import { t } from '../i18n';
 
 export function HomeButton({ onPress, label = t('common.home'), compact }: { onPress: () => void; label?: string; compact?: boolean }) {
@@ -14,7 +14,7 @@ export function HomeButton({ onPress, label = t('common.home'), compact }: { onP
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({ height: 44, minWidth: 44, borderRadius: radius.chip, backgroundColor: 'rgba(255,255,255,0.55)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: compact ? 10 : 14, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ height: 44, minWidth: 44, borderRadius: radius.chip, backgroundColor: softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: compact ? 10 : 14, opacity: pressed ? 0.8 : 1 })}
     >
       <IconBack color={c.ink} size={20} />
       {compact ? null : <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('common.home')}</Text>}
