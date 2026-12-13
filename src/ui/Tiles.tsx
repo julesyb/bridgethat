@@ -12,6 +12,7 @@ export const TILE_RADIUS = 24;
 /** Glow colours: [bright corner, middle, edge]. */
 export const GLOW_GREEN: [string, string, string] = ['#2A8F5C', '#14472E', '#0B2418'];
 export const GLOW_BLUE: [string, string, string] = ['#3B4DB8', '#1E2766', '#111633'];
+export const GLOW_RED: [string, string, string] = ['#B8423F', '#5C1F1E', '#2A0F0F'];
 
 let gid = 0;
 
@@ -57,17 +58,17 @@ export function Tile({ title, sub, chip, art, glow, height, onPress, action, chi
 }
 
 /** A rounded pill button. `light` is white on dark tiles; `primary` is the green. */
-export function Pill({ title, onPress, kind = 'primary', big, style }: { title: string; onPress: () => void; kind?: 'primary' | 'light'; big?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Pill({ title, onPress, kind = 'primary', big, style }: { title: string; onPress: () => void; kind?: 'primary' | 'light' | 'ghost'; big?: boolean; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
-  const bg = kind === 'light' ? '#FFFFFF' : c.primary;
-  const fg = kind === 'light' ? '#0B0B0D' : c.onPrimary;
+  const bg = kind === 'light' ? '#FFFFFF' : kind === 'ghost' ? c.surface : c.primary;
+  const fg = kind === 'light' ? '#0B0B0D' : kind === 'ghost' ? c.ink : c.onPrimary;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={title}
       hitSlop={4}
-      style={({ pressed }) => [{ backgroundColor: bg, borderRadius: 999, paddingVertical: big ? 16 : 11, paddingHorizontal: big ? 24 : 20, minHeight: big ? 56 : 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 }, style]}
+      style={({ pressed }) => [{ backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.lineControl, borderRadius: 999, paddingVertical: big ? 16 : 11, paddingHorizontal: big ? 24 : 20, minHeight: big ? 56 : 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 }, style]}
     >
       <Text style={{ fontFamily: font.semibold, fontSize: big ? size.heading : size.body, color: fg }}>{title}</Text>
     </Pressable>

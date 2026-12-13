@@ -3,8 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Linking, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Screen } from '../ui/Screen';
-import { Card, Divider, Eyebrow, Seg } from '../ui/kit';
-import { font, radius, size, useTheme } from '../ui/theme';
+import { Card, Divider, Seg } from '../ui/kit';
+import { font, size, useTheme } from '../ui/theme';
 import { TEXT_SCALES, useProgress, type ThemePref, type Progress } from '../progress';
 import { LANGS, getLang, t, type Lang } from '../i18n';
 
@@ -47,13 +47,21 @@ function LinkRow({ label, onPress, first, danger }: { label: string; onPress: ()
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 16, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 18, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
     >
       <Text style={{ flex: 1, fontFamily: font.medium, fontSize: size.body, color: danger ? c.bad : c.ink }}>{label}</Text>
       {danger ? null : <IconChevron color={c.inkSoft} size={16} />}
     </Pressable>
   );
 }
+
+/** A section label above a group. */
+function Section({ children }: { children: string }) {
+  const c = useTheme();
+  return <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: 26, marginBottom: 10, marginHorizontal: 4 }}>{children}</Text>;
+}
+
+const GROUP = { borderRadius: 20 } as const;
 
 function confirm(msg: string, yes: () => void) {
   if (Platform.OS === 'web') {
@@ -67,32 +75,14 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
   const set = <K extends keyof Progress>(k: K, v: Progress[K]) => update((x) => ({ ...x, [k]: v }));
   const [picking, setPicking] = useState(false);
   return (
-    <Screen title={t('you.title')} onBack={onBack}>
-      {/* your games, in four numbers */}
-      <Eyebrow>{t('you.games')}</Eyebrow>
-      <Card pad={0}>
-        <View style={{ flexDirection: 'row' }}>
-          {([
-            [t('you.played'), p.record.won + p.record.lost + p.record.tied],
-            [t('you.won'), p.record.won],
-            [t('you.lost'), p.record.lost],
-            [t('you.contractsMade'), p.hands.made],
-          ] as [string, number][]).map(([label, n], i) => (
-            <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 16, paddingHorizontal: 4, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
-              <Text style={{ fontFamily: font.number, fontSize: size.title, color: c.ink }}>{n}</Text>
-              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>{label}</Text>
-            </View>
-          ))}
-        </View>
-      </Card>
-      <Eyebrow>{t('you.nameAvatar')}</Eyebrow>
-      <Card pad={16}>
+    <Screen title={t('you.title')} backLabel={t('common.home')} onBack={onBack}>
+      <Card pad={18} style={{ borderRadius: 24 }}>
         {picking ? (
           <AvatarPicker value={p.avatar} onChange={(v) => { set('avatar', v); setPicking(false); }} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <Pressable onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel={t('you.changeAvatar')}>
-              <Avatar seed={p.avatar} size={64} />
+              <Avatar seed={p.avatar} size={72} />
             </Pressable>
             <TextInput
               value={p.name}
@@ -102,13 +92,30 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
               accessibilityLabel={t('friends.yourName')}
               autoComplete="name"
               maxLength={20}
-              style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.button, borderWidth: 1, borderColor: c.lineControl, backgroundColor: c.surface, color: c.ink, fontFamily: font.medium, fontSize: size.body }}
+              style={{ flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: c.line, backgroundColor: c.surfaceAlt, color: c.ink, fontFamily: font.semibold, fontSize: size.heading }}
             />
           </View>
         )}
       </Card>
-      <Eyebrow>{t('you.comfort')}</Eyebrow>
-      <Card pad={16}>
+      {/* your games, in four numbers */}
+      <Section>{t('you.games')}</Section>
+      <Card pad={0} style={GROUP}>
+        <View style={{ flexDirection: 'row' }}>
+          {([
+            [t('you.played'), p.record.won + p.record.lost + p.record.tied],
+            [t('you.won'), p.record.won],
+            [t('you.lost'), p.record.lost],
+            [t('you.contractsMade'), p.hands.made],
+          ] as [string, number][]).map(([label, n], i) => (
+            <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 16, paddingHorizontal: 4, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
+              <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{n}</Text>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>{label}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
+      <Section>{t('you.comfort')}</Section>
+      <Card pad={16} style={GROUP}>
         <Block label={t('you.textSize')} sub={t('you.textSizeSub')}>
           <Seg options={TEXT_SCALES.map((v, i) => ({ label: t((['you.standard', 'you.large', 'you.larger', 'you.largest'] as const)[i]), value: v as number }))} value={p.textScale} onChange={(v) => set('textScale', v)} />
         </Block>
@@ -138,8 +145,8 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
         <Toggle label={t('you.showScore')} sub={t('you.showScoreSub')} value={p.showScore} onChange={(v) => set('showScore', v)} />
       </Card>
 
-      <Eyebrow>{t('you.about')}</Eyebrow>
-      <Card pad={0}>
+      <Section>{t('you.about')}</Section>
+      <Card pad={0} style={[GROUP, { overflow: 'hidden' }]}>
         {[
           ...(openGlossary ? [{ label: t('you.terms'), onPress: openGlossary }] : []),
           { label: t('you.privacy'), onPress: () => Linking.openURL(`${SITE}/privacy`) },
@@ -153,7 +160,7 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
         {t('you.aboutText')}
       </Text>
       <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkFaint, marginTop: 6, marginHorizontal: 4 }}>{t('you.version')} {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
-      <Card pad={0} style={{ marginTop: 24 }}>
+      <Card pad={0} style={[GROUP, { marginTop: 24, overflow: 'hidden' }]}>
         <LinkRow label={t('you.reset')} onPress={() => confirm(t('you.resetConfirm'), reset)} first danger />
       </Card>
     </Screen>
