@@ -175,7 +175,9 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
   const glowLevel = glow && /^[1-7]/.test(glow) ? Number(glow[0]) : null;
-  const [level, setLevel] = useState(Math.min(glowLevel ?? minLevel, 7));
+  const [picked, setLevel] = useState(Math.min(glowLevel ?? minLevel, 7));
+  // once the bidding has gone past the chosen level, the next level up is chosen for you
+  const level = Math.min(Math.max(picked, minLevel), 7);
   const ringFor = (call: string) => (result ? (call === result.answer ? c.good : call === result.picked ? c.bad : undefined) : glow === call ? c.accent : undefined);
   const key = (call: string, label: React.ReactNode, enabled: boolean, extra?: object) => {
     const ring = ringFor(call);
