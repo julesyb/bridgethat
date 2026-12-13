@@ -2,12 +2,10 @@
 export const en = {
   // home
   'home.tagline': 'Learn bridge. Play bridge.',
-  'home.play': 'Play',
-  'home.playSub': 'Computer or friends',
   'home.practice': 'Practice',
   'home.practiceSub': 'Counting, bidding, play, scoring',
-  'home.withComputer': 'With computer',
-  'home.withFriends': 'With friends',
+  'home.withComputer': 'Play the computer',
+  'home.withFriends': 'Play with friends',
   'home.learn': 'Learn',
   'home.learnFirst': 'Start with your first lesson',
   'home.computer': 'Play with computer',

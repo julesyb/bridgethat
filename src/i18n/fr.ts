@@ -6,12 +6,10 @@ import type { Key } from './en';
 
 export const fr: Partial<Record<Key, string>> = {
   'home.tagline': 'Apprendre le bridge. Jouer au bridge.',
-  'home.play': 'Jouer',
-  'home.playSub': 'Ordinateur ou amis',
   'home.practice': 'S’entraîner',
   'home.practiceSub': 'Compter, enchérir, jouer, marquer',
-  'home.withComputer': "Contre l'ordinateur",
-  'home.withFriends': 'Entre amis',
+  'home.withComputer': "Jouer contre l'ordinateur",
+  'home.withFriends': 'Jouer entre amis',
   'home.learn': 'Apprendre',
   'home.learnFirst': 'Votre première leçon',
   'home.computer': "Jouer contre l'ordinateur",
