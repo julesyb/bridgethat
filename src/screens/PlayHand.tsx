@@ -564,13 +564,9 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               {t('play.challengeLine', { name: ch.name ?? t('play.friend'), theirs: ch.tricks, mine: final.declarerTricks })} {final.declarerTricks > ch.tricks ? t('play.won') : final.declarerTricks === ch.tricks ? t('play.tied') : t('play.lost')}
             </Text>
           ) : null}
-          <View style={{ gap: 4, marginTop: 18 }}>
+          <View style={{ gap: 10, marginTop: 18 }}>
             <Pill title={over ? t('chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
-            {onDebrief ? (
-              <Pressable onPress={onDebrief} accessibilityRole="button" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44 }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textDecorationLine: 'underline' }}>{t('play.review')}</Text>
-              </Pressable>
-            ) : null}
+            {onDebrief ? <Pill kind="ghost" title={t('play.review')} onPress={onDebrief} /> : null}
           </View>
         </View>
       </ScrollView>

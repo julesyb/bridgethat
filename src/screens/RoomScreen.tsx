@@ -4,7 +4,7 @@
  * Each player calls and plays from their own seat and sees only their own hand (and dummy once the opening lead is made).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
@@ -389,9 +389,7 @@ function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal
         ) : null}
         <View style={{ padding: 16, paddingTop: 4 }}>
           {host ? <Btn title={t('room.dealAnother')} onPress={onDeal} /> : <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', paddingVertical: 10 }}>{t('room.waitDeal')}</Text>}
-          <Pressable onPress={onReview} accessibilityRole="button" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 4 }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textDecorationLine: 'underline' }}>{t('play.review')}</Text>
-          </Pressable>
+          <Btn kind="ghost" title={t('play.review')} onPress={onReview} style={{ marginTop: 10 }} />
         </View>
       </View>
     </View>
