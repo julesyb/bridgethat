@@ -554,7 +554,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
             {!over && row?.best !== undefined && pts !== null ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18 }}>
                 <Text style={{ fontFamily: font.medium, fontSize: size.small, color: row.best > pts ? c.inkSoft : c.ink }}>
-                  {row.best > pts ? t('pts.underBest', { n: row.best - pts }) : row.best < pts ? t('pts.overBest', { n: pts - row.best }) : t('pts.sameBest')}
+                  {row.best > 0 ? t('pts.perfectYou', { n: row.best }) : row.best < 0 ? t('pts.perfectThey', { n: -row.best }) : t('pts.perfectZero')} · {row.best > pts ? t('pts.underBest', { n: row.best - pts }) : row.best < pts ? t('pts.overBest', { n: pts - row.best }) : t('pts.sameBest')}
                 </Text>
               </View>
             ) : null}
