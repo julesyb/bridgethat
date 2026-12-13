@@ -3,11 +3,12 @@
  * Your name is asked once, then remembered.
  */
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Btn } from '../ui/kit';
 import { FadeIn } from '../ui/motion';
-import { AvatarPicker, newAvatarSeed } from '../ui/Avatar';
+import { Avatar, AvatarPicker, newAvatarSeed } from '../ui/Avatar';
+import { GLOW_GREEN, Pill, TILE_RADIUS, Tile } from '../ui/Tiles';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { useProgress } from '../progress';
 // from seating, not room: room pulls in the realtime client, which loads only when a live table opens
@@ -81,44 +82,39 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
     );
   }
 
-  // two matching cards, New game above Join a game, on every screen size
-  const card = { width: '100%' as const, backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, padding: 20, gap: 12 };
-  const heading = { fontFamily: font.display, fontSize: size.heading, color: c.ink };
-  const sub = { fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.45 };
+  // your name on top (needed to play), then New game as a tile like Home's and Join below it
   return (
     <Screen title={t('home.friends')} onBack={onBack}>
-      <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', marginTop: 8, gap: 16 }}>
-        <View style={card}>
-          <Text style={heading}>{t('friends.newTitle')}</Text>
-          <Text style={sub}>{t('friends.newGameSub')}</Text>
-          <Btn title={t('friends.newGame')} disabled={!live} onPress={() => setStep({ kind: 'count' })} />
+      <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', marginTop: 8, gap: 12 }}>
+        <Pressable
+          onPress={() => setStep({ kind: 'name', then: null })}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 999, paddingVertical: 5, paddingLeft: 5, paddingRight: 14, marginBottom: 4, opacity: pressed ? 0.8 : 1 })}
+        >
+          {p.avatar ? <Avatar seed={p.avatar} size={28} /> : null}
+          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, paddingLeft: p.avatar ? 0 : 9 }}>{p.name ? `${p.name} · ${t('you.change')}` : t('friends.addName')}</Text>
+        </Pressable>
+        <View style={{ opacity: live ? 1 : 0.5 }} pointerEvents={live ? 'auto' : 'none'}>
+          <Tile title={t('friends.newTitle')} sub={t('friends.newSub')} glow={GLOW_GREEN} height={170} onPress={() => setStep({ kind: 'count' })} action={<Pill title={t('common.start')} kind="light" onPress={() => setStep({ kind: 'count' })} />} />
         </View>
-        <View style={card}>
-          <Text style={heading}>{t('friends.joinTitle')}</Text>
-          <Text style={sub}>{t('friends.joinSub')}</Text>
-          <TextInput
-            value={pin}
-            onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
-            onSubmitEditing={join}
-            keyboardType="number-pad"
-            inputMode="numeric"
-            placeholder={t('friends.enterPin')}
-            placeholderTextColor={c.inkFaint}
-            accessibilityLabel={t('friends.pin')}
-            style={[field, { fontFamily: pin ? font.number : font.regular, fontSize: pin ? size.title : size.body, letterSpacing: pin ? 6 : 0 }]}
-          />
-          <Btn title={t('friends.join')} disabled={!live || !isRoomCode(pin)} onPress={join} />
+        <View style={{ backgroundColor: c.surface, borderRadius: TILE_RADIUS, borderWidth: 1, borderColor: c.line, padding: 22, gap: 16 }}>
+          <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('friends.joinTitle')}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <TextInput
+              value={pin}
+              onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
+              onSubmitEditing={join}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              placeholder={t('friends.enterPin')}
+              placeholderTextColor={c.inkFaint}
+              accessibilityLabel={t('friends.pin')}
+              style={[field, { flex: 1, minWidth: 0, fontFamily: pin ? font.number : font.regular, fontSize: pin ? size.heading : size.body, letterSpacing: pin ? 6 : 0 }]}
+            />
+            <Btn title={t('friends.join')} disabled={!live || !isRoomCode(pin)} onPress={join} style={{ paddingHorizontal: 26 }} />
+          </View>
         </View>
       </View>
-
-      {p.name ? (
-        <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 20, textAlign: 'center' }}>
-          {t('friends.playingAs', { name: p.name })}{' '}
-          <Text onPress={() => setStep({ kind: 'name', then: null })} style={{ color: c.ink, textDecorationLine: 'underline' }}>
-            {t('you.change')}
-          </Text>
-        </Text>
-      ) : null}
     </Screen>
   );
 }

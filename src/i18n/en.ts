@@ -321,6 +321,8 @@ export const en = {
   'friends.newGameSub': "You get a PIN to share with up to 3 friends. Start when everyone is in; the computer takes any empty seats.",
   'friends.oneFriend': '1 friend',
   'friends.nFriends': '{n} friends',
+  'friends.newSub': 'Get a PIN to share',
+  'friends.addName': 'Add your name',
   'friends.playingAs': 'Playing as {name}.',
   // lesson table
   'table.partner': 'Partner',

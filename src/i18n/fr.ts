@@ -316,6 +316,8 @@ export const fr: Partial<Record<Key, string>> = {
   'friends.newGameSub': 'Vous recevez un code à partager avec 3 amis au plus. Lancez la partie quand tout le monde est là ; l’ordinateur prend les places vides.',
   'friends.oneFriend': '1 ami',
   'friends.nFriends': '{n} amis',
+  'friends.newSub': 'Recevez un code à partager',
+  'friends.addName': 'Ajoutez votre nom',
   'friends.playingAs': 'Vous jouez sous le nom {name}.',
   'table.partner': 'Partenaire',
   'table.contract': 'Contrat',
