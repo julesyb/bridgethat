@@ -7,7 +7,7 @@
  * the rest of the hand closes up behind it, and a finished trick sweeps toward whoever won it.
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
@@ -15,6 +15,7 @@ import { useLayout } from './layout';
 import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText } from '../i18n';
 import { CallText } from './bridge';
+import Svg, { Defs, RadialGradient, Rect as SvgRect, Stop } from 'react-native-svg';
 
 export interface SeatInfo {
   name: string;
@@ -51,6 +52,15 @@ export interface GameTableProps {
   onSeat?: (s: Seat) => void;
   /** lessons: each seat's latest call, laid on the table in front of that seat while no trick is out */
   bids?: Partial<Record<Seat, string>>;
+  /**
+   * lessons: the note, laid in the middle of the table between the four seats. Each seat's call then sits by its
+   * chip instead of in the middle. While a trick is on the table the note floats above your hand instead.
+   */
+  middle?: ReactNode;
+  /** under the note, outside its scroll area, so a button like Continue is never cut off */
+  middleFooter?: ReactNode;
+  /** a framed table (lessons): the felt darkens towards its edges as well as lighting in the middle */
+  vignette?: boolean;
   /** lessons: a ring around a card in a hand (the card to find, or a wrong pick) */
   ringFor?: (seat: Seat, c: Card) => string | undefined;
 }
@@ -231,16 +241,21 @@ function SeatChip({ info, turn, glow, onPress, label, testID }: { info: SeatInfo
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        // on the blue board: whoever's turn it is shows navy, the others soft white
-        backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.55)',
+        // on the green board: whoever's turn it is shows navy, the others soft white
+        backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.92)',
         borderRadius: radius.chip,
+        shadowColor: '#000000',
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 2,
         // a lesson's glowing seat: solid white with a navy ring (the border is always there, so a glow never shifts the chip)
         ...(glow ? { backgroundColor: '#FFFFFF' } : null),
         borderWidth: 3,
         borderColor: glow ? c.cardBack : 'transparent',
-        paddingVertical: 1,
-        paddingLeft: info.avatar ? 1 : 9,
-        paddingRight: 9,
+        paddingVertical: 2,
+        paddingLeft: info.avatar ? 2 : 12,
+        paddingRight: 12,
       }}
     >
       {info.avatar ? <Avatar seed={info.avatar} size={26} /> : null}
@@ -303,7 +318,10 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const chipH = short ? 0 : 44;
   const northBottom = nTop + (p.faceUp.N ? dH * 1.18 : small.h * 0.8) + chipH;
   const handTop = H - bottom0 - sFanH - (short ? 0 : 40);
-  const avail = Math.max(120, handTop - northBottom);
+  // a lesson note shown with a trick out sits between the trick and your hand, so the trick gives it room
+  const NOTE_ROOM = 130;
+  const noteRoom = p.middle && p.trick.length > 0 && !short ? NOTE_ROOM : 0;
+  const avail = Math.max(120, handTop - northBottom - noteRoom);
   const tFit = fit(6.5, 5, bigScreen ? 128 : 100);
   const trickW = Math.min(tFit.w, avail / 2.3 / 1.4);
   const trickCard = { w: trickW, h: trickW * 1.4 };
@@ -439,6 +457,20 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   };
   const leftEdge = sideWidth('W');
   const rightEdge = W - sideWidth('E');
+  // a seat with no cards shown sits at the side of the table, level with the middle, as at a real table
+  const bare = (seat: Seat) => !p.faceUp[seat] && p.hands[seat].length === 0;
+  const sideChipTop = (seat: Seat) => (bare(seat) && !short ? cy - 18 : short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14);
+  const MID_CLEAR = 160; // room each side for a seat chip and its call
+  const bidOf = (seat: Seat) => (p.bids && p.bids[seat] && p.bids[seat] !== '?' && p.trick.length === 0 ? p.bids[seat]! : null);
+  const bidPill = (seat: Seat) => {
+    const call = bidOf(seat);
+    return call ? (
+      <View pointerEvents="none" style={{ backgroundColor: '#FFFFFF', borderRadius: radius.chip, paddingHorizontal: 14, paddingVertical: 5, minWidth: 52, alignItems: 'center' }}>
+        <CallText call={call} size={size.body} />
+      </View>
+    ) : null;
+  };
+  const midMode = !!p.middle;
   // the trick sits in the middle of the screen; only when a side hand would touch it (a narrow phone with dummy
   // at the side) does it move over, and only as far as it must
   const minHalf = tw * 1.15;
@@ -462,12 +494,28 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
 
   return (
     <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden' }}>
+      {/* the felt: a soft light in the middle of the table, falling off to the edges */}
+      <Svg pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <RadialGradient id="felt" cx="50" cy="50" r="72" gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.14} />
+            <Stop offset="0.62" stopColor="#FFFFFF" stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="edge" cx="50" cy="50" r="75" gradientUnits="userSpaceOnUse">
+            <Stop offset="0.45" stopColor="#000000" stopOpacity={0} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0.26} />
+          </RadialGradient>
+        </Defs>
+        <SvgRect x="0" y="0" width="100" height="100" fill="url(#felt)" />
+        {p.vignette ? <SvgRect x="0" y="0" width="100" height="100" fill="url(#edge)" /> : null}
+      </Svg>
       {measured ? (
         <>
       {/* North: dummy face up once it's down, otherwise backs */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
         {p.faceUp.N ? fan('N', p.hands.N, dW, dH, W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
         {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
+        {midMode ? bidPill('N') : null}
       </View>
       {short ? (
         <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: 12, top: nTop + 4, zIndex: 30 }}>
@@ -482,20 +530,44 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       <View style={{ position: 'absolute', left: 12, top: H * 0.24, alignItems: 'flex-start', gap: 8 }}>
         {p.faceUp.W ? null : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
-      <View style={{ position: 'absolute', left: short ? sideWidth('W') - 4 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
+      <View style={{ position: 'absolute', left: short ? sideWidth('W') - 4 : 12, top: sideChipTop('W'), zIndex: 30, alignItems: 'flex-start', gap: 6 }}>
         <SeatChip info={p.seats.W} turn={p.turn === 'W'} {...chip('W')} />
+        {midMode ? bidPill('W') : null}
       </View>
       <View style={{ position: 'absolute', right: 12, top: H * 0.24, alignItems: 'flex-end' }}>
         {p.faceUp.E ? null : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
-      <View style={{ position: 'absolute', right: short ? sideWidth('E') - 4 : 12, top: short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14, zIndex: 30 }}>
+      <View style={{ position: 'absolute', right: short ? sideWidth('E') - 4 : 12, top: sideChipTop('E'), zIndex: 30, alignItems: 'flex-end', gap: 6 }}>
         <SeatChip info={p.seats.E} turn={p.turn === 'E'} {...chip('E')} />
+        {midMode ? bidPill('E') : null}
       </View>
 
-      {p.trick.length === 0 && p.center ? <View style={{ position: 'absolute', left: 0, right: 0, top: H / 2 - 40, alignItems: 'center' }}>{p.center}</View> : null}
+      {p.trick.length === 0 && p.center && !midMode ? <View style={{ position: 'absolute', left: 0, right: 0, top: H / 2 - 40, alignItems: 'center' }}>{p.center}</View> : null}
+
+      {/* lessons: the note in the middle of the table, clear of all four seats */}
+      {midMode && p.trick.length === 0 ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: Math.max(leftEdge, MID_CLEAR),
+            right: Math.max(W - rightEdge, MID_CLEAR),
+            top: northBottom + (bidOf('N') ? 40 : 0) + 8,
+            // with no cards in your hand, the note may use the room the hand would take
+            bottom: H - (p.hands.S.length ? handTop : H - bottom0 - 56) + (bidOf('S') ? 40 : 0) + 8,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <ScrollView style={{ width: '100%', maxWidth: 480, flexGrow: 0 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
+            {p.middle}
+          </ScrollView>
+          {p.middleFooter ? <View style={{ width: '100%', maxWidth: 480, paddingTop: 12 }}>{p.middleFooter}</View> : null}
+        </View>
+      ) : null}
 
       {/* lessons: each seat's latest call lies on the table in front of that seat, where its card would go */}
-      {p.trick.length === 0 && p.bids
+      {p.trick.length === 0 && !midMode && p.bids
         ? SEATS.filter((s) => p.bids![s] && p.bids![s] !== '?').map((s) => (
             <View key={`bid-${s}`} pointerEvents="none" style={{ position: 'absolute', left: pos[s].x + tw / 2 - 60, top: pos[s].y + th / 2 - 18, width: 120, alignItems: 'center' }}>
               <View style={{ backgroundColor: '#FFFFFF', borderRadius: radius.chip, paddingHorizontal: 14, paddingVertical: 5, minWidth: 52, alignItems: 'center' }}>
@@ -512,6 +584,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         </View>
       ) : null}
       <View style={{ position: 'absolute', bottom, left: 0, right: 0, alignItems: 'center', gap: 4 }}>
+        {midMode && !short ? bidPill('S') : null}
         {short ? null : <SeatChip info={p.seats.S} turn={p.turn === 'S'} {...chip('S')} />}
         {p.faceUp.S !== false ? fan('S', p.hands.S, big.w, big.h, short ? W - 300 : W - 24, H - bottom - sFanH, true) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
       </View>
@@ -519,6 +592,14 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       {p.aboveHand ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: bottom + sFanH + 2, alignItems: 'center', zIndex: 40 }}>
           {p.aboveHand}
+        </View>
+      ) : null}
+      {midMode && p.trick.length > 0 ? (
+        // under the trick, above your seat chip
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: Math.max(leftEdge, MID_CLEAR), right: Math.max(W - rightEdge, MID_CLEAR), top: handTop - noteRoom, height: noteRoom - 4, alignItems: 'center', justifyContent: 'flex-end', zIndex: 40 }}>
+          <ScrollView style={{ width: '100%', maxWidth: 480, flexGrow: 0 }} showsVerticalScrollIndicator={false}>
+            {p.middle}
+          </ScrollView>
         </View>
       ) : null}
 
@@ -559,6 +640,7 @@ function sameTable(a: GameTableProps, b: GameTableProps) {
     a.trump === b.trump &&
     a.keepTrick === b.keepTrick &&
     a.center === b.center &&
+    a.middle === b.middle &&
     a.aboveHand === b.aboveHand &&
     a.onCard === b.onCard &&
     a.isLegal === b.isLegal &&

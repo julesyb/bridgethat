@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
-import { Btn, Card } from '../ui/kit';
+import { Btn, Card, Rich } from '../ui/kit';
 import { AuctionView, CallText } from '../ui/bridge';
 import { GameMode } from '../ui/GameMode';
 import { FadeIn } from '../ui/motion';
@@ -86,7 +86,7 @@ export function HandReview({ hand, onBack }: { hand: LoggedHand; onBack: () => v
                       </>
                     )}
                   </View>
-                  {!ok ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 6, lineHeight: size.small * 1.4 }}>{x.why}</Text> : null}
+                  {!ok ? <View style={{ marginTop: 6 }}><Rich text={x.why} style={{ fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.4 }} /></View> : null}
                 </View>
               );
             })}

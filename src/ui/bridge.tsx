@@ -1,7 +1,7 @@
 /** Bridge visuals: playing cards, hands, the auction and the bidding box. All styling from theme tokens. */
 import { useState } from 'react';
 import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
-import { font, radius, size, useTheme } from './theme';
+import { font, onFill, onFillInk, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
 import {
   type Card, type Suit, SUITS, SUIT_SYMBOL, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken } from '../engine/cards';
@@ -79,7 +79,7 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
   const isVul = (seat: string) => vul === 'Both' || (vul === 'NS' && (seat === 'N' || seat === 'S')) || (vul === 'EW' && (seat === 'E' || seat === 'W'));
   const callSize = large ? (dense ? size.body + 2 : size.heading + 3) : 17;
   return (
-    <View style={{ backgroundColor: c.surface, borderRadius: 16, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
+    <View style={{ backgroundColor: c.surface, borderRadius: radius.card, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? (dense ? 5 : 10) : 6, borderBottomWidth: explain ? 0 : 1, borderBottomColor: c.line }}>
         {order.map((seat) => {
           const red = large && isVul(seat);
@@ -88,8 +88,8 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
               {/* every seat gets the same slots, so names, red lines and labels line up across the row */}
               <View style={{ height: large ? 34 : 22, justifyContent: 'center', paddingHorizontal: 2, borderBottomWidth: large ? 3 : 0, borderBottomColor: red ? c.heart : 'transparent' }}>
                 {large && seat === you ? (
-                  <View style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingHorizontal: 12, height: 26, justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>{t('seat.you')}</Text>
+                  <View style={{ backgroundColor: onFill(c), borderRadius: 999, paddingHorizontal: 12, height: 26, justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: onFillInk(c) }}>{t('seat.you')}</Text>
                   </View>
                 ) : (
                   <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === (you ?? 'S') ? c.ink : c.inkSoft }}>{names[seat]}</Text>
@@ -175,7 +175,9 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
   const glowLevel = glow && /^[1-7]/.test(glow) ? Number(glow[0]) : null;
-  const [level, setLevel] = useState(Math.min(glowLevel ?? minLevel, 7));
+  const [picked, setLevel] = useState(Math.min(glowLevel ?? minLevel, 7));
+  // once the bidding has gone past the chosen level, the next level up is chosen for you
+  const level = Math.min(Math.max(picked, minLevel), 7);
   const ringFor = (call: string) => (result ? (call === result.answer ? c.good : call === result.picked ? c.bad : undefined) : glow === call ? c.accent : undefined);
   const key = (call: string, label: React.ReactNode, enabled: boolean, extra?: object) => {
     const ring = ringFor(call);

@@ -1,29 +1,29 @@
 /**
  * Bridge That style guide, in code. EVERYTHING visual comes from here.
- * Built on the That Apps family system (tokens.css), with royal blue as Bridge That's main colour,
+ * Built on the That Apps family system (tokens.css), with dark green as Bridge That's main colour,
  * green and red only for right and wrong. The cards carry the colour.
  * Older key names (ink, inkSoft, primary...) are kept so components read the same tokens.
  */
 import { createContext, useContext } from 'react';
 
 const darkColors = {
-  bg: '#0B0B0D',
-  surface: '#141417',
-  surfaceAlt: '#1B1B1F', //  surface-2
-  ink: '#F2F3F5', //         text-1
-  inkSoft: '#9A9CA5', //     text-2
+  bg: '#08090A', //          near-black, very slightly cool (Linear's base)
+  surface: '#111214',
+  surfaceAlt: '#17181B', //  surface-2
+  ink: '#F7F8F8', //         text-1
+  inkSoft: '#8A8F98', //     text-2
   inkFaint: '#7E8086', //    text-3
-  line: 'rgba(255,255,255,0.08)',
+  line: 'rgba(255,255,255,0.07)', // 1px borders do the separating; no shadows on the page
   lineControl: '#626267', // borders on anything you can tap
   track: '#5D5D62',
-  primary: '#5B8CFF', //     royal blue: the main button, the Learn card, whose turn it is
+  primary: '#3FB37A', //     green, lifted so it reads as text on black too: the main button, the Learn card, whose turn it is
   onPrimary: '#0B0B0D',
-  primarySoft: '#16213D', // quiet blue fill behind icons
+  primarySoft: '#0F2A1D', // quiet green fill behind icons
   onPrimarySoft: 'rgba(11,11,13,0.16)',
   accent: '#F2F3F5', //      chrome emphasis stays grey
   accentSoft: '#1B1B1F',
-  brand: '#5B8CFF', //       bridge accent (royal blue): streak dot, active marker, winning card
-  brandText: '#7EA6FF',
+  brand: '#3FB37A', //       bridge accent (green, lifted to read on black): streak dot, active marker, winning card
+  brandText: '#5CCB92',
   good: '#4ADE80', //        ok-text
   goodMark: '#22C55E',
   goodSoft: '#0F2A19',
@@ -32,13 +32,13 @@ const darkColors = {
   badSoft: '#2C1214',
   heart: '#FF7A8A', //       red suits in text on the page
   spade: '#F2F3F5',
-  table: '#5B8CFF', //       the game board is the app's royal blue, the same in light and dark
+  table: '#3FA36F', //       the game board is felt green, the same in light and dark
   tableRim: 'rgba(11,11,13,0.12)',
-  tableInk: '#0B0B0D', //    dark text sits best on the bright blue
+  tableInk: '#0B0B0D', //    dark text sits best on the bright felt
   cardFace: '#F7F7F5',
   cardInk: '#111114',
   cardRed: '#C8243C', //     red suits on a card face
-  cardBack: '#0F1B47', //    deep navy backs stand out on the blue table
+  cardBack: '#0F1B47', //    deep navy backs stand out on the green table
   cardBackPattern: '#5B8CFF',
   scrim: 'rgba(0,0,0,0.45)',
 };
@@ -50,19 +50,19 @@ const lightColors: Colors = {
   surface: '#FFFFFF',
   surfaceAlt: '#F2F2F0',
   ink: '#111114',
-  inkSoft: '#565962',
+  inkSoft: '#5E626B',
   inkFaint: '#6B6E76',
-  line: '#E6E6E3',
+  line: '#E8E8E6',
   lineControl: '#8B8D94',
   track: '#8F9198',
-  primary: '#2F5FD0', //     a deeper royal blue so white text on it stays easy to read
+  primary: '#1D6B43', //     dark green, white text on it
   onPrimary: '#FFFFFF',
-  primarySoft: '#E8EEFC',
+  primarySoft: '#E5F1EA',
   onPrimarySoft: 'rgba(255,255,255,0.18)',
   accent: '#111114',
   accentSoft: '#F2F2F0',
-  brand: '#2F5FD0', //       deeper blue so small marks stay readable on white
-  brandText: '#2F5FD0',
+  brand: '#1D6B43', //       dark green, readable as small marks on white
+  brandText: '#1D6B43',
   good: '#166534',
   goodMark: '#16A34A',
   goodSoft: '#ECF8F0',
@@ -71,13 +71,13 @@ const lightColors: Colors = {
   badSoft: '#FDEEEE',
   heart: '#C8243C',
   spade: '#111114',
-  table: '#5B8CFF',
+  table: '#3FA36F',
   tableRim: 'rgba(11,11,13,0.12)',
   tableInk: '#0B0B0D',
   cardFace: '#FFFFFF',
   cardInk: '#111114',
   cardRed: '#C8243C',
-  cardBack: '#0F1B47', //    deep navy backs stand out on the blue table
+  cardBack: '#0F1B47', //    deep navy backs stand out on the green table
   cardBackPattern: '#5B8CFF',
   scrim: 'rgba(0,0,0,0.25)',
 };
@@ -93,17 +93,17 @@ export const font = {
 };
 
 /**
- * Type scale at "Standard". Larger than the family defaults on purpose: our players are often
- * older and read on phones without glasses. Text size in Settings scales all of it.
+ * Type scale at "Standard": a normal reading size (16 body, as most apps use). Larger sizes are one tap away in
+ * Settings > Text size (Large 18, Larger 21, Largest 23), and phones add their own system text size on top.
  */
 const baseSize = {
-  display: 32,
-  title: 26,
-  heading: 21,
-  body: 18,
-  small: 16,
-  tiny: 14,
-  card: 20,
+  display: 28,
+  title: 23,
+  heading: 19,
+  body: 16,
+  small: 14,
+  tiny: 13,
+  card: 18,
 };
 
 /**
@@ -116,10 +116,11 @@ export function applyTextScale(scale: number) {
   (Object.keys(baseSize) as (keyof typeof baseSize)[]).forEach((k) => (size[k] = Math.round(baseSize[k] * scale)));
 }
 
+/** Small, consistent corners (after Linear): 6 for small marks, 8 for controls, 10 for cards and panels. */
 export const radius = {
-  card: 12,
-  xl: 20,
-  button: 10,
+  card: 10,
+  xl: 12,
+  button: 8,
   chip: 999,
   small: 6,
   playingCard: 6,
@@ -134,7 +135,9 @@ export const space = {
 };
 
 /** The app icon's tile colour, the same in light and dark. */
-export const TILE = '#5B8CFF';
+export const TILE = '#1D6B43';
+/** White cards on the green tile. */
+export const TILE_INK = '#FFFFFF';
 
 /** Motion: short and calm. */
 export const motion = { fast: 150, base: 200, card: 280 };
@@ -145,33 +148,38 @@ export const dark: Palette = { ...darkColors, dark: true };
 
 /**
  * Game mode: every screen at the table (bidding, play, the result, the debrief, live tables) sits on the
- * royal blue board, the same in light and dark. Dark text, white panels and cards, navy buttons.
+ * green felt board, the same in light and dark. Dark text, white panels and cards, deep green buttons.
  */
 export const board: Palette = {
   ...lightColors,
   dark: false,
-  bg: '#5B8CFF',
+  bg: '#3FA36F',
   surface: '#FFFFFF',
   surfaceAlt: 'rgba(255,255,255,0.55)',
-  ink: '#0F1B47', //          deep navy reads better on royal blue than black
-  inkSoft: '#1E2A4A',
-  inkFaint: '#1E2A4A',
+  ink: '#0B2A1A', //          deep green-black reads better on the felt than pure black
+  inkSoft: '#123A25',
+  inkFaint: '#123A25',
   line: 'rgba(11,11,13,0.14)',
   lineControl: 'rgba(11,11,13,0.45)',
   track: 'rgba(11,11,13,0.25)',
-  primary: '#0F1B47',
+  primary: '#0F3D26', //      deep green buttons with white text
   onPrimary: '#FFFFFF',
   primarySoft: 'rgba(255,255,255,0.55)',
   onPrimarySoft: 'rgba(255,255,255,0.18)',
   accent: '#0B0B0D',
   accentSoft: 'rgba(255,255,255,0.55)',
-  brand: '#0F1B47',
-  brandText: '#0F1B47',
+  brand: '#0F3D26',
+  brandText: '#0F3D26',
   good: '#08401F',
   bad: '#6A0012',
-  heart: '#7A0016', //       deep red: 3.6:1 on the blue for large text, 11:1 on white cards,
+  heart: '#7A0016', //       deep red: about 4:1 on the felt for large text, 11:1 on white cards,
   spade: '#0B0B0D',
 };
 
 export const ThemeContext = createContext<Palette>(dark);
 export const useTheme = () => useContext(ThemeContext);
+
+/** Round controls on a game screen: a quiet fill, and a solid one when switched on. Felt and the dark game screen each get their own. */
+export const softFill = (c: Palette) => (c.dark ? c.surfaceAlt : 'rgba(255,255,255,0.55)');
+export const onFill = (c: Palette) => (c.dark ? c.primary : c.cardBack);
+export const onFillInk = (c: Palette) => (c.dark ? c.onPrimary : '#FFFFFF');

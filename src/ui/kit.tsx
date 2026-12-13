@@ -17,7 +17,7 @@ export function Title({ plain, em, size: s = size.display, style }: { plain?: st
   const c = useTheme();
   const emph = em;
   return (
-    <Text style={[{ fontFamily: font.display, fontSize: s, color: c.ink, lineHeight: s * 1.22, letterSpacing: -0.3 }, style]}>
+    <Text style={[{ fontFamily: font.display, fontSize: s, color: c.ink, lineHeight: s * 1.2, letterSpacing: s >= 24 ? -0.6 : -0.3 }, style]}>
       {plain}
       {emph ? <Text style={{ color: c.primary }}>{plain ? ' ' : ''}{emph}</Text> : null}
     </Text>
@@ -32,7 +32,7 @@ export function Eyebrow({ children, style }: { children: ReactNode; style?: Styl
 
 export function Card({ children, style, pad = 18 }: { children: ReactNode; style?: StyleProp<ViewStyle>; pad?: number }) {
   const c = useTheme();
-  return <View style={[{ backgroundColor: c.surface, borderRadius: radius.card, padding: pad, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.line }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: c.surface, borderRadius: radius.card, padding: pad, borderWidth: 1, borderColor: c.line }, style]}>{children}</View>;
 }
 
 /** The family has two buttons: one primary per screen, everything else ghost. */
@@ -40,7 +40,8 @@ export type BtnKind = 'primary' | 'ghost';
 
 export function Btn({ title, onPress, kind = 'primary', disabled, small, style }: { title: string; onPress: () => void; kind?: BtnKind; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
-  const bg = kind === 'primary' ? c.primary : 'transparent';
+  // primary: the one solid accent on the screen. ghost: a quiet surface with a 1px border (Linear's secondary button)
+  const bg = kind === 'primary' ? c.primary : c.surface;
   const fg = kind === 'primary' ? c.onPrimary : c.ink;
   return (
     <Pressable
@@ -49,11 +50,11 @@ export function Btn({ title, onPress, kind = 'primary', disabled, small, style }
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: radius.button, paddingVertical: small ? 11 : 16, paddingHorizontal: 22, alignItems: 'center', minHeight: 44, justifyContent: 'center', borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.lineControl, opacity: disabled ? 0.4 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        { backgroundColor: bg, borderRadius: 999, paddingVertical: small ? 9 : 13, paddingHorizontal: 18, alignItems: 'center', minHeight: small ? 40 : 48, justifyContent: 'center', borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.lineControl, opacity: disabled ? 0.4 : pressed ? 0.82 : 1 },
         style,
       ]}
     >
-      <Text style={{ color: fg, fontFamily: font.semibold, fontSize: small ? size.small : size.body }}>{title}</Text>
+      <Text style={{ color: fg, fontFamily: font.medium, fontSize: small ? size.small : size.body, letterSpacing: -0.1 }}>{title}</Text>
     </Pressable>
   );
 }
@@ -70,7 +71,7 @@ export function Choice({ label, onPress, state = 'idle', style, children }: { la
       onPress={onPress}
       disabled={!onPress}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderWidth: 1.5, borderColor: pressed && state === 'idle' ? c.primary : border, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 16, alignItems: 'center', opacity: state === 'dim' ? 0.5 : 1 },
+        { backgroundColor: pressed && state === 'idle' ? c.surfaceAlt : bg, borderWidth: 1, borderColor: pressed && state === 'idle' ? c.lineControl : border, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', opacity: state === 'dim' ? 0.5 : 1 },
         style,
       ]}
     >
@@ -79,16 +80,16 @@ export function Choice({ label, onPress, state = 'idle', style, children }: { la
   );
 }
 
-/** Segmented control: a soft track with the selected option raised in white. */
+/** Segmented control: a pill track with the selected option filled in ink. */
 export function Seg<V extends string | number>({ options, value, onChange }: { options: { label: string; value: V }[]; value: V; onChange: (v: V) => void }) {
   const c = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: radius.chip, padding: 3, flexShrink: 1 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: 999, padding: 4, flexShrink: 1, borderWidth: 1, borderColor: c.line }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.surface : 'transparent', borderRadius: radius.chip, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44 }}>
-            <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.ink : c.inkSoft }}>{o.label}</Text>
+          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
+            <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.bg : c.inkSoft }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -96,10 +97,11 @@ export function Seg<V extends string | number>({ options, value, onChange }: { o
   );
 }
 
-export function Progress({ value, height = 6 }: { value: number; height?: number }) {
+/** A thin bar: neutral track, the accent only for what is done. */
+export function Progress({ value, height = 4 }: { value: number; height?: number }) {
   const c = useTheme();
   return (
-    <View style={{ height, backgroundColor: c.primarySoft, borderRadius: height, overflow: 'hidden' }}>
+    <View style={{ height, backgroundColor: c.surfaceAlt, borderRadius: height, overflow: 'hidden' }}>
       <View style={{ height, width: `${Math.max(0, Math.min(1, value)) * 100}%`, backgroundColor: c.primary, borderRadius: height }} />
     </View>
   );
@@ -109,7 +111,7 @@ export function Progress({ value, height = 6 }: { value: number; height?: number
 export function Badge({ label, accent }: { label: string; accent?: boolean }) {
   const c = useTheme();
   return (
-    <View style={{ backgroundColor: accent ? c.accentSoft : c.surfaceAlt, borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' }}>
+    <View style={{ backgroundColor: accent ? c.accentSoft : c.surfaceAlt, borderRadius: radius.small, borderWidth: 1, borderColor: c.line, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start' }}>
       <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: accent ? c.accent : c.inkSoft }}>{label}</Text>
     </View>
   );

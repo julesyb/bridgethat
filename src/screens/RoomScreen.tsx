@@ -4,18 +4,17 @@
  * Each player calls and plays from their own seat and sees only their own hand (and dummy once the opening lead is made).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
+import { TableFrame } from '../ui/Felt';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { shareOrCopy } from '../ui/share';
 import { SITE } from '../site';
-import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus, type VideoSignal } from '../net/room';
-import { VideoBar } from '../ui/VideoBar';
+import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
 import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../net/table';
 import { isRed, partnerOf, sideOf, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
@@ -54,8 +53,6 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const [note, setNote] = useState('');
 
   const send = (m: RoomMessage) => room.current?.send(m);
-  // video (website): setup messages for it go to the video panel
-  const videoInbox = useRef<((s: VideoSignal) => void) | null>(null);
   // the host applies a change, then sends the whole table to everyone
   const commit = (next: Table | null) => {
     if (!next) return;
@@ -73,8 +70,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
       },
       onPeople: setPeople,
       onMessage: (m: RoomMessage) => {
-        if (m.t === 'rtc') videoInbox.current?.(m);
-        else if (m.t === 'sync-request') {
+        if (m.t === 'sync-request') {
           if (host) send({ t: 'table', table: tableRef.current });
         } else if (m.t === 'table') {
           if (!host && isNewer(tableRef.current, m.table)) {
@@ -98,17 +94,6 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   const lobbySeats = table.seats ?? assignSeats(null, people);
   const mySeat: Seat | null = SEAT_ORDER.find((s) => lobbySeats[s]?.id === me.id) ?? null;
   const viewer: Seat = mySeat ?? 'S';
-  const insets = useSafeAreaInsets();
-  const { width: screenW } = useWindowDimensions();
-  // each player's video says where they sit and who they are, like the seats: West · Gus
-  const videoLabel = (id: string) => {
-    const seat = SEAT_ORDER.find((s) => lobbySeats[s]?.id === id);
-    const who = people.find((x) => x.id === id)?.name ?? '';
-    return seat ? `${seatName(seat)} · ${who}` : who;
-  };
-  const video = (
-    <VideoBar me={me.id} present={people.map((x) => x.id).filter((id) => id !== me.id)} label={videoLabel} send={(sig) => send(sig)} inbox={videoInbox} top={insets.top + (screenW < 600 ? 104 : 64)} />
-  );
 
   // remember the seat (and, for the host, the table) so a reload comes back to it
   useEffect(() => {
@@ -177,8 +162,21 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
 
   const start = () => commit(dealTable(tableRef.current, assignSeats(tableRef.current.seats, people)));
 
-  // the stages of the game; the video panel stays mounted across all of them, so a call is never dropped
+  // the stages of the game
   const stage = (): React.ReactNode => {
+  // a fifth person at a full table sees no cards: only that it is full
+  if (!host && table.phase !== 'lobby' && table.seats && !mySeat) {
+    return (
+      <Screen title={t('room.waitingRoom')} onBack={onExit}>
+        <Card pad={24} style={{ alignItems: 'center' }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, textAlign: 'center' }}>{t('room.full')}</Text>
+          <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
+            <Btn title={t('room.leave')} kind="ghost" onPress={onExit} />
+          </View>
+        </Card>
+      </Screen>
+    );
+  }
   // ---------- the auction ----------
   if (table.phase === 'auction' && table.fresh && table.auction) {
     const over = auctionOver(table.auction);
@@ -215,8 +213,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
           <Text accessibilityLabel={t('room.tableCode', { code: code.split('').join(' ') })} style={{ fontFamily: font.bold, fontSize: 48, letterSpacing: 10, color: c.ink, marginVertical: 6 }}>
             {code}
           </Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' ? c.bad : c.inkSoft, textAlign: 'center' }}>
-            {status === 'connecting' ? t('room.connecting') : status === 'error' ? t('room.cantReach') : host ? (friendsIn >= expect ? t('room.everyone') : t(expect === 1 ? 'room.friendsHereOne' : 'room.friendsHere', { n: friendsIn, expect })) : t('room.connected')}
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' || (!host && hostAway) ? c.bad : c.inkSoft, textAlign: 'center' }}>
+            {status === 'connecting' ? t('room.connecting') : status === 'error' ? t('room.cantReach') : !host && hostAway ? t('room.noTable') : host ? (friendsIn >= expect ? t('room.everyone') : t(expect === 1 ? 'room.friendsHereOne' : 'room.friendsHere', { n: friendsIn, expect })) : t('room.connected')}
           </Text>
           {host ? (
             <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
@@ -288,6 +286,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   return (
     <RoomTable setup={setup} by={nameOf(declarer)} code={code} tricks={p.showScore ? `${t('side.NS')} ${ns}  ·  ${t('side.EW')} ${ew}` : undefined} onExit={onExit}>
       <GameTable
+        vignette
         trump={setup.strain}
         {...tableProps({
           st,
@@ -333,7 +332,6 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   return (
     <View style={{ flex: 1 }}>
       {stage()}
-      {video}
     </View>
   );
 }
@@ -389,11 +387,12 @@ function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal
 
 function RoomTable({ setup, by, code, tricks, onExit, children }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2 }; by: string; code: string; tricks?: string; onExit: () => void; children: React.ReactNode }) {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
+  const header = (column: boolean) => <TableHeader column={column} level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel={t('room.leave')} chips={[{ text: t('room.table', { code }) }, ...(tricks ? [{ text: tricks }] : [])]} />;
   return (
-    <View style={{ flex: 1, backgroundColor: c.table }}>
-      <TableHeader level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel={t('room.leave')} chips={[{ text: t('room.table', { code }) }, ...(tricks ? [{ text: tricks }] : [])]} />
-      <View style={{ flex: 1, paddingBottom: insets.bottom }}>{children}</View>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <TableFrame side={header(true)} details={header(false)}>
+        {children}
+      </TableFrame>
     </View>
   );
 }

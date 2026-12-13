@@ -9,13 +9,14 @@ import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { GameMode } from './src/ui/GameMode';
 import { useLayout } from './src/ui/layout';
 import { useThemeColor } from './src/ui/themeColor';
-import { ThemeContext, board, dark, light, applyTextScale, useTheme } from './src/ui/theme';
+import { ThemeContext, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { deviceLang, setLang } from './src/i18n';
 import { applyContentLang } from './src/content/lang';
 import { Home } from './src/screens/Home';
 import type { NavIntent, Page } from './src/nav';
 import { Learn } from './src/screens/Learn';
+import { PlayMenu } from './src/screens/PlayMenu';
 import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
@@ -103,6 +104,8 @@ function Main() {
         return setPage('computer');
       case 'handReview':
         return setOverlay({ type: 'handReview', index: a.index });
+      case 'playMenu':
+        return setPage('play');
       case 'learn':
       case 'friends':
       case 'me':
@@ -152,14 +155,14 @@ function Main() {
     if (overlay?.type === 'results') return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
     if (overlay?.type === 'play')
       return (
-        <GameMode>
+        <GameMode dark>
           <PlayHand initial={overlay.setup} level={overlay.level} coached={overlay.coached} resume={overlay.resume} onExit={() => { setOverlay(null); setPage('home'); }} />
         </GameMode>
       );
     if (overlay?.type === 'room')
       return (
-        <GameMode>
-          <Suspense fallback={<View style={{ flex: 1, backgroundColor: board.bg }} />}>
+        <GameMode dark>
+          <Suspense fallback={<View style={{ flex: 1, backgroundColor: dark.bg }} />}>
             <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} onExit={() => setOverlay(null)} />
           </Suspense>
         </GameMode>
@@ -172,19 +175,19 @@ function Main() {
   // every screen change fades in, so moving around never snaps or blinks
   if (screen)
     return (
-      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: overlay!.type === 'play' || overlay!.type === 'room' ? board.bg : c.bg }}>
+      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: overlay!.type === 'play' || overlay!.type === 'room' ? dark.bg : c.bg }}>
         {screen}
       </FadeIn>
     );
 
   return (
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
-      {page === 'home' && <Home go={go} resumable={!!savedHand} />}
+      {page === 'home' && <Home go={go} saved={savedHand} onResume={() => savedHand && setOverlay({ type: 'play', resume: savedHand })} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
+      {page === 'play' && <PlayMenu go={go} onBack={home} />}
       {page === 'computer' && (
         <ComputerLevel
-          onBack={home}
-          onSettings={() => setPage('me')}
+          onBack={() => setPage('play')}
           saved={savedHand}
           onContinue={() => savedHand && setOverlay({ type: 'play', resume: savedHand })}
           onPick={(level) => {
@@ -194,7 +197,7 @@ function Main() {
           }}
         />
       )}
-      {page === 'friends' && <Friends pin={linkPin} onBack={home} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} />}
+      {page === 'friends' && <Friends pin={linkPin} onBack={() => setPage('play')} onRoom={(code, host, name, expect) => setOverlay({ type: 'room', code, host, name, expect })} />}
       {page === 'me' && <Settings onBack={home} openGlossary={() => setOverlay({ type: 'glossary' })} />}
     </FadeIn>
   );

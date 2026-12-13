@@ -8,7 +8,7 @@
  */
 
 /** Fields whose string value is prose. `choices` is an array of prose. */
-export const TEXT_KEYS = new Set(['title', 'subtitle', 'summary', 'body', 'tip', 'prompt', 'explain', 'statement', 'coach', 'hint', 'after', 'caption', 'lead', 'term', 'definition']);
+export const TEXT_KEYS = new Set(['title', 'subtitle', 'summary', 'skill', 'body', 'tip', 'prompt', 'explain', 'statement', 'coach', 'hint', 'after', 'caption', 'lead', 'term', 'definition']);
 const ARRAY_TEXT_KEYS = new Set(['choices']);
 const NEST_KEYS = new Set(['lessons', 'steps', 'diagram']);
 

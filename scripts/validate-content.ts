@@ -4,7 +4,7 @@
  */
 import { units } from '../src/content/index';
 import { glossary } from '../src/content/glossary';
-import { DRILL_IDS, type Step, type DealDiagram, type AuctionDisplay } from '../src/content/types';
+import { DRILL_IDS, DRILL_FOCUS, type Lesson, type Step, type DealDiagram, type AuctionDisplay } from '../src/content/types';
 import { parseHand, parseCard, parseCall, cardId, sameCard } from '../src/engine/cards';
 
 const errors: string[] = [];
@@ -150,13 +150,43 @@ function checkStep(where: string, s: Step) {
     case 'drill':
       if (!(DRILL_IDS as readonly string[]).includes(s.drill)) errors.push(`${where}: unknown drill "${s.drill}"`);
       if (!(s.count >= 1 && s.count <= 10)) errors.push(`${where}: drill count should be 1-10`);
+      if (s.focus !== undefined && !DRILL_FOCUS[s.drill]?.includes(s.focus)) errors.push(`${where}: unknown focus "${s.focus}" for drill "${s.drill}"`);
       break;
     default:
       errors.push(`${where}: unknown step kind ${(s as { kind: string }).kind}`);
   }
 }
 
+const words = (x?: string) => (x ? x.split(/\s+/).filter(Boolean).length : 0);
+
+/** The skill lesson format (see Lesson in src/content/types.ts): learn a little, then do a lot. */
+function checkSkillLesson(l: Lesson) {
+  if (!l.skill) return;
+  const where = l.id;
+  if (!l.skill.trim()) errors.push(`${where}: empty skill`);
+  if (words(l.skill) > 8) errors.push(`${where}: skill "${l.skill}" is long; name it in 8 words or fewer`);
+  const learn = l.steps.findIndex((s) => s.kind !== 'teach');
+  const learnCount = learn === -1 ? l.steps.length : learn;
+  if (learnCount > 2) errors.push(`${where}: ${learnCount} Learn steps; a skill lesson has at most 2`);
+  l.steps.slice(0, learnCount).forEach((s, i) => {
+    // a Learn card is one rule in large type (the title) and one short line or list under it
+    if (s.kind !== 'teach') return;
+    if (!s.title) errors.push(`${where} step ${i + 1}: Learn card needs the rule as its title`);
+    if (words(s.title) > 12) errors.push(`${where} step ${i + 1}: Learn rule has ${words(s.title)} words; keep it to 12`);
+    if (words(s.body) > 35) errors.push(`${where} step ${i + 1}: Learn line has ${words(s.body)} words; keep it to 35`);
+    if (s.tip) errors.push(`${where} step ${i + 1}: Learn cards have no tip; the title is the rule`);
+  });
+  const rest = l.steps.slice(learnCount);
+  if (rest.some((s) => s.kind === 'teach')) errors.push(`${where}: a teach step after the Do part starts; Learn steps go first`);
+  const reps = rest.reduce((n, s) => n + (s.kind === 'drill' ? s.count : s.kind === 'table' && !s.expect ? 0 : 1), 0);
+  if (reps < 6) errors.push(`${where}: ${reps} Do reps; a skill lesson needs at least 6`);
+  // doing beats recalling: most reps are a hand you act on, not a multiple-choice or true/false about words
+  const recall = rest.filter((s) => (s.kind === 'mcq' || s.kind === 'truefalse') && !('hand' in s && s.hand) && !('diagram' in s && s.diagram)).length;
+  if (recall * 3 > reps) errors.push(`${where}: ${recall} of ${reps} Do reps are questions with no hand; most should be hands to act on`);
+}
+
 let lessonCount = 0;
+let skillCount = 0;
 let stepCount = 0;
 let coreCount = 0;
 for (const u of units) {
@@ -168,8 +198,10 @@ for (const u of units) {
     if (l.core) coreCount++;
     if (ids.has(l.id)) errors.push(`duplicate lesson id ${l.id}`);
     ids.add(l.id);
-    if (l.steps.length < 4) warn.push(`${l.id}: only ${l.steps.length} steps`);
+    if (!l.skill && l.steps.length < 4) warn.push(`${l.id}: only ${l.steps.length} steps`);
     if (!l.steps.some((s) => s.kind !== 'teach' && s.kind !== 'table')) warn.push(`${l.id}: has no questions`);
+    if (l.skill) skillCount++;
+    checkSkillLesson(l);
     l.steps.forEach((s, i) => {
       stepCount++;
       checkStep(`${l.id} step ${i + 1}`, s);
@@ -183,6 +215,7 @@ for (const g of glossary) {
 for (const w of warn) console.log('warn:', w);
 for (const e of errors) console.log('ERROR:', e);
 console.log(`${units.length} units, ${lessonCount} lessons (${coreCount} quick-start), ${stepCount} steps, ${glossary.length} glossary terms`);
+console.log(`${skillCount} of ${lessonCount} lessons in the skill format (learn a little, do a lot)`);
 if (errors.length) {
   console.log(`${errors.length} error(s)`);
   process.exit(1);

@@ -1174,6 +1174,7 @@ export const unit: Unit = {
           answer: 2,
           explain: '40 - 12 - 11 - 15 = 2. Partner has almost nothing, so plan a defense that relies on your own cards, not his.',
         },
+        { kind: 'drill', drill: 'pointsLeft', count: 3 },
       ],
     },
 

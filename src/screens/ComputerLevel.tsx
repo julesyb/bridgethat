@@ -1,111 +1,86 @@
 /**
- * Play with computer: carry on the game you left, or pick how strong the computer is and start a new one.
- * The first time, you also choose the game (Chicago rounds or single hands); after that it is a line with Change,
- * which opens Settings.
+ * Play with the computer: carry on the game you left, or set up a new one.
+ * Game type and level are both visible at once; one Deal button at the bottom starts it.
  */
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
-import { font, radius, size, useTheme } from '../ui/theme';
+import { Seg } from '../ui/kit';
+import { Pill } from '../ui/Tiles';
+import { font, size, useTheme } from '../ui/theme';
 import { LEVELS, type Level } from '../engine/robots';
 import { useProgress } from '../progress';
 import type { SavedHand } from '../savedHand';
 import { t } from '../i18n';
+import Svg, { Path } from 'react-native-svg';
 
 type Game = 'chicago' | 'single';
-const GAMES: { id: Game; title: 'game.chicago' | 'game.single'; sub: 'game.chicagoSub' | 'game.singleSub' }[] = [
-  { id: 'chicago', title: 'game.chicago', sub: 'game.chicagoSub' },
-  { id: 'single', title: 'game.single', sub: 'game.singleSub' },
-];
 
-export function ComputerLevel({ onPick, onBack, saved, onContinue, onSettings }: { onPick: (level: Level) => void; onBack: () => void; saved?: SavedHand | null; onContinue?: () => void; onSettings?: () => void }) {
+function Label({ children }: { children: string }) {
+  const c = useTheme();
+  return <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginBottom: 10, marginTop: 22 }}>{children}</Text>;
+}
+
+export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (level: Level) => void; onBack: () => void; saved?: SavedHand | null; onContinue?: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
-  // first time: the game is chosen here, once (Chicago unless you pick otherwise)
-  const firstTime = !p.game;
-  const [game, setGame] = useState<Game>(p.game ?? 'chicago');
+  const game: Game = p.game ?? 'chicago';
+  const [level, setLevel] = useState<Level>(p.robots ?? 'intermediate');
+  const meta = saved ? [t('bid.explainBoard', { n: saved.fresh.board }), saved.level ? t(`level.${saved.level}`) : null].filter(Boolean).join(' · ') : '';
+  const deal = () => {
+    update((x) => ({ ...x, robots: level, game: x.game ?? game }));
+    onPick(level);
+  };
   return (
-    <Screen title={t('level.title')} onBack={onBack}>
-      {firstTime ? (
-        <View style={{ gap: 8, marginTop: 4, marginBottom: 16 }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('game.title')}</Text>
-          {GAMES.map((g) => {
-            const on = game === g.id;
-            return (
-              <Pressable
-                key={g.id}
-                onPress={() => setGame(g.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.card, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.lineControl, backgroundColor: c.surface }}
-              >
-                <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: on ? 6 : 2, borderColor: on ? c.primary : c.lineControl }} />
-                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t(g.title)}</Text>
-                <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t(g.sub)}</Text>
-              </Pressable>
-            );
-          })}
-          <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>{t('game.once')}</Text>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, marginTop: 8 }}>{t('game.pickLevel')}</Text>
-        </View>
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4, padding: 14, borderRadius: radius.card, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t('game.label')}</Text>
-            <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t(p.game === 'chicago' ? 'game.chicago' : 'game.single')}</Text>
-          </View>
-          {onSettings ? (
-            <Pressable onPress={onSettings} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.primary }}>{t('game.change')}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      )}
+    <Screen title={t('home.withComputer')} backLabel={t('home.play')} onBack={onBack} footer={<Pill big title={t('level.deal')} onPress={deal} />}>
       {saved && onContinue ? (
-        <>
-          <Pressable
-            onPress={onContinue}
-            accessibilityRole="button"
-            accessibilityLabel={t('level.continue')}
-            style={({ pressed }) => ({ marginTop: 8, borderRadius: radius.card + 4, backgroundColor: c.primary, paddingVertical: 18, paddingHorizontal: 20, transform: [{ scale: pressed ? 0.985 : 1 }] })}
-          >
-            <Text style={{ fontFamily: font.display, fontSize: size.title - 2, color: c.onPrimary }}>{t('level.continue')}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.onPrimary, opacity: 0.9, marginTop: 4 }}>
-              {[
-                t('bid.explainBoard', { n: saved.fresh.board }),
-                saved.level ? t(`level.${saved.level}`) : null,
-                saved.session.hands ? t('level.scoreLine', { we: saved.session.we, they: saved.session.they }) : null,
-              ]
-                .filter(Boolean)
-                .join('  ·  ')}
-            </Text>
-          </Pressable>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.inkSoft, marginTop: 24 }}>{t('level.newGame')}</Text>
-        </>
+        <Pressable
+          onPress={onContinue}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('level.continue')}. ${meta}`}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? c.surfaceAlt : c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.line, paddingVertical: 14, paddingHorizontal: 16 })}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('level.continue')}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2 }}>{meta}</Text>
+          </View>
+          <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={16} height={16} viewBox="0 0 24 24">
+              <Path d="M8 5v14l11-7z" fill={c.bg} />
+            </Svg>
+          </View>
+        </Pressable>
       ) : null}
-      <View style={{ gap: 12, marginTop: 8 }}>
-        {LEVELS.map((l) => {
-          const last = l.id === p.robots;
+
+      <Label>{saved ? t('level.newGame') : t('game.label')}</Label>
+      <Seg<Game>
+        options={[
+          { label: t('game.chicago'), value: 'chicago' },
+          { label: t('game.single'), value: 'single' },
+        ]}
+        value={game}
+        onChange={(g) => update((x) => ({ ...x, game: g }))}
+      />
+
+      <Label>{t('game.pickLevel')}</Label>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {LEVELS.map((l, i) => {
+          const on = l.id === level;
           return (
             <Pressable
               key={l.id}
-              onPress={() => {
-                update((x) => ({ ...x, robots: l.id, game: x.game ?? game }));
-                onPick(l.id);
-              }}
-              accessibilityRole="button"
-              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-                minHeight: 76,
-                borderRadius: radius.card + 4,
-                borderWidth: last ? 2.5 : 1.5,
-                borderColor: last ? c.primary : c.lineControl,
-                backgroundColor: hovered ? c.surfaceAlt : c.surface,
-                alignItems: 'center',
-                justifyContent: 'center',
-                transform: [{ scale: pressed ? 0.985 : 1 }],
-              })}
+              onPress={() => setLevel(l.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={t(`level.${l.id}`)}
+              style={({ pressed }) => ({ flex: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 4, borderRadius: 16, borderWidth: 1, borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : pressed ? c.surfaceAlt : c.surface })}
             >
-              <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t(`level.${l.id}`)}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.semibold, fontSize: size.body, color: on ? c.primary : c.ink }}>{t(`level.${l.id}`)}</Text>
+              <View style={{ flexDirection: 'row', gap: 4, marginTop: 8 }}>
+                {[0, 1, 2, 3].map((d) => (
+                  <View key={d} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: d <= i ? c.primary : c.lineControl, opacity: d <= i ? 1 : 0.5 }} />
+                ))}
+              </View>
             </Pressable>
           );
         })}

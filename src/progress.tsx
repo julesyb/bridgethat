@@ -116,6 +116,9 @@ export const freshProgress = (): Progress => ({
   record: { won: 0, lost: 0, tied: 0 },
 });
 
+/** Settings > Text size: Standard, Large, Larger, Largest. Body text 16, 18, 21, 23. */
+export const TEXT_SCALES = [1, 1.125, 1.3125, 1.4375] as const;
+
 export function today(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -180,7 +183,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           const saved = JSON.parse(raw);
           // one path with every module open, and hints off until the player turns them on in a game
           const moved = saved.controlsV2 ? {} : { tips: false, controlsV2: true };
-          setP({ ...freshProgress(), ...saved, ...moved, unlockAll: true, path: 'deep' });
+          // text sizes moved down a step (Standard is now a normal size): keep anyone who chose Large or Largest at the size they had
+          const scale = saved.textScale === 1.15 ? TEXT_SCALES[2] : saved.textScale === 1.3 ? TEXT_SCALES[3] : saved.textScale;
+          setP({ ...freshProgress(), ...saved, ...moved, ...(scale !== undefined ? { textScale: scale } : null), unlockAll: true, path: 'deep' });
         }
         // everyone gets a character to start with; change it in Settings
         setP((x) => (x.avatar ? x : { ...x, avatar: newAvatarSeed() }));

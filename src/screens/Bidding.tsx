@@ -15,7 +15,8 @@ import { Brackets } from '../ui/Brackets';
 import { GameControls } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
-import { font, radius, size, space, useTheme } from '../ui/theme';
+import { font, onFill, onFillInk, radius, size, softFill, space, useTheme } from '../ui/theme';
+import { Felt } from '../ui/Felt';
 import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
 import { auctionOver, contractOf, meaningOf, robotCall, seatAt, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
@@ -152,10 +153,10 @@ export function Bidding({
                   onPress={() => update((x) => ({ ...x, countPoints: !x.countPoints }))}
                   accessibilityRole="switch"
                   accessibilityState={{ checked: !!p.countPoints }}
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: p.countPoints ? c.cardBack : 'rgba(255,255,255,0.55)', opacity: pressed ? 0.8 : 1 })}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: p.countPoints ? onFill(c) : softFill(c), opacity: pressed ? 0.8 : 1 })}
                 >
-                  <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: p.countPoints ? '#FFFFFF' : c.ink }}>{'\u2211'}</Text>
-                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.countPoints ? '#FFFFFF' : c.ink }}>{t('bid.count')}</Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: p.countPoints ? onFillInk(c) : c.ink }}>{'\u2211'}</Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: p.countPoints ? onFillInk(c) : c.ink }}>{t('bid.count')}</Text>
                 </Pressable>
                 {p.countPoints ? (
                   <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{countLine(fresh.deal[viewer])}</Text>
@@ -172,8 +173,8 @@ export function Bidding({
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <HomeButton onPress={onExit} label={exitLabel} />
             {/* a phone has no hover: tap for what Dealer and the red lines mean */}
-            <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? t('bid.hideExplain') : t('bid.marks')} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.chip, backgroundColor: explain ? c.cardBack : 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: explain ? '#FFFFFF' : c.ink }}>i</Text>
+            <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? t('bid.hideExplain') : t('bid.marks')} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.chip, backgroundColor: explain ? onFill(c) : softFill(c), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: explain ? onFillInk(c) : c.ink }}>i</Text>
             </Pressable>
           </View>
         </View>
@@ -276,8 +277,8 @@ export function Bidding({
               <View>
               <View style={{ alignItems: 'center', minHeight: tight ? 4 : short ? 30 : 36, justifyContent: 'center' }}>
                 {myTurn && !tight ? (
-                  <FadeIn key={a.calls.length} rise={4} style={{ backgroundColor: c.cardBack, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 16 }}>
-                    <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: '#FFFFFF' }}>{t('bid.yourTurn')}</Text>
+                  <FadeIn key={a.calls.length} rise={4} style={{ backgroundColor: onFill(c), borderRadius: 999, paddingVertical: 6, paddingHorizontal: 16 }}>
+                    <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: onFillInk(c) }}>{t('bid.yourTurn')}</Text>
                   </FadeIn>
                 ) : null}
               </View>
@@ -288,7 +289,12 @@ export function Bidding({
               </Brackets>
               </View>
             )}
-            {viewer ? <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : height < 700 ? Math.max(56, height * 0.09) : 104} /> : null}
+            {/* your hand lies on the felt, as at the table */}
+            {viewer ? (
+              <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: short ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
+                <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : height < 700 ? Math.max(56, height * 0.09) : 104} />
+              </Felt>
+            ) : null}
             {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
             {short ? null : countBlock}
           </View>

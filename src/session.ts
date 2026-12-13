@@ -1,5 +1,5 @@
 /** Builds practice sessions: lessons (with warm-up), unit final tests, quick rounds, daily challenge and review. */
-import type { DrillId, Step, TeachStep } from './content/types';
+import type { DrillId, DrillStep, Lesson, Step, TeachStep } from './content/types';
 import { DRILL_IDS } from './content/types';
 import { units } from './content/index';
 import {
@@ -21,6 +21,8 @@ export interface SessionItem {
   tag?: string;
   /** true = taught in-seat at the card table, coached; false = quiz, off the table. */
   onTable?: boolean;
+  /** Skill lessons: the short Learn part, or the Do part (the reps that earn the skill). */
+  phase?: 'learn' | 'do';
 }
 
 export type SessionKind = 'lesson' | 'unitTest' | 'testOut' | 'placement' | 'round' | 'review' | 'drill';
@@ -35,6 +37,8 @@ export interface Session {
   drill?: DrillId;
   /** placement: which unit each item belongs to */
   unitOf?: (string | null)[];
+  /** Skill lessons: what the player can do once the lesson is passed. */
+  skill?: string;
 }
 
 const banner = (title: string, body: string): SessionItem => ({ step: { kind: 'teach', title, body } as TeachStep });
@@ -80,10 +84,32 @@ function expandSteps(lessonId: string, steps: Step[], rng: Rng): SessionItem[] {
   const out: SessionItem[] = [];
   steps.forEach((s, i) => {
     if (s.kind === 'drill') {
-      for (let k = 0; k < s.count; k++) out.push({ step: generate(s.drill, rng), key: `drill:${s.drill}`, tag: t('session.freshHand') });
+      for (let k = 0; k < s.count; k++) out.push({ step: generate(s.drill, rng, s.focus), key: `drill:${s.drill}`, tag: t('session.freshHand') });
     } else out.push({ step: s, key: isQuestion(s) ? `${lessonId}#${i}` : undefined });
   });
   return out;
+}
+
+/** Drill steps (with their focus) in some lessons: where fresh hands for a test or placement come from. */
+function drillSteps(lessons: Lesson[]): DrillStep[] {
+  return lessons.flatMap((l) => l.steps.filter((s): s is DrillStep => s.kind === 'drill'));
+}
+
+const freshItem = (d: DrillStep, rng: Rng, tag?: string): SessionItem => ({ step: generate(d.drill, rng, d.focus), key: `drill:${d.drill}`, tag: tag ?? t('session.freshHand') });
+
+/**
+ * A skill lesson: Learn (at most two short steps at the table), then Do, in the order written, every hand you act on
+ * at the table. No separate check: the Do reps are the check, and they earn the skill.
+ */
+function skillSession(lesson: Lesson, unitId: string, warm: SessionItem[], rng: Rng): Session {
+  const items: SessionItem[] = warm.map((it) => ({ ...it, tag: t('session.warmUp') }));
+  for (const it of expandSteps(lesson.id, lesson.steps, rng)) {
+    const learn = it.step.kind === 'teach';
+    // Learn is a plain page with the rule in large type; Do happens at the table
+    const onTable = !learn && TABLE_KINDS.has(it.step.kind);
+    items.push({ ...it, onTable, phase: learn ? 'learn' : 'do', tag: undefined });
+  }
+  return { kind: 'lesson', title: lesson.title, items, lessonId: lesson.id, unitId, skill: lesson.skill };
 }
 
 export function lessonSession(p: Progress, lessonId: string, rng: Rng = Math.random): Session {
@@ -93,6 +119,7 @@ export function lessonSession(p: Progress, lessonId: string, rng: Rng = Math.ran
     .map((k) => keyToItem(k, rng, t('session.warmUp')))
     .filter((x): x is SessionItem => !!x)
     .slice(0, pool.length >= 6 ? 3 : 2);
+  if (f.lesson.skill) return skillSession(f.lesson, f.unit.id, warm, rng);
   const items: SessionItem[] = [];
   if (warm.length) {
     items.push(banner(t('session.warmUp'), t('session.warmUpBody')));
@@ -121,11 +148,18 @@ export function unitTestSession(p: Progress, unitId: string, rng: Rng = Math.ran
   const idx = unitIndex(unitId);
   const olderPool = learnedKeys(p, (id) => unitIndex(id) < idx);
   const older = pickReview(p, olderPool, 4, rng);
-  const drills = [...new Set(lessons.flatMap((l) => l.steps.filter((s) => s.kind === 'drill').map((s) => (s as { drill: DrillId }).drill)))].slice(0, 3);
+  // one fresh hand per distinct drill and focus, so every skill in the unit is tested
+  const seen = new Set<string>();
+  const drills = shuffle(rng, drillSteps(lessons)).filter((d) => {
+    const k = `${d.drill}:${d.focus ?? ''}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
 
   const ownItems = own.map((k) => keyToItem(k, rng, t('learn.module', { n: unit.number }))).filter((x): x is SessionItem => !!x);
   const olderItems = older.map((k) => keyToItem(k, rng)).filter((x): x is SessionItem => !!x);
-  const drillItems = drills.map((d) => ({ step: generate(d, rng), key: `drill:${d}`, tag: t('session.freshHand') }) as SessionItem);
+  // units taught mostly with fresh hands have few written questions: fresh hands fill the test to 12
+  const fill = Math.max(3, 12 - ownItems.length);
+  const drillItems = drills.length ? Array.from({ length: fill }, (_, i) => freshItem(drills[i % drills.length], rng)) : [];
   // interleave: every third question is an older or fresh one
   const mixed: SessionItem[] = [];
   const extra = [...olderItems, ...drillItems];
@@ -212,12 +246,13 @@ export function placementSession(rng: Rng = Math.random): Session {
       });
       if (qs.length) keys.push(qs[qs.length - 1 - Math.floor(rng() * Math.min(2, qs.length))]);
     }
-    for (const k of keys.slice(0, 2)) {
-      const it = keyToItem(k, rng, t('learn.module', { n: u.number }));
-      if (it) {
-        items.push(it);
-        unitOf.push(u.id);
-      }
+    const picked = keys.slice(0, 2).map((k) => keyToItem(k, rng, t('learn.module', { n: u.number }))).filter((x): x is SessionItem => !!x);
+    // skill lessons are taught with fresh hands: test those instead
+    const fresh = drillSteps(picks);
+    for (let k = 0; picked.length < 2 && k < fresh.length; k++) picked.push(freshItem(fresh[k], rng, t('learn.module', { n: u.number })));
+    for (const it of picked) {
+      items.push(it);
+      unitOf.push(u.id);
     }
   }
   return { kind: 'placement', title: t('session.placement'), items, unitOf };
