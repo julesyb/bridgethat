@@ -20,8 +20,7 @@ import { addPassedOut, addPlayed, dealsPlayed, newSession, roundOver, type GameM
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
 import { ScoreCard, resultText, signed } from '../ui/ScoreCard';
 import { Header } from '../ui/Header';
-import { GLOW_GREEN, GLOW_RED, Pill, TILE_RADIUS } from '../ui/Tiles';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Pill } from '../ui/Tiles';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
@@ -414,73 +413,60 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   const lead = diff === 0 ? t(over ? 'chicago.roundTied' : 'chicago.level') : diff > 0 ? t(over ? 'chicago.wonBy' : 'chicago.leadBy', { n: diff }) : t(over ? 'chicago.lostBy' : 'chicago.behindBy', { n: -diff });
   const label = chicago ? t('chicago.dealOf', { n: dealNo, of: CHICAGO_DEALS }) : setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result');
   const total = (name: string, n: number, win: boolean) => (
-    <View style={{ flex: 1, alignItems: 'center' }}>
+    <View>
       <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{name}</Text>
-      <Text style={{ fontFamily: font.display, fontSize: size.title, color: win ? c.ink : c.inkSoft, marginTop: 2, fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: win ? c.ink : c.inkSoft, fontVariant: ['tabular-nums'] }}>{n}</Text>
     </View>
   );
-  const glow = good ? GLOW_GREEN : GLOW_RED;
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
       <Header onBack={onExit} title={t('common.home')} soft />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 }}>
-        <View style={{ maxWidth: 440, width: '100%', alignSelf: 'center' }}>
-          {/* what this deal was worth to you, then the contract and result as a scorecard writes them */}
-          <View style={{ borderRadius: TILE_RADIUS, overflow: 'hidden', backgroundColor: glow[2] }}>
-            <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-              <Defs>
-                <RadialGradient id="resGlow" cx="85" cy="0" r="120" gradientUnits="userSpaceOnUse">
-                  <Stop offset="0" stopColor={glow[0]} />
-                  <Stop offset="0.55" stopColor={glow[1]} />
-                  <Stop offset="1" stopColor={glow[2]} />
-                </RadialGradient>
-              </Defs>
-              <Rect x="0" y="0" width="100" height="100" fill="url(#resGlow)" />
-            </Svg>
-            <View style={{ padding: 22 }}>
-              <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: '#FFFFFF' }}>{label}</Text>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 24 }}>
+        <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
+          <View style={{ backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
+            {/* what this deal was worth to you, then the contract and result as a scorecard writes them */}
+            <View style={{ padding: 18 }}>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 4 }}>
+                <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.display, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'] }}>
+                  {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : signed(pts)}
+                </Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
+                  {setup.level}
+                  <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
+                  {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
+                  <Text style={{ fontFamily: font.regular, color: c.inkSoft }}> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} </Text>
+                  {resultText(result)}
+                </Text>
               </View>
-              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: Math.round(size.display * 2.2), lineHeight: Math.round(size.display * 2.5), color: '#FFFFFF', marginTop: 14, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>
-                {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : signed(pts)}
-              </Text>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: '#FFFFFF', marginTop: 2 }}>
-                {setup.level}
-                <Text style={{ color: red ? '#FF8A8D' : '#FFFFFF' }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
-                {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
-                <Text style={{ fontFamily: font.regular, color: 'rgba(255,255,255,0.72)' }}> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} </Text>
-                {resultText(result)}
-              </Text>
             </View>
-          </View>
-
-          {/* the running score: both sides, and who is ahead by how much */}
-          <View style={{ marginTop: 12, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, paddingVertical: 16 }}>
-            <View style={{ flexDirection: 'row' }}>
+            {/* the running score: both sides, and who is ahead by how much */}
+            <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
               {total(t('score.we'), session.we, diff >= 0)}
-              <View style={{ width: 1, backgroundColor: c.line }} />
               {total(t('score.they'), session.they, diff <= 0)}
+              <Text style={{ flex: 1, textAlign: 'right', fontFamily: font.medium, fontSize: size.small, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.inkSoft }}>{lead}</Text>
             </View>
-            <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.inkSoft, textAlign: 'center', marginTop: 10 }}>{lead}</Text>
+            {rows.length ? (
+              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
+                <ScoreCard rows={rows} chicago={chicago} />
+              </View>
+            ) : null}
           </View>
-          {rows.length ? (
-            <View style={{ marginTop: 12, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16 }}>
-              <ScoreCard rows={rows} chicago={chicago} />
-            </View>
-          ) : null}
           {ch ? (
             <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textAlign: 'center', marginTop: 14 }}>
               {t('play.challengeLine', { name: ch.name ?? t('play.friend'), theirs: ch.tricks, mine: final.declarerTricks })} {final.declarerTricks > ch.tricks ? t('play.won') : final.declarerTricks === ch.tricks ? t('play.tied') : t('play.lost')}
             </Text>
           ) : null}
+          <View style={{ gap: 4, marginTop: 18 }}>
+            <Pill title={over ? t('chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
+            {onDebrief ? (
+              <Pressable onPress={onDebrief} accessibilityRole="button" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44 }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textDecorationLine: 'underline' }}>{t('play.review')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </ScrollView>
-      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 18 }}>
-        <View style={{ maxWidth: 440, width: '100%', alignSelf: 'center', gap: 10 }}>
-          <Pill big title={over ? t('chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
-          {onDebrief ? <Pill title={t('play.review')} kind="ghost" onPress={onDebrief} /> : null}
-        </View>
-      </View>
     </FadeIn>
   );
 }
