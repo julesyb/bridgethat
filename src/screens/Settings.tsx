@@ -9,6 +9,7 @@ import { TEXT_SCALES, useProgress, type ThemePref, type Progress } from '../prog
 import { LANGS, getLang, t, type Lang } from '../i18n';
 
 import { SITE } from '../site';
+import { IconChevron } from '../ui/icons';
 
 function Label({ label, sub }: { label: string; sub?: string }) {
   const c = useTheme();
@@ -34,11 +35,25 @@ function Toggle({ label, sub, value, onChange }: { label: string; sub?: string; 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, minHeight: 56, gap: 12 }}>
       <Label label={label} sub={sub} />
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: c.primary, false: c.line }} accessibilityLabel={label} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: c.primary, false: c.lineControl }} accessibilityLabel={label} />
     </View>
   );
 }
 
+/** One row in a settings list: a label and an arrow, or a red label for something destructive. */
+function LinkRow({ label, onPress, first, danger }: { label: string; onPress: () => void; first?: boolean; danger?: boolean }) {
+  const c = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 16, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
+    >
+      <Text style={{ flex: 1, fontFamily: font.medium, fontSize: size.body, color: danger ? c.bad : c.ink }}>{label}</Text>
+      {danger ? null : <IconChevron color={c.inkSoft} size={16} />}
+    </Pressable>
+  );
+}
 
 function confirm(msg: string, yes: () => void) {
   if (Platform.OS === 'web') {
@@ -123,30 +138,24 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
         <Toggle label={t('you.showScore')} sub={t('you.showScoreSub')} value={p.showScore} onChange={(v) => set('showScore', v)} />
       </Card>
 
-      {openGlossary ? (
-        <Pressable onPress={openGlossary} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', marginTop: 8 }}>
-          <Text style={{ fontFamily: font.medium, color: c.primary, fontSize: size.body }}>{t('you.terms')} {'\u203a'}</Text>
-        </Pressable>
-      ) : null}
       <Eyebrow>{t('you.about')}</Eyebrow>
-      <Card pad={16}>
-        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.45 }}>
-          {t('you.aboutText')}
-        </Text>
+      <Card pad={0}>
         {[
-          [t('you.privacy'), '/privacy'],
-          [t('you.support'), '/support'],
-          [t('you.termsOfUse'), '/terms'],
-        ].map(([l, path]) => (
-          <Pressable key={path} onPress={() => Linking.openURL(`${SITE}${path}`)} style={{ paddingVertical: 12, minHeight: 48 }}>
-            <Text style={{ fontFamily: font.medium, color: c.primary, fontSize: size.body }}>{l}</Text>
-          </Pressable>
+          ...(openGlossary ? [{ label: t('you.terms'), onPress: openGlossary }] : []),
+          { label: t('you.privacy'), onPress: () => Linking.openURL(`${SITE}/privacy`) },
+          { label: t('you.support'), onPress: () => Linking.openURL(`${SITE}/support`) },
+          { label: t('you.termsOfUse'), onPress: () => Linking.openURL(`${SITE}/terms`) },
+        ].map((r, i) => (
+          <LinkRow key={r.label} label={r.label} onPress={r.onPress} first={i === 0} />
         ))}
-        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>{t('you.version')} {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
       </Card>
-      <Pressable onPress={() => confirm(t('you.resetConfirm'), reset)} style={{ alignSelf: 'center', padding: 16, marginTop: 10, minHeight: 48 }}>
-        <Text style={{ fontFamily: font.medium, color: c.bad, fontSize: size.body }}>{t('you.reset')}</Text>
-      </Pressable>
+      <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.45, marginTop: 12, marginHorizontal: 4 }}>
+        {t('you.aboutText')}
+      </Text>
+      <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkFaint, marginTop: 6, marginHorizontal: 4 }}>{t('you.version')} {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
+      <Card pad={0} style={{ marginTop: 24 }}>
+        <LinkRow label={t('you.reset')} onPress={() => confirm(t('you.resetConfirm'), reset)} first danger />
+      </Card>
     </Screen>
   );
 }
