@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Progress as Bar } from '../ui/kit';
+import { Progress as Bar, Rich } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { ROBOT_AVATAR } from '../ui/Avatar';
@@ -138,13 +138,11 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
             {notes.length ? (
               notes.map((n) => (
                 <View key={n.i} style={{ borderLeftWidth: 4, borderLeftColor: c.badMark, paddingLeft: 12 }}>
-                  <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>{plain(explainReview(n.r, need))}</Text>
+                  <Rich text={explainReview(n.r, need)} style={{ lineHeight: size.body * 1.4 }} />
                 </View>
               ))
             ) : (
-              <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>
-                {pending ? t('debrief.studyingTrick') : trickSummary(shown)}
-              </Text>
+              <Rich text={pending ? t('debrief.studyingTrick') : trickSummary(shown)} style={{ lineHeight: size.body * 1.4 }} />
             )}
           </FadeIn>
 
@@ -178,7 +176,6 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
 }
 
 /** the coach's notes use **bold** markers; the panel shows plain text */
-const plain = (s: string) => s.replace(/\*\*/g, '');
 
 /** "West led ♦5. You won it with ♦A." */
 function trickSummary(tr: PlayState['tricks'][number]): string {

@@ -3,7 +3,7 @@
  * You sit South. The auction decides who declares; declarer plays dummy too. Robots take the seats nobody sits in.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
 import { font, radius, size, useTheme } from '../ui/theme';
@@ -12,14 +12,14 @@ import { TableHeader } from '../ui/TableHeader';
 import { GameControls } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
-import { HomeButton } from '../ui/HomeButton';
 import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore } from '../engine/scoring';
 import { addPassedOut, addPlayed, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
-import { ScoreCard } from '../ui/ScoreCard';
+import { ScoreCard, resultText, signed } from '../ui/ScoreCard';
+import { Header } from '../ui/Header';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
@@ -404,66 +404,64 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   const over = chicago && roundOver(session);
   const ch = setup.challenge;
   const red = setup.strain !== 'NT' && isRed(setup.strain);
+  const rows = session.rows ?? [];
+  const row = rows[rows.length - 1];
+  const pts = row ? row.we - row.they : null;
+  const result = final.declarerTricks - need;
+  const diff = session.we - session.they;
+  const lead = diff === 0 ? t(over ? 'chicago.roundTied' : 'chicago.level') : diff > 0 ? t(over ? 'chicago.wonBy' : 'chicago.leadBy', { n: diff }) : t(over ? 'chicago.lostBy' : 'chicago.behindBy', { n: -diff });
+  const label = chicago ? t('chicago.dealOf', { n: dealNo, of: CHICAGO_DEALS }) : setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result');
+  const total = (name: string, n: number, win: boolean) => (
+    <View style={{ flex: 1, alignItems: 'center' }}>
+      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{name}</Text>
+      <Text style={{ fontFamily: font.number, fontSize: size.title, color: win ? c.ink : c.inkSoft, marginTop: 2, fontVariant: ['tabular-nums'] }}>{n}</Text>
+    </View>
+  );
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
-      <View style={{ flex: 1, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
-        <View style={{ alignItems: 'flex-start' }}>
-          <HomeButton onPress={onExit} />
-        </View>
-        <View style={{ flex: 1, justifyContent: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-          {/* everything about the result sits on one white card, nothing floats on the green */}
-          <View style={{ backgroundColor: c.surface, borderRadius: radius.xl, overflow: 'hidden' }}>
-            <View style={{ alignItems: 'center', paddingTop: 22, paddingBottom: 18, paddingHorizontal: 16 }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
-                {chicago ? t('chicago.dealOf', { n: dealNo, of: CHICAGO_DEALS }) : setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result')}
+      <Header onBack={onExit} title={label} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 24 }}>
+        <View style={{ maxWidth: 440, width: '100%', alignSelf: 'center' }}>
+          <View style={{ backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
+            {/* what this deal was worth to you, then the contract and result as a scorecard writes them */}
+            <View style={{ alignItems: 'center', paddingTop: 24, paddingBottom: 20, paddingHorizontal: 16 }}>
+              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: 56, lineHeight: 64, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'] }}>
+                {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : signed(pts)}
               </Text>
-              {/* first the answer to "did we win?", in plain words and colour */}
-              <Text style={{ fontFamily: font.display, fontSize: 40, color: good ? c.good : c.bad, marginTop: 6 }}>{good ? t('play.youWon') : t('play.youLost')}</Text>
-              {/* then the contract and the result as a scorecard writes it */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 8 }}>
-                <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
-                  {setup.level}
-                  <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
-                  {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
-                  <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })}</Text>
-                </Text>
-                <View style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: good ? c.goodSoft : c.badSoft }}>
-                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: good ? c.good : c.bad }}>
-                    {made
-                      ? final.declarerTricks > need
-                        ? t('play.madePlus', { n: final.declarerTricks - need })
-                        : t('play.made')
-                      : t('play.down', { n: need - final.declarerTricks })}
-                  </Text>
-                </View>
+              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, marginTop: 4 }}>
+                {setup.level}
+                <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
+                {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
+                <Text style={{ fontFamily: font.regular, color: c.inkSoft }}> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} </Text>
+                {resultText(result)}
+              </Text>
+            </View>
+            {/* the running score: both sides, and who is ahead by how much */}
+            <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 14 }}>
+              <View style={{ flexDirection: 'row' }}>
+                {total(t('score.we'), session.we, diff >= 0)}
+                <View style={{ width: 1, backgroundColor: c.line }} />
+                {total(t('score.they'), session.they, diff <= 0)}
               </View>
+              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.inkSoft, textAlign: 'center', marginTop: 10 }}>{lead}</Text>
             </View>
-            {/* the score sheet for the sitting: every board so far, this one last, and the totals */}
-            <View style={{ borderTopWidth: 1, borderTopColor: c.line }}>
-              {over ? (
-                <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 4 }}>
-                  <Text style={{ fontFamily: font.display, fontSize: size.title, color: session.we >= session.they ? c.good : c.bad }}>
-                    {session.we === session.they ? t('chicago.roundTied') : session.we > session.they ? t('chicago.youWonRound') : t('chicago.theyWonRound')}
-                  </Text>
-                  <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, marginTop: 2 }}>{t('chicago.roundScore', { we: session.we, they: session.they })}</Text>
-                </View>
-              ) : null}
-              <ScoreCard rows={session.rows ?? []} we={session.we} they={session.they} chicago={chicago} />
-            </View>
+            {rows.length ? (
+              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 16 }}>
+                <ScoreCard rows={rows} chicago={chicago} />
+              </View>
+            ) : null}
           </View>
           {ch ? (
             <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textAlign: 'center', marginTop: 14 }}>
               {t('play.challengeLine', { name: ch.name ?? t('play.friend'), theirs: ch.tricks, mine: final.declarerTricks })} {final.declarerTricks > ch.tricks ? t('play.won') : final.declarerTricks === ch.tricks ? t('play.tied') : t('play.lost')}
             </Text>
           ) : null}
-
-          <View style={{ gap: 10, marginTop: 28 }}>
+          <View style={{ gap: 8, marginTop: 20 }}>
             <Btn title={over ? t('chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
             {onDebrief ? <Btn title={t('play.review')} kind="ghost" onPress={onDebrief} /> : null}
           </View>
-
         </View>
-      </View>
+      </ScrollView>
     </FadeIn>
   );
 }
