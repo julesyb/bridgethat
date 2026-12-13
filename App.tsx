@@ -184,7 +184,7 @@ function Main() {
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
       {page === 'home' && <Home go={go} resumable={!!savedHand} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
-      {page === 'play' && <PlayMenu go={go} onBack={home} resumable={!!savedHand} />}
+      {page === 'play' && <PlayMenu go={go} onBack={home} />}
       {page === 'computer' && (
         <ComputerLevel
           onBack={home}

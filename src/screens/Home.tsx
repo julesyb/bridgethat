@@ -17,14 +17,13 @@ import type { NavIntent } from '../nav';
 import { t } from '../i18n';
 
 /** `resumable`: an unfinished hand against the computer is waiting; Play says so, and the computer option carries it on. */
-export function Home({ go, resumable }: { go: (a: NavIntent) => void; resumable?: boolean }) {
+export function Home({ go }: { go: (a: NavIntent) => void; resumable?: boolean }) {
   const c = useTheme();
   const { p } = useProgress();
   const up = nextUp(p);
   const unitLessons = up.type === 'done' ? [] : (pathUnits(p.path).find((u) => u.unit.id === up.unit.id)?.lessons ?? []);
   const unitShare = unitLessons.length ? unitLessons.filter((l) => lessonDone(p, l.id)).length / unitLessons.length : 1;
   const fresh = up.type === 'lesson' && up.unit.number === 1 && !Object.keys(p.lessons).length;
-  const learnSub = fresh ? t('home.learnFirst') : up.type === 'lesson' ? t('home.next', { title: up.lesson.title }) : up.type === 'test' ? t('home.nextTest', { n: up.unit.number }) : t('home.allDone');
 
   return (
     <Screen tabs={false}>
@@ -45,8 +44,8 @@ export function Home({ go, resumable }: { go: (a: NavIntent) => void; resumable?
       </View>
 
       <View style={{ gap: 10, marginTop: 30 }}>
-        <MenuRow glyph={<GlyphPlay size={24} color={c.primary} />} title={t('home.play')} sub={resumable ? t('home.continue') : t('home.playSub')} onPress={() => go({ type: 'playMenu' })} />
-        <MenuRow glyph={<GlyphLearn size={24} color={c.primary} />} title={t('home.learn')} sub={learnSub} progress={fresh ? undefined : unitShare} onPress={() => go({ type: 'learn' })} />
+        <MenuRow glyph={<GlyphPlay size={24} color={c.primary} />} title={t('home.play')} onPress={() => go({ type: 'playMenu' })} />
+        <MenuRow glyph={<GlyphLearn size={24} color={c.primary} />} title={t('home.learn')} progress={fresh ? undefined : unitShare} onPress={() => go({ type: 'learn' })} />
       </View>
     </Screen>
   );
