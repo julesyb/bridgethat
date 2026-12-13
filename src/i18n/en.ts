@@ -1,6 +1,10 @@
 /** English: the source text. Every key a screen uses lives here first. */
 export const en = {
   // home
+  'common.start': 'Start',
+  'home.computerSub': 'Three robots, any time',
+  'home.friendsSub': 'Share a PIN, play live',
+  'level.deal': 'Deal',
   'home.tagline': 'Learn bridge. Play bridge.',
   'home.withComputer': 'Computer',
   'home.withFriends': 'Friends',

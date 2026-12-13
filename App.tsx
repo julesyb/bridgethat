@@ -182,7 +182,7 @@ function Main() {
 
   return (
     <FadeIn key={page} style={{ flex: 1, backgroundColor: c.bg }}>
-      {page === 'home' && <Home go={go} resumable={!!savedHand} />}
+      {page === 'home' && <Home go={go} saved={savedHand} onResume={() => savedHand && setOverlay({ type: 'play', resume: savedHand })} />}
       {page === 'learn' && <Learn go={go} onBack={home} />}
       {page === 'play' && <PlayMenu go={go} onBack={home} />}
       {page === 'computer' && (

@@ -5,6 +5,10 @@
 import type { Key } from './en';
 
 export const fr: Partial<Record<Key, string>> = {
+  'common.start': 'Commencer',
+  'home.computerSub': 'Trois robots, à tout moment',
+  'home.friendsSub': 'Partagez un code, jouez en direct',
+  'level.deal': 'Distribuer',
   'home.tagline': 'Apprendre le bridge. Jouer au bridge.',
   'home.withComputer': 'Ordinateur',
   'home.withFriends': 'Amis',

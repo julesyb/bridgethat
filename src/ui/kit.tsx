@@ -50,7 +50,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, small, style }
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: radius.button, paddingVertical: small ? 9 : 13, paddingHorizontal: 18, alignItems: 'center', minHeight: small ? 40 : 48, justifyContent: 'center', borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.lineControl, opacity: disabled ? 0.4 : pressed ? 0.82 : 1 },
+        { backgroundColor: bg, borderRadius: 999, paddingVertical: small ? 9 : 13, paddingHorizontal: 18, alignItems: 'center', minHeight: small ? 40 : 48, justifyContent: 'center', borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.lineControl, opacity: disabled ? 0.4 : pressed ? 0.82 : 1 },
         style,
       ]}
     >
@@ -80,16 +80,16 @@ export function Choice({ label, onPress, state = 'idle', style, children }: { la
   );
 }
 
-/** Segmented control: a soft track with the selected option raised in white. */
+/** Segmented control: a pill track with the selected option filled in ink. */
 export function Seg<V extends string | number>({ options, value, onChange }: { options: { label: string; value: V }[]; value: V; onChange: (v: V) => void }) {
   const c = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: radius.button, padding: 3, flexShrink: 1, borderWidth: 1, borderColor: c.line }}>
+    <View style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: 999, padding: 4, flexShrink: 1, borderWidth: 1, borderColor: c.line }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.surface : 'transparent', borderRadius: radius.small, borderWidth: 1, borderColor: on ? c.line : 'transparent', paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44 }}>
-            <Text style={{ fontFamily: on ? font.medium : font.regular, fontSize: size.small, color: on ? c.ink : c.inkSoft }}>{o.label}</Text>
+          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
+            <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.bg : c.inkSoft }}>{o.label}</Text>
           </Pressable>
         );
       })}

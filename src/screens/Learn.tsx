@@ -75,7 +75,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
     });
 
   return (
-    <Screen title={t('home.learn')} onBack={onBack}>
+    <Screen title={t('home.learn')} backLabel={t('common.home')} onBack={onBack}>
       <View style={{ marginBottom: 12 }}>
         <Seg options={[{ label: t('learn.lessons'), value: 'lessons' as const }, { label: t('learn.practice'), value: 'practice' as const }]} value={tab} onChange={setTab} />
       </View>

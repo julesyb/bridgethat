@@ -10,7 +10,7 @@ import { t } from '../i18n';
  * With onBack: a small back arrow and the title beside it, left-aligned and compact.
  * With onClose: an X, and `children` (e.g. a progress bar) or a centered title.
  */
-export function Header({ title, sub, onBack, onClose, children, maxWidth = space.maxContent }: { title?: ReactNode; sub?: ReactNode; onBack?: () => void; onClose?: () => void; children?: ReactNode; maxWidth?: number }) {
+export function Header({ title, sub, onBack, onClose, children, maxWidth = space.maxContent, soft }: { title?: ReactNode; sub?: ReactNode; onBack?: () => void; onClose?: () => void; children?: ReactNode; maxWidth?: number; soft?: boolean }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   if (onBack && !children) {
@@ -25,11 +25,11 @@ export function Header({ title, sub, onBack, onClose, children, maxWidth = space
             style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
           >
             <View style={{ transform: [{ rotate: '180deg' }] }}>
-              <IconChevron color={c.ink} size={20} />
+              <IconChevron color={soft ? c.inkSoft : c.ink} size={20} />
             </View>
           </Pressable>
           <View style={{ flex: 1 }}>
-            {typeof title === 'string' ? <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{title}</Text> : title}
+            {typeof title === 'string' ? <Text numberOfLines={1} onPress={soft ? onBack : undefined} style={{ fontFamily: soft ? font.regular : font.semibold, fontSize: size.body, color: soft ? c.inkSoft : c.ink }}>{title}</Text> : title}
             {sub ? (typeof sub === 'string' ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>{sub}</Text> : sub) : null}
           </View>
         </View>
