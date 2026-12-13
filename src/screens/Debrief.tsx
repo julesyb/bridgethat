@@ -43,7 +43,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
     let timer: ReturnType<typeof setTimeout>;
     const step = () => {
       if (cancelled) return;
-      if (i >= 0 && cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 150_000);
+      if (i >= 0 && cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 1_000_000);
       i--;
       setReviews(decisions.map((_, k) => cache[k]));
       if (i >= 0) timer = setTimeout(step, 0);

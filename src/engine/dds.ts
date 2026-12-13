@@ -4,7 +4,10 @@
  *
  * Technique (standard for DD solvers, kept small):
  * - alpha-beta with null-window probes and a binary search on the trick count
- * - transposition table at trick boundaries keyed by RELATIVE ranks (once the ace is gone, the king plays like the ace)
+ * - transposition table at trick boundaries that remembers only the cards that mattered: each result is stored with,
+ *   per suit, how many of the top cards (in relative rank) took part in winning a trick below it. Any later position
+ *   with the same suit lengths and the same holders of those top cards has the same result, whatever the small cards are.
+ *   This is what lets a whole 52-card deal be solved (partition search, as in the well-known solvers)
  * - equivalent-card pruning (touching cards in one hand are interchangeable)
  * - move ordering: win cheaply, duck low, ruff low
  * Verified against brute-force minimax in src/engine/__tests__/dds.test.ts.
@@ -26,7 +29,12 @@ class Solver {
   tSuit = new Int32Array(4);
   tRank = new Int32Array(4);
   tLen = 0;
-  tt = new Map<string, number>(); // key -> (lower << 4) | upper
+  /** shape key (leader and every suit length) -> entries of 10 numbers: per suit how many top cards mattered, who holds them, then the lower and upper bound */
+  tt = new Map<string, number[]>();
+  /** per search depth (cards played), per suit: the lowest rank that mattered to the result below, 13 for none */
+  private W = new Int8Array(54 * 4);
+  /** scratch: per suit, the holders of the top k cards packed in base 4, for k = 0..13 */
+  private prefix = new Float64Array(4 * 14);
   nodes = 0;
   /** scratch buffer for building TT keys without allocating */
   private keyBuf: number[] = new Array(13).fill(0);
@@ -45,25 +53,50 @@ class Solver {
     return n;
   }
 
+  /** The shape of the position: who leads and how many cards each hand holds in each suit. */
   key(leader: number): string {
     const parts = this.keyBuf;
     parts[0] = leader;
+    for (let seat = 0; seat < 4; seat++) {
+      let code = 0;
+      for (let s = 0; s < 4; s++) code = code * 16 + popcount(this.m[seat * 4 + s]);
+      parts[1 + seat] = code;
+    }
+    return String.fromCharCode(parts[0], parts[1], parts[2], parts[3], parts[4]);
+  }
+
+  /** Fill `prefix`: for each suit, the holders of its top k remaining cards, packed, for every k. */
+  private topHolders() {
+    const pf = this.prefix;
     for (let s = 0; s < 4; s++) {
       const all = this.m[s] | this.m[4 + s] | this.m[8 + s] | this.m[12 + s];
       let code = 0;
-      let len = 0;
+      let k = 0;
+      pf[s * 14] = 0;
       for (let r = 12; r >= 0; r--) {
         const bit = 1 << r;
         if (!(all & bit)) continue;
         const holder = this.m[s] & bit ? 0 : this.m[4 + s] & bit ? 1 : this.m[8 + s] & bit ? 2 : 3;
         code = code * 4 + holder;
-        len++;
+        pf[s * 14 + ++k] = code;
       }
-      parts[1 + s * 3] = len;
-      parts[2 + s * 3] = code & 0x1fff;
-      parts[3 + s * 3] = Math.floor(code / 0x2000);
+      for (k++; k < 14; k++) pf[s * 14 + k] = -1;
     }
-    return String.fromCharCode.apply(null, parts);
+  }
+
+  /** How many remaining cards of `suit` rank at or above `rank` (13: none matter). */
+  private countFrom(suit: number, rank: number): number {
+    if (rank > 12) return 0;
+    const all = this.m[suit] | this.m[4 + suit] | this.m[8 + suit] | this.m[12 + suit];
+    return popcount(all >> rank);
+  }
+
+  /** The rank of the k-th highest remaining card of `suit` (13 when k is 0). */
+  private rankOfTop(suit: number, k: number): number {
+    if (k <= 0) return 13;
+    const all = this.m[suit] | this.m[4 + suit] | this.m[8 + suit] | this.m[12 + suit];
+    for (let r = 12; r >= 0; r--) if (all & (1 << r) && --k === 0) return r;
+    return 0;
   }
 
   /** Ranks of this seat's cards in `suit`, one per run of equivalent cards, high to low. */
@@ -87,7 +120,7 @@ class Solver {
    * Quick tricks: winners the leader can cash right now from the top of suits they hold themselves,
    * without giving up the lead. A safe lower bound for the leader's side.
    */
-  quickTricks(leader: number): number {
+  quickTricks(leader: number, out: number): number {
     const lhs = (leader + 1) % 4;
     const rhs = (leader + 3) % 4;
     const oppTrumps = this.trump >= 0 ? this.m[lhs * 4 + this.trump] | this.m[rhs * 4 + this.trump] : 0;
@@ -100,8 +133,10 @@ class Solver {
       for (let r = 12; r >= 0; r--) {
         const bit = 1 << r;
         if (!(all & bit)) continue;
-        if (mine & bit) k++;
-        else break;
+        if (mine & bit) {
+          k++;
+          this.W[out + s] = r; // these top cards are what the bound rests on
+        } else break;
       }
       if (k && s !== this.trump && oppTrumps) {
         // an opponent with trumps who runs out of this suit can ruff
@@ -157,9 +192,16 @@ class Solver {
     return sortByScore(out, score);
   }
 
-  /** Declarer-side tricks from here, as a fail-soft alpha-beta value. */
-  search(turn: number, alpha: number, beta: number): number {
+  /**
+   * Declarer-side tricks from here. Always called with a null window (beta = alpha + 1), so the answer is
+   * a bound: at least beta, or at most alpha. `d` counts the cards played so far in the search.
+   * On return, W[d] holds, per suit, the lowest rank that mattered to that answer.
+   */
+  search(turn: number, alpha: number, beta: number, d = 0): number {
     if (++this.nodes > this.limit) throw new OutOfBudget();
+    const W = this.W;
+    const out = d * 4;
+    W[out] = W[out + 1] = W[out + 2] = W[out + 3] = 13;
     let ttKey = '';
     let remaining = 0;
     if (this.tLen === 0) {
@@ -168,25 +210,34 @@ class Solver {
       if (alpha >= remaining) return remaining;
       if (beta <= 0) return 0;
       // quick-trick bounds for the side on lead
-      const qt = Math.min(remaining, this.quickTricks(turn));
+      const qt = Math.min(remaining, this.quickTricks(turn, out));
       if ((turn & 1) === this.declSide) {
         if (qt >= beta) return qt;
       } else if (remaining - qt <= alpha) return remaining - qt;
+      W[out] = W[out + 1] = W[out + 2] = W[out + 3] = 13;
       ttKey = this.key(turn);
-      const b = this.tt.get(ttKey);
-      if (b !== undefined) {
-        const lo = b >> 4;
-        const hi = b & 15;
-        if (lo === hi || lo >= beta) return lo;
-        if (hi <= alpha) return hi;
-        if (lo > alpha) alpha = lo;
-        if (hi < beta) beta = hi;
+      const bucket = this.tt.get(ttKey);
+      if (bucket) {
+        this.topHolders();
+        const pf = this.prefix;
+        for (let i = 0; i < bucket.length; i += 10) {
+          const lo = bucket[i + 8];
+          const hi = bucket[i + 9];
+          if (lo < beta && hi > alpha) continue;
+          if (pf[bucket[i]] !== bucket[i + 4] || pf[14 + bucket[i + 1]] !== bucket[i + 5] || pf[28 + bucket[i + 2]] !== bucket[i + 6] || pf[42 + bucket[i + 3]] !== bucket[i + 7]) continue;
+          for (let s = 0; s < 4; s++) W[out + s] = this.rankOfTop(s, bucket[i + s]);
+          return lo >= beta ? lo : hi;
+        }
       }
     }
-    const a0 = alpha;
-    const b0 = beta;
     const maximizing = (turn & 1) === this.declSide;
     let best = maximizing ? -1 : 99;
+    const child = out + 4;
+    let w0 = 13;
+    let w1 = 13;
+    let w2 = 13;
+    let w3 = 13;
+    let cut = false;
     for (const mv of this.orderedMoves(turn)) {
       const suit = mv >> 4;
       const rank = mv & 15;
@@ -198,8 +249,14 @@ class Solver {
       this.tRank[pos] = rank;
       this.tLen++;
       let v: number;
+      // the card that took the trick matters when it won by rank over another card of its suit
+      let wonSuit = -1;
+      let wonRank = 13;
       if (this.tLen === 4) {
-        const winner = this.tSeat[this.winning()];
+        const wi = this.winning();
+        const winner = this.tSeat[wi];
+        for (let i = 0; i < 4; i++) if (i !== wi && this.tSuit[i] === this.tSuit[wi]) wonSuit = this.tSuit[wi];
+        if (wonSuit >= 0) wonRank = this.tRank[wi];
         const won = (winner & 1) === this.declSide ? 1 : 0;
         const base = (12 - this.cardsLeft(turn)) * 12; // one slot per trick depth
         for (let i = 0; i < 4; i++) {
@@ -208,33 +265,56 @@ class Solver {
           this.saved[base + 8 + i] = this.tRank[i];
         }
         this.tLen = 0;
-        v = won + this.search(winner, alpha - won, beta - won);
+        v = won + this.search(winner, alpha - won, beta - won, d + 1);
         for (let i = 0; i < 4; i++) {
           this.tSeat[i] = this.saved[base + i];
           this.tSuit[i] = this.saved[base + 4 + i];
           this.tRank[i] = this.saved[base + 8 + i];
         }
         this.tLen = 4;
-      } else v = this.search((turn + 1) % 4, alpha, beta);
+      } else v = this.search((turn + 1) % 4, alpha, beta, d + 1);
       this.tLen--;
       this.m[idx] |= 1 << rank;
-      if (maximizing) {
-        if (v > best) best = v;
-        if (best > alpha) alpha = best;
-      } else {
-        if (v < best) best = v;
-        if (best < beta) beta = best;
+      let c0 = W[child];
+      let c1 = W[child + 1];
+      let c2 = W[child + 2];
+      let c3 = W[child + 3];
+      if (wonSuit === 0 && wonRank < c0) c0 = wonRank;
+      else if (wonSuit === 1 && wonRank < c1) c1 = wonRank;
+      else if (wonSuit === 2 && wonRank < c2) c2 = wonRank;
+      else if (wonSuit === 3 && wonRank < c3) c3 = wonRank;
+      if (maximizing ? v > best : v < best) best = v;
+      if (maximizing ? best >= beta : best <= alpha) {
+        // one move is enough to prove the bound: only its cards matter
+        w0 = c0;
+        w1 = c1;
+        w2 = c2;
+        w3 = c3;
+        cut = true;
+        break;
       }
-      if (alpha >= beta) break;
+      // otherwise every move has to fail, so every move's cards matter
+      if (c0 < w0) w0 = c0;
+      if (c1 < w1) w1 = c1;
+      if (c2 < w2) w2 = c2;
+      if (c3 < w3) w3 = c3;
     }
+    W[out] = w0;
+    W[out + 1] = w1;
+    W[out + 2] = w2;
+    W[out + 3] = w3;
     if (ttKey) {
-      const old = this.tt.get(ttKey);
-      let lo = old !== undefined ? old >> 4 : 0;
-      let hi = old !== undefined ? old & 15 : remaining;
-      if (best <= a0) hi = Math.min(hi, best);
-      else if (best >= b0) lo = Math.max(lo, best);
-      else lo = hi = best;
-      this.tt.set(ttKey, (lo << 4) | hi);
+      this.topHolders();
+      const pf = this.prefix;
+      let bucket = this.tt.get(ttKey);
+      if (!bucket) this.tt.set(ttKey, (bucket = []));
+      const maxing = (turn & 1) === this.declSide;
+      const failHigh = maxing ? cut : !cut;
+      const k0 = this.countFrom(0, w0);
+      const k1 = this.countFrom(1, w1);
+      const k2 = this.countFrom(2, w2);
+      const k3 = this.countFrom(3, w3);
+      bucket.push(k0, k1, k2, k3, pf[k0], pf[14 + k1], pf[28 + k2], pf[42 + k3], failHigh ? best : 0, failHigh ? remaining : best);
     }
     return best;
   }

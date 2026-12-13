@@ -136,11 +136,11 @@ function valueAfter(s: PlayState, card: Card, budget: number): number | null {
 }
 
 /** Positions bigger than this (cards left in the hand on turn) are too slow to solve on a phone. */
-export const MAX_STUDY_CARDS = 9;
+export const MAX_STUDY_CARDS = 11;
 
 /**
  * Analyse one decision double-dummy. Returns null if the position is too big to study:
- * endings are fast, so the debrief covers roughly trick 5 onward.
+ * the debrief covers trick 3 onward.
  */
 export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | null {
   const s = d.before;
