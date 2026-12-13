@@ -534,20 +534,16 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               </View>
             ) : (
             <View style={{ padding: 18 }}>
-              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 4 }}>
-                <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.display, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'] }}>
-                  {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : pts > 0 ? t('play.youScored', { n: pts }) : pts < 0 ? t('play.theyScored', { n: -pts }) : t('play.noScore')}
-                </Text>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
-                  {setup.level}
-                  <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
-                  {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
-                  <Text style={{ fontFamily: font.regular, color: c.inkSoft }}> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} </Text>
-                  {resultText(result)}
-                </Text>
-              </View>
-              {how ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 6 }}>{how}</Text> : null}
+              {/* one line each, top to bottom: the deal, what it was worth, how */}
+              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
+                {label} · <Text style={{ color: c.ink }}>{setup.level}</Text>
+                <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
+                <Text style={{ color: c.ink }}>{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}</Text> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} <Text style={{ color: c.ink }}>{resultText(result)}</Text>
+              </Text>
+              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.heading + 4, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: 6 }}>
+                {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : pts > 0 ? t('play.youScored', { n: pts }) : pts < 0 ? t('play.theyScored', { n: -pts }) : t('play.noScore')}
+              </Text>
+              {how ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2 }}>{how}</Text> : null}
             </View>
             )}
             {/* best play's score, once the solver has it */}
