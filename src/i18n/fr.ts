@@ -148,6 +148,7 @@ export const fr: Partial<Record<Key, string>> = {
   'play.youLost': 'Ils ont gagné',
   'play.more': 'Plus',
   'play.nextHand': 'Donne suivante',
+  'play.tricksOf': '{n} levées pour le déclarant. {need} nécessaires.',
   'play.review': 'Revoir cette donne',
   'play.leaveTitle': 'Quitter cette partie ?',
   'play.leaveSub': 'Enregistrez-la pour la reprendre plus tard depuis Contre l’ordinateur. Terminez-la pour recommencer à n’importe quel niveau.',

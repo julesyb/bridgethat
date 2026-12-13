@@ -150,6 +150,7 @@ export const en = {
   'play.youLost': 'They won',
   'play.more': 'More',
   'play.nextHand': 'Next hand',
+  'play.tricksOf': '{n} tricks for declarer. {need} needed.',
   'play.review': 'Review this hand',
   'play.leaveTitle': 'Leave this game?',
   'play.leaveSub': 'Save it and you can carry on later from Play with computer. End it to start fresh at any level.',

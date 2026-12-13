@@ -32,7 +32,7 @@ import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
-import { seatInfo, tableProps, useTrickPause } from './useTable';
+import { seatInfo, tableProps, useTrickPause, TRICK_PAUSE_MS } from './useTable';
 import { clearHand, saveHand, type SavedHand } from '../savedHand';
 import type { Auction } from '../engine/auction';
 import { seatName, strainText, t } from '../i18n';
@@ -205,7 +205,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const defending = sideOf(declarer) === 'EW';
   const dummy = partnerOf(declarer);
   const [st, setSt] = useState<PlayState>(() => initialPlay ?? newPlay(setup.deal, setup.strain, declarer));
-  const [phase, setPhase] = useState<'play' | 'done' | 'debrief'>('play');
+  const [phase, setPhase] = useState<'play' | 'ending' | 'done' | 'debrief'>('play');
   // a hand picked up again has had its plan already
   const [planSeen, setPlanSeen] = useState(!!initialPlay);
   useEffect(() => {
@@ -256,7 +256,10 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       ),
     );
     onScored(setup, st);
-    setPhase('done');
+    // the last trick and the result stay on the table for a moment before the score sheet comes up
+    setPhase('ending');
+    const timer = setTimeout(() => setPhase((ph) => (ph === 'ending' ? 'done' : ph)), TRICK_PAUSE_MS + 1800);
+    return () => clearTimeout(timer);
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hints (the bulb button) bring the coach: the plan before trick one, tips, and the live count
@@ -314,7 +317,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       onExit={onExit}
       score={p.showScore ? { we: session.we, they: session.they } : undefined}
       chips={[
-        ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'done' ? 0 : 1)), of: CHICAGO_DEALS }) }] : []),
+        ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'play' ? 1 : 0)), of: CHICAGO_DEALS }) }] : []),
         ...(setup.daily ? [{ text: t('play.today') }] : []),
         ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
         ...(p.showScore && phase === 'play'
@@ -365,6 +368,14 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             ) : null
           }
           center={
+            phase === 'ending' ? (
+              <Pressable onPress={() => setPhase('done')} accessibilityRole="button" style={{ backgroundColor: '#FFFFFF', borderRadius: 18, paddingVertical: 14, paddingHorizontal: 22, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
+                <Text style={{ fontFamily: font.display, fontSize: size.title, color: (st.declarerTricks >= need) !== defending ? '#1E7F4E' : '#C0392B' }}>
+                  {st.declarerTricks >= need ? (st.declarerTricks > need ? t('play.madePlus', { n: st.declarerTricks - need }) : t('play.made')) : t('play.down', { n: need - st.declarerTricks })}
+                </Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: '#3A3F45', marginTop: 2 }}>{t('play.tricksOf', { n: st.declarerTricks, need })}</Text>
+              </Pressable>
+            ) : (
             <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.tableInk, opacity: 0.9, textAlign: 'center', maxWidth: 300, paddingHorizontal: 16 }}>
               {phase === 'play' && !dummyDown && dummy !== viewer
                 ? st.turn === viewer
@@ -372,6 +383,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
                   : t('play.theyLead', { seat: nameOf(st.turn), dummy: nameOf(dummy) })
                 : ''}
             </Text>
+            )
           }
         />
       </TableFrame>
