@@ -621,6 +621,18 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
           ring={p.winner === t.seat ? c.cardBack : undefined}
         />
       ))}
+      {/* lessons that ask who won: tapping a played card answers with the seat that played it */}
+      {p.onSeat
+        ? p.trick.map((t) => (
+            <Pressable
+              key={`tap-${t.seat}`}
+              onPress={() => p.onSeat!(t.seat)}
+              accessibilityRole="button"
+              accessibilityLabel={p.seats[t.seat].name}
+              style={{ position: 'absolute', left: pos[t.seat].x, top: pos[t.seat].y, width: tw, height: th, zIndex: 60 }}
+            />
+          ))
+        : null}
         </>
       ) : null}
     </View>

@@ -138,8 +138,9 @@ function checkStep(where: string, s: Step) {
         for (const c of s.expect.cards) {
           try {
             const card = parseCard(c);
-            const owner = (['S', 'N'] as const).some((seat) => s.hands?.[seat] && parseHand(s.hands[seat]!).some((x) => sameCard(x, card)));
-            if (!owner) errors.push(`${where}: expected card ${c} is not in South's or North's hand`);
+            // the lesson table only takes taps on South's cards, so a card asked for anywhere else could never be played
+            const owner = !!s.hands?.S && parseHand(s.hands.S).some((x) => sameCard(x, card));
+            if (!owner) errors.push(`${where}: expected card ${c} is not in South's hand (the only hand you can tap)`);
           } catch (e) {
             errors.push(`${where}: ${(e as Error).message}`);
           }
