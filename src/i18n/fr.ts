@@ -193,7 +193,7 @@ export const fr: Partial<Record<Key, string>> = {
   'debrief.tricksFor': '{n} levées pour {seat}',
   'debrief.studying': 'Analyse de votre jeu en cours.',
   'debrief.studyingTrick': 'Analyse de cette levée en cours.',
-  'learn.lessons': 'Leçons',
+  'learn.lessons': 'Apprendre',
   'learn.practice': 'S’entraîner',
   'learn.today': 'Apprendre des donnes du jour',
   'learn.todayEmpty': 'Les donnes jouées aujourd’hui s’affichent ici, avec une analyse de vos enchères et de votre jeu.',

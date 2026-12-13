@@ -196,7 +196,7 @@ export const en = {
   'debrief.tricksFor': '{n} tricks for {seat}',
   'debrief.studying': 'Checking your play.',
   'debrief.studyingTrick': 'Checking this trick.',
-  'learn.lessons': 'Lessons',
+  'learn.lessons': 'Learn',
   'learn.practice': 'Practice',
   'learn.today': "Learn from today's hands",
   'learn.todayEmpty': 'Hands you play today show here, with a review of your bidding and play.',
