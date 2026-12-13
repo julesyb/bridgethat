@@ -16,7 +16,7 @@ import { IconClose } from '../ui/icons';
 import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
-import { duplicateScore } from '../engine/scoring';
+import { duplicateScore, madeParts } from '../engine/scoring';
 import { addPassedOut, addPlayed, bestPoints, setBest, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
 import { ScoreCard, resultText, signed } from '../ui/ScoreCard';
@@ -315,19 +315,19 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       doubled={setup.doubled ?? 0}
       by={nameOf(declarer)}
       onExit={onExit}
-      score={p.showScore ? { we: session.we, they: session.they } : undefined}
       chips={[
         ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'play' ? 1 : 0)), of: CHICAGO_DEALS }) }] : []),
         ...(setup.daily ? [{ text: t('play.today') }] : []),
         ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
-        ...(p.showScore && phase === 'play'
-          ? [
-              { text: t('play.tricksChip', { ns: defending ? st.defenderTricks : st.declarerTricks, ew: defending ? st.declarerTricks : st.defenderTricks }) },
-            ]
-          : []),
+        ...(p.showScore && session.hands ? [{ text: t('score.totalLine', { we: session.we, they: session.they }) }] : []),
       ]}
       right={<GameControls />}
-      below={showCounts ? <CountStrip count={count} column={column} /> : null}
+      below={
+        <View style={{ gap: 8, alignSelf: 'stretch' }}>
+          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />
+          {showCounts ? <CountStrip count={count} column={column} /> : null}
+        </View>
+      }
     />
   );
 
@@ -438,7 +438,6 @@ function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff
 /** One quiet line of the counts a declarer keeps in their head. */
 function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
   const c = useTheme();
-  const toGo = Math.max(0, count.need - count.won);
   const item = (label: string, v: string) => (
     <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
       {label} <Text style={{ fontFamily: font.bold, color: c.ink }}>{v}</Text>
@@ -447,7 +446,6 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: column ? 'flex-start' : 'center', gap: 16, paddingBottom: 2 }}>
       {/* just the two numbers that matter: tricks still needed, and trumps the defenders hold */}
-      {item(toGo ? t('count.stillNeed') : t('play.made'), toGo ? String(toGo) : '\u2713')}
       {count.trumpsOut !== null ? item(t('count.trumpsOut'), String(count.trumpsOut)) : null}
     </View>
   );
@@ -455,6 +453,35 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
 
 
 
+
+/**
+ * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
+ * lying sideways, each with its count.
+ */
+function GoalBar({ us, them, goal, beat }: { us: number; them: number; goal: number; beat: boolean }) {
+  const c = useTheme();
+  const won = us >= goal;
+  const card = (n: number, label: string, upright: boolean, mine: boolean) => (
+    <View style={{ alignItems: 'center', gap: 4 }}>
+      <View style={{ height: 58, justifyContent: 'flex-end' }}>
+        <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.display, fontSize: 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
+        </View>
+      </View>
+      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
+    </View>
+  );
+  return (
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
+        {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
+      </View>
+      {card(us, t('play.tricksUs'), true, true)}
+      {card(them, t('play.tricksThem'), false, false)}
+    </View>
+  );
+}
 
 /** Points for your side on a finished hand (negative when the other side scores). */
 function ourScore(setup: PlaySetup, declarerTricks: number): number {
@@ -483,12 +510,15 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   const diff = session.we - session.they;
   const lead = diff === 0 ? t(over ? 'chicago.roundTied' : 'chicago.level') : diff > 0 ? t(over ? 'chicago.wonBy' : 'chicago.leadBy', { n: diff }) : t(over ? 'chicago.lostBy' : 'chicago.behindBy', { n: -diff });
   const label = chicago ? t('chicago.dealOf', { n: dealNo, of: CHICAGO_DEALS }) : setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result');
-  const total = (name: string, n: number, win: boolean) => (
-    <View>
-      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{name}</Text>
-      <Text style={{ fontFamily: font.semibold, fontSize: size.heading, color: win ? c.ink : c.inkSoft, fontVariant: ['tabular-nums'] }}>{n}</Text>
-    </View>
-  );
+  // how the points came about, in one short line
+  const how = (() => {
+    if (pts === null) return null;
+    const vul = !!setup.vul;
+    const c0 = { level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 };
+    if (!made) return c0.doubled ? null : t('score.downEach', { n: need - final.declarerTricks, pts: vul ? 100 : 50 });
+    const m = madeParts(c0, final.declarerTricks, vul, Math.abs(pts));
+    return [m.tricks && t('score.partTricks', { n: m.tricks }), m.over && t('score.partOver', { n: m.over }), m.insult && t('score.partDoubled', { n: m.insult }), m.bonus > 0 && t('score.partBonus', { n: m.bonus })].filter(Boolean).join(' · ');
+  })();
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
       <Header onBack={onExit} title={t('common.home')} soft />
@@ -510,29 +540,25 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                   {resultText(result)}
                 </Text>
               </View>
+              {how ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 6 }}>{how}</Text> : null}
             </View>
-            {/* best play's score, once the solver has it: what the hand allowed, and the points left behind */}
+            {/* best play's score, once the solver has it */}
             {row?.best !== undefined && pts !== null ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
                 <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('pts.bestPlay')}</Text>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink, fontVariant: ['tabular-nums'] }}>{signed(row.best)}</Text>
-                <Text style={{ flex: 1, textAlign: 'right', fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
-                  {row.best > pts ? t('pts.left', { n: row.best - pts }) : row.best < pts ? t('pts.more', { n: pts - row.best }) : t('pts.allGot')}
+                <Text numberOfLines={1} style={{ flex: 1, textAlign: 'right', fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
+                  {row.best > pts ? t('pts.shortLeft', { n: row.best - pts }) : row.best < pts ? t('pts.shortMore', { n: pts - row.best }) : t('pts.shortAll')}
                 </Text>
               </View>
             ) : null}
-            {/* the running score: both sides, and who is ahead by how much */}
-            <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-              {total(t('score.we'), session.we, diff >= 0)}
-              {total(t('score.they'), session.they, diff <= 0)}
-              <Text style={{ flex: 1, textAlign: 'right', fontFamily: font.medium, fontSize: size.small, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.inkSoft }}>{lead}</Text>
-            </View>
             {rows.length ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
-                <ScoreCard rows={rows} chicago={chicago} />
+                <ScoreCard rows={rows} chicago={chicago} total={{ we: session.we, they: session.they }} />
               </View>
             ) : null}
           </View>
+          {over ? <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.inkSoft, textAlign: 'center', marginTop: 14 }}>{lead}</Text> : null}
           {ch ? (
             <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, textAlign: 'center', marginTop: 14 }}>
               {t('play.challengeLine', { name: ch.name ?? t('play.friend'), theirs: ch.tricks, mine: final.declarerTricks })} {final.declarerTricks > ch.tricks ? t('play.won') : final.declarerTricks === ch.tricks ? t('play.tied') : t('play.lost')}

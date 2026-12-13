@@ -41,6 +41,15 @@ export function duplicateScore(c: ContractSpec, tricksTaken: number, vulnerable:
   return -pen * c.doubled;
 }
 
+/** A made contract's score in parts: trick score, overtricks, the double's bonus, and the rest (part-score, game or slam bonus). */
+export function madeParts(c: ContractSpec, tricksTaken: number, vulnerable: boolean, total: number): { tricks: number; over: number; insult: number; bonus: number } {
+  const over = Math.max(0, tricksTaken - c.level - 6);
+  const tricks = trickScore(c);
+  const overPts = c.doubled === 0 ? over * (c.strain === 'C' || c.strain === 'D' ? 20 : 30) : over * (vulnerable ? 200 : 100) * c.doubled;
+  const insult = c.doubled === 1 ? 50 : c.doubled === 2 ? 100 : 0;
+  return { tricks, over: overPts, insult, bonus: total - tricks - overPts - insult };
+}
+
 export function contractLabel(c: ContractSpec): string {
   return `${c.level}${STRAIN_SYMBOL[c.strain]}${c.doubled === 2 ? 'XX' : c.doubled === 1 ? 'X' : ''}`;
 }
