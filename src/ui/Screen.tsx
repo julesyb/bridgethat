@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { font, space, useTheme } from './theme';
+import { font, size, space, useTheme } from './theme';
 import { useLayout } from './layout';
 import { Header } from './Header';
 
@@ -21,7 +21,7 @@ export function Screen({ children, tabs = true, title, onBack, wideContent, back
       {onBack ? <Header title={backLabel ?? title} soft={!!backLabel} onBack={onBack} maxWidth={wideContent && wide ? max * 1.6 : max} /> : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: onBack ? 4 : insets.top + 18, paddingHorizontal: space.page, paddingBottom: tabs && !onBack ? 120 : 48 }}>
         <View style={{ maxWidth: wideContent && wide ? max * 1.6 : max, width: '100%', alignSelf: 'center', paddingTop: wide && !onBack ? 24 : 0 }}>
-          {backLabel && title ? <Text accessibilityRole="header" style={{ fontFamily: font.display, fontSize: 32, color: c.ink, letterSpacing: -0.6, marginTop: 2, marginBottom: 18 }}>{title}</Text> : null}
+          {backLabel && title ? <Text accessibilityRole="header" style={{ fontFamily: font.display, fontSize: Math.round(size.display * 1.15), color: c.ink, letterSpacing: -0.6, marginTop: 2, marginBottom: 18 }}>{title}</Text> : null}
           {children}
         </View>
       </ScrollView>

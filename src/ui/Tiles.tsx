@@ -47,7 +47,7 @@ export function Tile({ title, sub, chip, art, glow, height, onPress, action, chi
             <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.primary }}>{chip}</Text>
           </View>
         ) : null}
-        <Text style={{ fontFamily: font.display, fontSize: 26, color: ink, letterSpacing: -0.5 }}>{title}</Text>
+        <Text style={{ fontFamily: font.display, fontSize: Math.round(size.display * 0.93), color: ink, letterSpacing: -0.5 }}>{title}</Text>
         {sub ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: soft, marginTop: 4 }}>{sub}</Text> : null}
         {children}
         {action ? <View style={{ marginTop: 'auto', paddingTop: 18, alignItems: 'flex-start' }}>{action}</View> : null}
