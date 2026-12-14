@@ -8,7 +8,7 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { board, dark, font, radius, size, space, ThemeContext, useTheme } from '../ui/theme';
+import { board, font, radius, size, space, ThemeContext, useTheme } from '../ui/theme';
 import { useThemeColor } from '../ui/themeColor';
 import { useLayout } from '../ui/layout';
 import { GameTable, type SeatInfo } from '../ui/GameTable';
@@ -96,8 +96,8 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
 
 
   const onTable = !!item.onTable;
-  // at the table the screen goes dark around a green felt table; questions stay on the page colours
-  const c = onTable ? dark : page;
+  // at the table and on questions alike, the screen keeps the player's own Light or Dark; only the felt is green
+  const c = page;
   useThemeColor(c.bg);
   const tableNeedsAction = onTable && (step.kind === 'bid' || step.kind === 'pickcard' || (step.kind === 'table' && !!step.expect));
   const showContinue = (step.kind === 'teach' || (onTable && (!tableNeedsAction || ready))) && !fb;
@@ -112,7 +112,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
   if (onTable)
     return (
       <ThemeContext.Provider value={c}>
-        <StatusBar style="light" />
+        <StatusBar style={c.dark ? 'light' : 'dark'} />
         {/* one table for every step in a row, so cards already on it stay put and only new ones slide in */}
         <TableStage
           stepKey={i}

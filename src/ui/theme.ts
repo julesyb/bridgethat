@@ -180,6 +180,9 @@ export const board: Palette = {
 
 export const ThemeContext = createContext<Palette>(dark);
 export const useTheme = () => useContext(ThemeContext);
+/** The player's own Light or Dark choice, whatever a game screen has put over it: pages inside a game (the hand review) go back to it. */
+export const AppThemeContext = createContext<Palette>(light);
+export const useAppTheme = () => useContext(AppThemeContext);
 
 /** Round controls on a game screen: a quiet fill, and a solid one when switched on. Felt and the dark game screen each get their own. */
 export const softFill = (c: Palette) => c.surfaceAlt;

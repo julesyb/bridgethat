@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Progress as Bar, Rich } from '../ui/kit';
-import { dark, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
+import { font, radius, size, ThemeContext, useAppTheme, useTheme } from '../ui/theme';
 import { duplicateScore } from '../engine/scoring';
 import { ScoreStory, type PointsFor } from './ScoreStory';
 import { GameTable } from '../ui/GameTable';
@@ -34,6 +34,8 @@ export type Review = DecisionReview | null | undefined;
  */
 export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; pointsFor?: PointsFor; you?: Seat; onBack: () => void }) {
   const { setup, final } = props;
+  // the score story is a page, so it wears the player's own Light or Dark
+  const app = useAppTheme();
   const you = props.you ?? 'S';
   const [view, setView] = useState<{ tricks: boolean; at: number }>({ tricks: false, at: 0 });
   const defending = sideOf(setup.declarer ?? 'S') !== sideOf(you);
@@ -43,7 +45,7 @@ export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: 
     ((n, level) => (defending ? -1 : 1) * duplicateScore({ level: level ?? setup.level, strain: setup.strain, doubled: level === undefined || level === setup.level ? setup.doubled ?? 0 : 0 }, n, setup.vul));
   if (!view.tricks)
     return (
-      <ThemeContext.Provider value={dark}>
+      <ThemeContext.Provider value={app}>
         <ScoreStory setup={setup} final={final} you={you} pointsFor={pointsFor} onBack={props.onBack} onSteps={() => setView({ tricks: true, at: 0 })} onTrick={(k) => setView({ tricks: true, at: k })} />
       </ThemeContext.Provider>
     );
