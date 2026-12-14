@@ -56,7 +56,7 @@ export function TableFrame({ side, details, children }: { side: ReactNode; detai
           </View>
         </View>
         {/* a phone held sideways or a short window has no width to spare: the panel is slim there, and the table gets the rest */}
-        <ScrollView style={{ width: slim ? 116 + insets.right : Math.min(340, Math.max(250, width * 0.24)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: slim ? 10 : 20, paddingRight: insets.right + (slim ? 10 : 20), gap: 18 }}>
+        <ScrollView style={{ width: slim ? 102 + insets.right : Math.min(340, Math.max(250, width * 0.24)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: slim ? 4 : 20, paddingRight: insets.right + (slim ? 6 : 20), gap: 18 }}>
           {side}
         </ScrollView>
       </View>

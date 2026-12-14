@@ -525,8 +525,8 @@ function GoalBar({ us, them, goal, beat, column }: { us: number; them: number; g
     </View>
   );
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: slim ? 8 : 12, paddingHorizontal: slim ? 8 : 14, flexDirection: 'row', flexWrap: slim ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: slim ? 'space-around' : undefined, gap: slim ? 6 : 14 }}>
-      <View style={slim ? { width: '100%' } : { flex: 1 }}>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: slim ? 8 : 12, paddingHorizontal: slim ? 4 : 14, flexDirection: 'row', flexWrap: slim ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: slim ? 'space-around' : undefined, gap: slim ? 4 : 14 }}>
+      <View style={slim ? { width: '100%', paddingHorizontal: 4 } : { flex: 1 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: slim ? size.tiny : size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
       </View>

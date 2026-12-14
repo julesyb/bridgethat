@@ -19,7 +19,7 @@ export function GameControls() {
   const narrow = useWindowDimensions().width < 420 || slim;
   const btn = (on: boolean) => ({ width: d, height: d, borderRadius: radius.chip, backgroundColor: on ? onFill(c) : softFill(c), alignItems: 'center' as const, justifyContent: 'center' as const });
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', gap: slim ? 4 : 8 }}>
       <Pressable
         onPress={() => update((x) => ({ ...x, tips: !x.tips }))}
         accessibilityRole="switch"

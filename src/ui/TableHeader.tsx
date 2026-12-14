@@ -31,7 +31,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
 
   const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420 || (!!column && slim)} />;
   const close = beside ? (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', gap: column && slim ? 4 : 8 }}>
       {home}
       {beside}
     </View>
@@ -74,7 +74,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   if (column)
     return (
       <View style={{ gap: slim ? 10 : 18 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: slim ? 4 : 8 }}>
           {close}
           {right}
         </View>
