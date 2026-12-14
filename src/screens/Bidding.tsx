@@ -120,6 +120,11 @@ export function Bidding({
     if (!auction) onChange?.(own);
   }, [own]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = !!auction;
+  // at a table with friends each hand starts plain too (against the computer the game screen sees to it)
+  useEffect(() => {
+    if (live) update((x) => (x.tips || x.countPoints ? { ...x, tips: false, countPoints: false } : x));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const a = auction ?? own;
   const humans: Seat[] = live ? (onCall ? [seat] : []) : ['S'];
   const [explain, setExplain] = useState(false);
