@@ -197,41 +197,20 @@ export function Bidding({
     </Felt>
   ) : null;
 
-  // TRIAL: six looks for the words that say it is your turn (Settings picks one); Pass is the same in all of them
-  const pv = p.passTrial ?? 1;
   const small = tight || compact;
   const hintPass = showHint && hint!.call === 'P';
-  const turnWords =
-    pv === 6 ? null : pv === 2 ? (
-      // a status light: a green dot, then the words in green
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />
-        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.brandText }}>{t('bid.yourTurn')}</Text>
-      </View>
-    ) : pv === 3 ? (
-      // a small spaced label, like CONTRACT on the result card
-      <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.5, color: c.inkSoft }}>{t('bid.yourTurn').toUpperCase()}</Text>
-    ) : pv === 4 ? (
-      // the headline type, large
-      <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('bid.yourTurn')}</Text>
-    ) : pv === 5 ? (
-      // underlined in green, the way the seat names are marked
-      <View style={{ alignSelf: 'flex-start', borderBottomWidth: 3, borderBottomColor: c.primary, paddingBottom: 4 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.yourTurn')}</Text>
-      </View>
-    ) : (
-      // a pulsing green light and the words in headline type; while the others bid, the same line names who is up
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <TurnLight color={c.brand} />
-        <Text style={{ fontFamily: font.display, fontSize: small ? size.body + 3 : size.title, color: c.ink }}>{t('bid.yourTurn')}</Text>
-      </View>
-    );
-  const waitWords =
-    pv === 1 && !myTurn && !over ? <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkFaint }}>{t('bid.theirTurn', { seat: who?.[turn] ?? seatName(turn) })}</Text> : null;
+  // a pulsing green light and the words in headline type; while the others bid, the same line names who is up
+  const turnWords = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <TurnLight color={c.brand} />
+      <Text style={{ fontFamily: font.display, fontSize: small ? size.body + 3 : size.title, color: c.ink }}>{t('bid.yourTurn')}</Text>
+    </View>
+  );
+  const waitWords = !myTurn && !over ? <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkFaint }}>{t('bid.theirTurn', { seat: who?.[turn] ?? seatName(turn) })}</Text> : null;
   const turnLine = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: small ? 40 : 48, marginBottom: small ? 4 : 8 }}>
       <View style={{ flex: 1 }}>
-        {myTurn && turnWords ? (
+        {myTurn ? (
           <FadeIn key={a.calls.length} rise={4}>
             {turnWords}
           </FadeIn>

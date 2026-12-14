@@ -64,8 +64,6 @@ export interface Progress {
   redeal?: boolean;
   /** against the computer: an Undo button takes back your last call or card (off unless turned on) */
   undo?: boolean;
-  /** TRIAL: which look the Your turn and Pass line has on the bidding screen (1 to 6) */
-  passTrial?: number;
   /** seed for your generated avatar ('' until you choose one) */
   avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
