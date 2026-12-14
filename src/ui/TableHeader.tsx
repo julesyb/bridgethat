@@ -27,7 +27,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   const insets = useSafeAreaInsets();
   const { height, width, big, short, slim } = useLayout();
   const tight = height < 700;
-  const contractSize = column ? Math.round(size.display * (slim ? 1.15 : 1.9)) : short ? 22 : tight ? 26 : big ? 40 : 30;
+  const contractSize = column ? Math.round(size.display * (slim ? 1.0 : 1.9)) : short ? 22 : tight ? 26 : big ? 40 : 30;
 
   const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420 || (!!column && slim)} />;
   const close = beside ? (

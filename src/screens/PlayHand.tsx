@@ -516,18 +516,18 @@ function GoalBar({ us, them, goal, beat, column }: { us: number; them: number; g
   const won = us >= goal;
   const card = (n: number, label: string, upright: boolean, mine: boolean) => (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      <View style={{ height: 58, justifyContent: 'flex-end' }}>
-        <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <View style={{ height: slim ? 40 : 58, justifyContent: 'flex-end' }}>
+        <View style={{ width: slim ? (upright ? 29 : 40) : upright ? 42 : 58, height: slim ? (upright ? 40 : 29) : upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.display, fontSize: slim ? 19 : 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
         </View>
       </View>
       <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
     </View>
   );
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: slim ? 10 : 12, paddingHorizontal: slim ? 10 : 14, flexDirection: 'row', flexWrap: slim ? 'wrap' : 'nowrap', alignItems: 'center', gap: slim ? 10 : 14 }}>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: slim ? 8 : 12, paddingHorizontal: slim ? 8 : 14, flexDirection: 'row', flexWrap: slim ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: slim ? 'space-around' : undefined, gap: slim ? 6 : 14 }}>
       <View style={slim ? { width: '100%' } : { flex: 1 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
+        <Text style={{ fontFamily: font.semibold, fontSize: slim ? size.tiny : size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
       </View>
       {card(us, t('play.tricksUs'), true, true)}
