@@ -133,8 +133,6 @@ export const fr: Partial<Record<Key, string>> = {
   'play.youScored': 'Vous marquez {n}',
   'play.theyScored': 'Ils marquent {n}',
   'play.noScore': 'Aucun point',
-  'pts.best': 'Par',
-  'pts.parNote': 'Le par est la marque si les quatre jouaient parfaitement. Faites mieux : l’autre camp a commis une erreur.',
   'pts.you': 'Votre score',
   'pts.left': '{n} de moins que si tous jouaient parfaitement.',
   'pts.allGot': 'Comme si tous jouaient parfaitement.',

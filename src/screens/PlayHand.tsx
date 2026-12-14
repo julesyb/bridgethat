@@ -17,7 +17,7 @@ import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, trick
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore, madeParts } from '../engine/scoring';
-import { addPassedOut, addPlayed, bestPoints, setBest, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
+import { addPassedOut, addPlayed, bestPoints, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
 import { ScoreCard, resultText } from '../ui/ScoreCard';
 import { Header } from '../ui/Header';
@@ -25,7 +25,6 @@ import { Pill } from '../ui/Tiles';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
-import { bestTotal, studyHand } from '../engine/handStudy';
 import type { PointsFor } from './ScoreStory';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
@@ -100,9 +99,6 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   /** the board just scored, and the pad before it: best play's score is worked out against the same pad */
   type ScoredAt = { before: Session; board: number; index: number; setup: PlaySetup };
   const scoredAt = useRef<ScoredAt | null>(null);
-  /** studies still feeding best play's score to the pad; let go when the game closes */
-  const studies = useRef(new Set<() => void>());
-  useEffect(() => () => studies.current.forEach((stop) => stop()), []);
   const scored = (setup: PlaySetup, final: PlayState) => {
     const board = setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1;
     const a: ScoredAt = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup };
@@ -110,34 +106,12 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     const s = addPlayed(sessionNow.current, board, setup, final.declarerTricks);
     setSession(s);
     keepSitting(s);
-    // best play is worked out in the background, carrying on into the next deal; its score goes on this board's row as it becomes known
-    if (final.tricks.length < 13) return;
-    const study = studyHand(setup, final);
-    let last: number | null = null;
-    const note = () => {
-      const b = bestTotal(study);
-      if (b !== null && b !== last) gotBest(a, (last = b));
-      if (study.done) {
-        stop();
-        studies.current.delete(stop);
-      }
-    };
-    const stop = study.subscribe(note);
-    studies.current.add(stop);
-    note();
   };
   /** points for your side on this board with `tricks` for declarer, scored as the pad scores it (another level: undoubled) */
   const pointsFor: PointsFor = (tricks, lvl) => {
     const a = scoredAt.current;
     if (!a) return 0;
     return bestPoints(a.before, a.board, lvl === undefined ? a.setup : { ...a.setup, level: lvl, doubled: lvl === a.setup.level ? a.setup.doubled : 0 }, tricks);
-  };
-  /** best play's score goes on the board's row */
-  const gotBest = (a: ScoredAt, tricks: number) => {
-    const s = setBest(sessionNow.current, a.index, a.board, bestPoints(a.before, a.board, a.setup, tricks));
-    if (s === sessionNow.current) return;
-    setSession(s);
-    if (keep && upcoming.current) saveHand({ level, session: mode === 'chicago' && roundOver(s) ? newSession('chicago') : s, fresh: upcoming.current });
   };
   const passedOut = () => {
     const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);

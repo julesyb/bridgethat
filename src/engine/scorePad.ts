@@ -69,10 +69,3 @@ export function bestPoints(before: Session, board: number, c: { level: number; s
   const r = rows[rows.length - 1];
   return r.we - r.they;
 }
-
-/** Note best play's score on row `index`, if that row is still the board it was worked out for. */
-export function setBest(s: Session, index: number, board: number, best: number): Session {
-  const rows = s.rows ?? [];
-  if (!rows[index] || rows[index].board !== board) return s;
-  return { ...s, rows: rows.map((r, i) => (i === index ? { ...r, best } : r)) };
-}

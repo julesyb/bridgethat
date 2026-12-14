@@ -28,9 +28,7 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
   const rowH = 44;
   const pending = chicago ? Array.from({ length: Math.max(0, CHICAGO_DEALS - rows.length) }, (_, j) => rows.length + j) : [];
   const numW = 28;
-  // once best play has been worked out for a board, a third column shows it beside what was scored
-  const showBest = rows.some((r) => r.best !== undefined);
-  const colW = showBest ? 52 : 64;
+  const colW = 64;
   const hand = size.body + 8; // the handwriting face runs small
   const printed = { fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.2, color: PRINT } as const;
   const written = { fontFamily: font.hand, fontSize: hand, lineHeight: hand + 4, color: PEN } as const;
@@ -42,7 +40,6 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
         <View style={{ flex: 1 }} />
         <View style={col}><Text style={printed}>{t('score.we').toUpperCase()}</Text></View>
         <View style={col}><Text style={printed}>{t('score.they').toUpperCase()}</Text></View>
-        {showBest ? <View style={col}><Text style={printed}>{t('pts.best').toUpperCase()}</Text></View> : null}
       </View>
       <ScrollView style={{ maxHeight: rowH * maxRows }} ref={(r) => r?.scrollToEnd({ animated: false })} accessibilityLabel={t('score.title')}>
         {rows.map((r, i) => {
@@ -65,9 +62,6 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
               </Text>
               <View style={col}>{points(r.we, i)}</View>
               <View style={col}>{points(r.they, i + 2)}</View>
-              {showBest ? (
-                <View style={col}>{r.best === undefined ? null : <Text style={[written, lean(i + 3), { fontSize: hand - 3, color: pts < r.best ? PEN_RED : PRINT, fontVariant: ['tabular-nums'] }]}>{signed(r.best)}</Text>}</View>
-              ) : null}
             </View>
           );
         })}
@@ -78,7 +72,6 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
             <Text style={[printed, { flex: 1, letterSpacing: 0, fontFamily: font.regular, opacity: 0.7 }]}>{t('score.vulLine', { v: vulText(chicagoDeal(k).vul) })}</Text>
             <View style={col} />
             <View style={col} />
-            {showBest ? <View style={col} /> : null}
           </View>
         ))}
       </ScrollView>
@@ -88,10 +81,8 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
           <Text style={[printed, { flex: 1, paddingLeft: numW }]}>{t('score.total').toUpperCase()}</Text>
           <View style={col}><Text style={[written, lean(1), { fontSize: hand + 4, lineHeight: hand + 8, fontVariant: ['tabular-nums'] }]}>{total.we}</Text></View>
           <View style={col}><Text style={[written, lean(2), { fontSize: hand + 4, lineHeight: hand + 8, fontVariant: ['tabular-nums'] }]}>{total.they}</Text></View>
-          {showBest ? <View style={col} /> : null}
         </View>
       ) : null}
-      {showBest ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: PRINT, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: RULE }}>{t('pts.parNote')}</Text> : null}
     </View>
   );
 }

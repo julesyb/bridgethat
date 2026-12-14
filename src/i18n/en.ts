@@ -135,8 +135,6 @@ export const en = {
   'play.youScored': 'You scored {n}',
   'play.theyScored': 'They scored {n}',
   'play.noScore': 'No score',
-  'pts.best': 'Par',
-  'pts.parNote': 'Par is the score if all four played perfectly. Beat it and the other side slipped.',
   'pts.you': 'Your score',
   'pts.left': '{n} less than if all played perfectly.',
   'pts.allGot': 'Same as if all played perfectly.',
