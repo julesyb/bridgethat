@@ -1,5 +1,15 @@
 import type { Level } from './engine/robots';
 import type { LoggedHand } from './engine/review';
+import type { GameMode, ScoreRow } from './engine/scorePad';
+
+/** A finished sitting's score sheet. */
+export interface PastSheet {
+  date: string;
+  mode: GameMode;
+  we: number;
+  they: number;
+  rows: ScoreRow[];
+}
 import type { BiddingSystem } from './engine/bidding';
 import { newAvatarSeed } from './ui/Avatar';
 import type { Lang } from './i18n';
@@ -76,6 +86,8 @@ export interface Progress {
   dailyHands: Record<string, number>;
   /** hands played with the computer, newest last, kept on this device for Learn from today's hands */
   handLog: LoggedHand[];
+  /** finished sittings against the computer, newest last (last 20): the score sheet as it stood at the end */
+  sheets: PastSheet[];
   rounds: { played: number; best: number };
   hands: { played: number; made: number };
   /** your side's results on finished hands: made it or beat it is a win; a tie only happens against a friend's challenge */
@@ -115,6 +127,7 @@ export const freshProgress = (): Progress => ({
   daily: {},
   dailyHands: {},
   handLog: [],
+  sheets: [],
   rounds: { played: 0, best: 0 },
   hands: { played: 0, made: 0 },
   record: { won: 0, lost: 0, tied: 0 },

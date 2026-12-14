@@ -48,14 +48,14 @@ export function TableFrame({ side, details, children }: { side: ReactNode; detai
   const wide = useSideLayout();
   if (wide)
     return (
-      <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingLeft: insets.left + 16 }}>
-        {/* a real table's proportions: on a very wide screen it stays centred instead of pushing West and East to the edges */}
+      <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 12 }}>
+        {/* the table takes all the room it can; only on a very wide screen is it held back, so West and East don't end up far apart */}
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <View style={{ flex: 1, width: '100%', maxWidth: Math.round(height * 1.3) }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: Math.round(height * 1.75) }}>
             <Felt>{children}</Felt>
           </View>
         </View>
-        <ScrollView style={{ width: Math.min(380, Math.max(280, width * 0.3)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: 24, paddingRight: insets.right + 24, gap: 18 }}>
+        <ScrollView style={{ width: Math.min(340, Math.max(250, width * 0.24)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: 20, paddingRight: insets.right + 20, gap: 18 }}>
           {side}
         </ScrollView>
       </View>

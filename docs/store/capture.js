@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Store screenshot capture for Bridge That.
+ * Store screenshot capture for BridgeThat.
  *
  * Builds nothing. It expects a web build already served at the URL you pass, e.g.
  *   npx expo export -p web --output-dir <dir>

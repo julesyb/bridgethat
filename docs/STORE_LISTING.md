@@ -1,4 +1,4 @@
-# Bridge That: store listing
+# BridgeThat: store listing
 
 Copy for the App Store and Google Play. Character counts are in brackets. Last checked against the app on December 2, 2026.
 
@@ -13,7 +13,7 @@ Copy for the App Store and Google Play. Character counts are in brackets. Last c
 **App name** (27, max 30)
 
 ```
-Bridge That: Learn and Play
+BridgeThat: Learn and Play
 ```
 
 **Subtitle** (30, max 30)
@@ -37,7 +37,7 @@ duplicate,sayc,card game,bidding,auction,declarer,trumps,cards,partner,hints,con
 **Description** (1,467 characters)
 
 ```
-Bridge That teaches contract bridge at the table and lets you play it, free. No account, no ads, no subscription.
+BridgeThat teaches contract bridge at the table and lets you play it, free. No account, no ads, no subscription.
 
 LEARN
 14 modules, from the first trick to slam bidding, conventions and advanced card play. Each lesson is taught at the table and ends with a short test. Essential lessons are marked, and every module is open from the start, so you can go straight to the one you need. The bidding taught is Standard American (SAYC), with an optional Conventions Toolbox.
@@ -73,7 +73,7 @@ Questions or a bridge answer you think is wrong: support@knowthat.com
 **App name** (27, max 30)
 
 ```
-Bridge That: Learn and Play
+BridgeThat: Learn and Play
 ```
 
 **Short description** (76, max 80)

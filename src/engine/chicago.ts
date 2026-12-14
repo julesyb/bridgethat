@@ -1,5 +1,5 @@
 /**
- * Chicago (four-deal bridge), as Bridge That plays it (docs/BRIDGE_RULES.md 8.5): four deals a round, the dealer
+ * Chicago (four-deal bridge), as BridgeThat plays it (docs/BRIDGE_RULES.md 8.5): four deals a round, the dealer
  * moving round the table from North, vulnerability none, dealer's side, dealer's side, both. Part-scores carry
  * within the round; a game by either side wipes them. A part-score on deal 4 that makes no game scores 100.
  * No honors, no rubber bonus.
