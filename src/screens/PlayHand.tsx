@@ -340,7 +340,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     return (
       <ThemeContext.Provider value={board}>
         <FadeIn style={{ flex: 1, backgroundColor: board.bg }}>
-          <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} pointsFor={pointsFor} onBack={() => setPhase('done')} />
+          <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} pointsFor={pointsFor} onBack={() => setPhase('done')} onHome={onExit} />
         </FadeIn>
       </ThemeContext.Provider>
     );

@@ -56,6 +56,7 @@ export function ScoreStory({
   onSteps,
   onTrick,
   onBack,
+  onHome,
 }: {
   setup: PlaySetup;
   final: PlayState;
@@ -64,6 +65,7 @@ export function ScoreStory({
   onSteps: () => void;
   onTrick: (k: number) => void;
   onBack: () => void;
+  onHome?: () => void;
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -212,6 +214,11 @@ export function ScoreStory({
             >
               {t('bid.explainBoard', { n: setup.board })}
             </Text>
+          ) : null}
+          {onHome ? (
+            <Pressable onPress={onHome} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}>
+              <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('common.home')}</Text>
+            </Pressable>
           ) : null}
         </View>
 
