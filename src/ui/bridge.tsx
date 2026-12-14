@@ -1,5 +1,5 @@
 /** Bridge visuals: playing cards, hands, the auction and the bidding box. All styling from theme tokens. */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import { font, onFill, onFillInk, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
@@ -170,8 +170,10 @@ function auctionState(a?: AuctionDisplay) {
 }
 
 /** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
-/** `confirmPass`: at the table Pass takes two taps (the first arms it, the second passes), so a stray touch never throws a hand away. */
-export function BidBox({ auction, onBid, result, glow, large, confirmPass }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; confirmPass?: boolean }) {
+/** TRIAL: ways to make Pass harder to hit by accident, chosen in Settings while we find the right one. */
+export type PassStyle = 'wide' | 'small' | 'right' | 'top' | 'hold';
+
+export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; pass?: PassStyle }) {
   const c = useTheme();
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
@@ -179,13 +181,6 @@ export function BidBox({ auction, onBid, result, glow, large, confirmPass }: { a
   const [picked, setLevel] = useState(Math.min(glowLevel ?? minLevel, 7));
   // once the bidding has gone past the chosen level, the next level up is chosen for you
   const level = Math.min(Math.max(picked, minLevel), 7);
-  // Pass waits for a second tap; it stands down by itself after a few seconds, or when anything else is touched
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(timer);
-  }, [armed]);
   const ringFor = (call: string) => (result ? (call === result.answer ? c.good : call === result.picked ? c.bad : undefined) : glow === call ? c.accent : undefined);
   const key = (call: string, label: React.ReactNode, enabled: boolean, extra?: object) => {
     const ring = ringFor(call);
@@ -194,47 +189,64 @@ export function BidBox({ auction, onBid, result, glow, large, confirmPass }: { a
         key={call}
         testID={`call-${call}`}
         disabled={!enabled || !!result}
-        onPress={() => {
-          if (call === 'P' && confirmPass && !armed) return setArmed(true);
-          setArmed(false);
-          onBid(call);
-        }}
+        // 'hold': a quick touch does nothing, Pass needs a short press and hold
+        onPress={call === 'P' && pass === 'hold' ? undefined : () => onBid(call)}
+        onLongPress={call === 'P' && pass === 'hold' ? () => onBid(call) : undefined}
+        delayLongPress={350}
         accessibilityRole="button"
-        accessibilityLabel={call === 'P' ? (armed ? t('call.passAgain') : t('call.pass')) : call === 'X' ? t('call.doubleSpoken') : call === 'XX' ? t('call.redoubleSpoken') : callText(call)}
+        accessibilityLabel={call === 'P' ? t('call.pass') : call === 'X' ? t('call.doubleSpoken') : call === 'XX' ? t('call.redoubleSpoken') : callText(call)}
         style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
       >
         {label}
       </Pressable>
     );
   };
-  return (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {[1, 2, 3, 4, 5, 6, 7].map((l) => (
-          <Pressable key={l} testID={`bid-level-${l}`} onPress={() => { setArmed(false); setLevel(l); }} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.small, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
-          </Pressable>
-        ))}
+  const word = (text: string) => <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{text}</Text>;
+  const passKey = key(
+    'P',
+    pass === 'hold' ? (
+      <View style={{ alignItems: 'center' }}>
+        {word(t('call.pass'))}
+        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>hold</Text>
       </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {STRAINS.map((s) =>
-          key(
-            `${level}${s}`,
-            <Text style={{ fontFamily: font.semibold, fontSize: large ? size.heading + 1 : size.body, color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
-              {level}
-              {strainText(s)}
-            </Text>,
-            bidRank(level, s) > st.last,
-          ),
-        )}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: armed ? c.onPrimary : c.ink }}>{armed ? t('call.passAgain') : t('call.pass')}</Text>, true, armed ? { flex: 2, backgroundColor: c.primary, borderColor: c.primary } : { flex: 2 })}
-        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.double')}</Text>, st.canDouble)}
-        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.redouble')}</Text>, st.canRedouble)}
-      </View>
+    ) : (
+      word(t('call.pass'))
+    ),
+    true,
+    pass === 'wide' || pass === 'hold' || pass === 'top' ? { flex: 2 } : undefined,
+  );
+  const dbl = key('X', word(t('call.double')), st.canDouble);
+  const rdbl = key('XX', word(t('call.redouble')), st.canRedouble);
+  const levels = (
+    <View key="levels" style={{ flexDirection: 'row', gap: 6 }}>
+      {[1, 2, 3, 4, 5, 6, 7].map((l) => (
+        <Pressable key={l} testID={`bid-level-${l}`} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.small, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
+        </Pressable>
+      ))}
     </View>
   );
+  const strains = (
+    <View key="strains" style={{ flexDirection: 'row', gap: 6 }}>
+      {STRAINS.map((s) =>
+        key(
+          `${level}${s}`,
+          <Text style={{ fontFamily: font.semibold, fontSize: large ? size.heading + 1 : size.body, color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
+            {level}
+            {strainText(s)}
+          </Text>,
+          bidRank(level, s) > st.last,
+        ),
+      )}
+    </View>
+  );
+  // 'right': a small Pass at the far end; 'top': the whole row above the bids, away from your cards
+  const calls = (
+    <View key="calls" style={{ flexDirection: 'row', gap: 6 }}>
+      {pass === 'right' ? [dbl, rdbl, passKey] : [passKey, dbl, rdbl]}
+    </View>
+  );
+  return <View style={{ gap: 8 }}>{pass === 'top' ? [calls, levels, strains] : [levels, strains, calls]}</View>;
 }
 
 /** One playing card. */

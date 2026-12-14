@@ -111,7 +111,6 @@ export const en = {
   'you.redealSub': 'Against the computer, swap a hand you do not want for a new one, any time before it ends.',
   'play.redealTitle': 'Redeal this hand?',
   'play.redealSub': 'The cards go back and the same board is dealt again. Nothing is scored.',
-  'call.passAgain': 'Tap again to pass',
   'bid.redeal': 'Redeal',
   'score.title': 'Score sheet',
   'score.we': 'Your side',

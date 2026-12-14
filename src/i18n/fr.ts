@@ -109,7 +109,6 @@ export const fr: Partial<Record<Key, string>> = {
   'you.redealSub': 'Contre l’ordinateur, échangez une main dont vous ne voulez pas contre une nouvelle, à tout moment avant la fin de la donne.',
   'play.redealTitle': 'Redonner cette main ?',
   'play.redealSub': 'Les cartes sont reprises et la même donne est redistribuée. Rien n’est marqué.',
-  'call.passAgain': 'Touchez encore pour passer',
   'bid.redeal': 'Redonner',
   'score.title': 'Feuille de marque',
   'score.we': 'Votre camp',
