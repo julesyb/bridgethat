@@ -171,7 +171,7 @@ function auctionState(a?: AuctionDisplay) {
 
 /** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
 /** TRIAL: ways to make Pass harder to hit by accident, chosen in Settings while we find the right one. */
-export type PassStyle = 'wide' | 'small' | 'right' | 'top' | 'hold';
+export type PassStyle = 'wide' | 'small' | 'right' | 'top' | 'hold' | 'apart';
 
 export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; pass?: PassStyle }) {
   const c = useTheme();
@@ -246,6 +246,21 @@ export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: {
       {pass === 'right' ? [dbl, rdbl, passKey] : [passKey, dbl, rdbl]}
     </View>
   );
+  // 'apart': the bids (with Double and Redouble) are one group; Pass stands alone underneath, after a clear gap
+  if (pass === 'apart')
+    return (
+      <View style={{ gap: 8 }}>
+        {levels}
+        {strains}
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {dbl}
+          {rdbl}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: large ? 14 : 8 }}>
+          <View style={{ width: '50%', flexDirection: 'row' }}>{passKey}</View>
+        </View>
+      </View>
+    );
   return <View style={{ gap: 8 }}>{pass === 'top' ? [calls, levels, strains] : [levels, strains, calls]}</View>;
 }
 
