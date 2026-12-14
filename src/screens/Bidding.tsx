@@ -189,6 +189,7 @@ export function Bidding({
               </View>
   ) : null;
 
+  const tapHint = !live && !over && a.calls.some((x) => x !== 'P');
   // your hand lies on the felt, as at the table
   const handBlock = viewer ? (
     <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: short ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
@@ -284,7 +285,7 @@ export function Bidding({
         <View style={{ gap: side ? 24 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'stretch' : side ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
-            <AuctionView large dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <AuctionView large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {!live && picked !== null && picked < a.calls.length ? (
               <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
@@ -292,7 +293,7 @@ export function Bidding({
                 </Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, p.system ?? 'standard')}</Text>
               </FadeIn>
-            ) : !live && !over && a.calls.some((x) => x !== 'P') ? (
+            ) : tapHint && !split ? (
               <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: -6 }}>{t('bid.tapCall')}</Text>
             ) : null}
             {showHint ? (
@@ -381,6 +382,13 @@ export function Bidding({
             {side ? null : countBlock}
           </View>
         </View>
+        {/* on the wide screen the tip sits under the auction card, so the two cards can be the same height */}
+        {split && tapHint && !(picked !== null && picked < a.calls.length) ? (
+          <View style={{ flexDirection: 'row', gap: 24, marginTop: -16 }}>
+            <Text style={{ flex: 1, fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>{t('bid.tapCall')}</Text>
+            <View style={{ flex: 1 }} />
+          </View>
+        ) : null}
         {split ? handBlock : null}
         {split ? countBlock : null}
         </View>
