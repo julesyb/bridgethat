@@ -7,7 +7,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { font, size, useTheme } from '../ui/theme';
 import { Progress as Bar } from '../ui/kit';
 import { Pill } from '../ui/Tiles';
@@ -61,22 +60,18 @@ export function ScoreStory({
   const total = bestTotal(study);
   const earlyKnown = typeof best[0] === 'number';
   const earlyNote = earlyKnown ? null : best[0] === null || best[1] === null ? t('pts.earlySlow') : typeof best[2] === 'number' ? t('pts.earlyWorking') : null;
-  const actual = pointsFor(got);
   const bestPts = total === null ? null : pointsFor(total);
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   const res = got >= need ? (got === need ? t('play.made') : `${t('play.made')} +${got - need}`) : t('play.down', { n: need - got });
   const tooSlow = done && total === null;
-
-  // the chart: best play's score at the start of each trick that is solved, then the real result
-  const pts = best.map((v, k) => (typeof v === 'number' ? { k, p: pointsFor(v) } : null)).filter((x): x is { k: number; p: number } => !!x);
-  const first = pts.length ? pts[0].k : 0;
-  const W = 354;
-  const H = 120;
-  const lo = Math.min(...pts.map((x) => x.p), actual);
-  const hi = Math.max(...pts.map((x) => x.p), actual);
-  const X = (k: number) => 46 + ((k - first) / Math.max(1, 13 - first)) * (W - 60);
-  const Y = (p: number) => (hi === lo ? 50 : 20 + ((hi - p) / (hi - lo)) * 70);
-  const line = pts.flatMap((x, i) => (i ? [`${X(x.k)},${Y(pts[i - 1].p)}`, `${X(x.k)},${Y(x.p)}`] : [`${X(x.k)},${Y(x.p)}`])).join(' ');
+  // the hand in one plain sentence, counted in tricks: what was taken, and what the cards allowed
+  const verdict = (() => {
+    if (total === null) return null;
+    const n = Math.abs(got - total);
+    const seat = seatName(declarer);
+    if (ours) return t(got === total ? 'pts.vAll' : got < total ? (n === 1 ? 'pts.vLostOne' : 'pts.vLost') : 'pts.vGift', { got, total, n });
+    return t(got === total ? 'pts.dAll' : got > total ? (n === 1 ? 'pts.dLostOne' : 'pts.dLost') : 'pts.dGift', { got, total, n, seat });
+  })();
 
   // one row per trick where the score moved: every card that moved it, and the net change
   const rows = changes
@@ -214,58 +209,9 @@ export function ScoreStory({
 
         {/* you scored / best play, and the path between them */}
         <View style={{ ...box, padding: 16 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'flex-end',
-            }}
-          >
-            <View>
-              <Text
-                style={{
-                  fontFamily: font.medium,
-                  fontSize: size.tiny,
-                  color: c.inkSoft,
-                }}
-              >
-                {t('pts.youScored')}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: font.display,
-                  fontSize: size.title,
-                  color: actual >= 0 ? c.good : c.bad,
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {signed(actual)}
-              </Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text
-                style={{
-                  fontFamily: font.medium,
-                  fontSize: size.tiny,
-                  color: c.inkSoft,
-                }}
-              >
-                {t('pts.bestPlay')}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: font.display,
-                  fontSize: size.title,
-                  color: c.ink,
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {bestPts === null ? '–' : signed(bestPts)}
-              </Text>
-            </View>
-          </View>
+          {verdict ? <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.45 }}>{verdict}</Text> : null}
           {tooSlow || bestPts === null ? (
-            <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 6 }}>{tooSlow ? t('pts.tooBig') : t('pts.working')}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{tooSlow ? t('pts.tooBig') : t('pts.working')}</Text>
           ) : null}
           {earlyNote ? (
             <Text
@@ -358,16 +304,6 @@ export function ScoreStory({
                     >
                       {r.ch.map(cardSentence).join(' ')}
                     </Text>
-                    <Text
-                      style={{
-                        fontFamily: font.medium,
-                        fontSize: size.small,
-                        color: tone,
-                        marginTop: 3,
-                      }}
-                    >
-                      {signed(pointsFor(r.before))} → {signed(pointsFor(r.after))}
-                    </Text>
                   </View>
                 </Pressable>
               );
@@ -389,49 +325,6 @@ export function ScoreStory({
         <View style={{ marginTop: 18 }}>
           <Pill big title={t('pts.steps')} onPress={onSteps} />
         </View>
-        {/* the score trick by trick: secondary, below everything you act on */}
-        {pts.length > 1 ? (
-          <View style={{ ...box, padding: 12, marginTop: 18, maxWidth: 360, alignSelf: 'center', width: '100%' }}>
-            <Svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', aspectRatio: W / H }}>
-              <Line x1={42} y1={Y(hi)} x2={W - 14} y2={Y(hi)} stroke={c.line} />
-              <SvgText x={36} y={Y(hi) + 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                {signed(hi)}
-              </SvgText>
-              {lo !== hi ? (
-                <>
-                  <Line x1={42} y1={Y(lo)} x2={W - 14} y2={Y(lo)} stroke={c.line} />
-                  <SvgText x={36} y={Y(lo) + 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                    {signed(lo)}
-                  </SvgText>
-                </>
-              ) : null}
-              <Polyline points={line} fill="none" stroke={c.primary} strokeWidth={2.5} />
-              {/* one dot per trick where the score moved, on the line where it lands */}
-              {pts.slice(1).map((x, i) => {
-                const prev = pts[i].p;
-                if (x.p === prev) return null;
-                return <Circle key={x.k} cx={X(x.k)} cy={Y(x.p)} r={5} fill={x.p > prev ? c.good : c.bad} />;
-              })}
-              <SvgText x={46} y={H - 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular}>
-                {first === 0 ? t('pts.start') : t('debrief.trickN', { n: first + 1 })}
-              </SvgText>
-              <SvgText x={W - 14} y={H - 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                {t('pts.end')}
-              </SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        <Text
-          style={{
-            fontFamily: font.regular,
-            fontSize: size.small,
-            color: c.inkSoft,
-            marginTop: 14,
-            lineHeight: size.small * 1.5,
-          }}
-        >
-          {t('pts.note')}
-        </Text>
       </ScrollView>
     </View>
   );
