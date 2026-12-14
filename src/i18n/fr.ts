@@ -117,6 +117,8 @@ export const fr: Partial<Record<Key, string>> = {
   'bid.redeal': 'Redonner',
   'score.title': 'Feuille de marque',
   'score.total': 'Total',
+  'score.we': 'Nous',
+  'score.they': 'Eux',
   'score.totalLine': 'Vous {we} · Eux {they}',
   'score.downEach': '{n} de chute × {pts}',
   'score.partTricks': '{n} levées',

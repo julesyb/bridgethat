@@ -119,6 +119,8 @@ export const en = {
   'bid.redeal': 'Redeal',
   'score.title': 'Score sheet',
   'score.total': 'Total',
+  'score.we': 'We',
+  'score.they': 'They',
   'score.totalLine': 'You {we} · Them {they}',
   'score.downEach': '{n} down × {pts}',
   'score.partTricks': '{n} tricks',

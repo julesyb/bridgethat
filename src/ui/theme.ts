@@ -90,6 +90,8 @@ export const font = {
   bold: 'Inter_600SemiBold',
   display: 'InterTight_600SemiBold',
   number: 'InterTight_600SemiBold',
+  /** handwriting, for the score sheet only */
+  hand: 'Caveat_600SemiBold',
 };
 
 /**
