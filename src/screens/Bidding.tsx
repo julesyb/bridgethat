@@ -259,12 +259,12 @@ export function Bidding({
 
       {/* the auction is the moment: everything sits together in one focused block in the middle.
           A phone held sideways splits it into two columns (auction left, bid box and hand right) so nothing falls below the fold. */}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page, paddingTop: side ? 2 : 8, paddingBottom: (side ? 4 : 16) + insets.bottom }}>
-        <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 16 }}>
-        <View style={{ gap: side ? 24 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'stretch' : side ? 'center' : 'stretch' }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: side ? 'flex-start' : 'center', paddingHorizontal: space.page, paddingTop: side ? 2 : 8, paddingBottom: (side ? 4 : 16) + insets.bottom }}>
+        <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: side ? 8 : 16 }}>
+        <View style={{ gap: side ? 14 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'stretch' : side ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
-            <AuctionView large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <AuctionView written={side ? 4 : 2} large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {!live && picked !== null && picked < a.calls.length ? (
               <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
@@ -273,7 +273,7 @@ export function Bidding({
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, p.system ?? 'standard')}</Text>
               </FadeIn>
             ) : tapHint && !split ? (
-              <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: -6 }}>{t('bid.tapCall')}</Text>
+              <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: split ? 2 : -6 }}>{t('bid.tapCall')}</Text>
             ) : null}
             {showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
@@ -347,7 +347,7 @@ export function Bidding({
             ) : (
               /* the box stays in place while the others bid (dimmed), so nothing jumps; brackets frame it when it's your turn */
               // on the wide screen the calls sit on their own card, a pair with the auction's
-              <View style={split ? { backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 22, marginVertical: 8 } : undefined}>
+              <View style={split ? { backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, marginVertical: 8 } : undefined}>
               {turnLine}
               <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
                 <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>

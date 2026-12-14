@@ -5,7 +5,7 @@
  * Chicago also lists the deals still to play, with who is vulnerable, as a pad prints them.
  */
 import { ScrollView, Text, View } from 'react-native';
-import { font, size, useTheme } from './theme';
+import { font, lean, paper, size, useTheme } from './theme';
 import { isRed, SUIT_SYMBOL } from '../engine/cards';
 import type { ScoreRow } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoDeal, type Vul } from '../engine/chicago';
@@ -20,12 +20,8 @@ export const resultText = (r: number) => (r === 0 ? '=' : r > 0 ? `+${r}` : `−
 /** Points for your side, signed: +400, −100, or 0. */
 export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
-// the pad is paper whatever the app's colours: cream, a little dimmer when the app is dark
-const PAPER = { light: '#FBF6E4', dark: '#E9E1CA' };
-const RULE = '#BFD0E6'; // the faint blue lines
-const PRINT = '#56678A'; // what the printer put on the pad
-const PEN = '#1F2A44'; // what the player wrote
-const PEN_RED = '#C0271F';
+const { rule: RULE, print: PRINT, pen: PEN, penRed: PEN_RED } = paper;
+const PAPER = paper;
 
 export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRow[]; maxRows?: number; chicago?: boolean; total?: { we: number; they: number } }) {
   const c = useTheme();
@@ -39,11 +35,9 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
   const printed = { fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.2, color: PRINT } as const;
   const written = { fontFamily: font.hand, fontSize: hand, lineHeight: hand + 4, color: PEN } as const;
   const col = { width: colW, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: RULE } as const;
-  // no hand writes dead level: each line leans a touch, the same way every time
-  const lean = (i: number) => ({ transform: [{ rotate: `${[-0.8, 0.5, -0.3, 0.9][i % 4]}deg` }] });
   const points = (n: number, i: number) => (n ? <Text style={[written, lean(i + 1), { fontVariant: ['tabular-nums'] }, n > 999 ? { fontSize: hand - 3 } : null]}>{n}</Text> : null);
   return (
-    <View style={{ marginVertical: 14, backgroundColor: c.dark ? PAPER.dark : PAPER.light, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(31,42,68,0.18)', overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+    <View style={{ marginVertical: 14, backgroundColor: c.dark ? PAPER.dark : PAPER.light, borderRadius: 6, borderWidth: 1, borderColor: paper.edge, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', height: 32, borderBottomWidth: 2, borderBottomColor: PRINT }}>
         <View style={{ flex: 1 }} />
         <View style={col}><Text style={printed}>{t('score.we').toUpperCase()}</Text></View>

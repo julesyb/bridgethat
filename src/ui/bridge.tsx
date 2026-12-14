@@ -1,7 +1,7 @@
 /** Bridge visuals: playing cards, hands, the auction and the bidding box. All styling from theme tokens. */
 import { useState } from 'react';
 import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
-import { font, onFill, onFillInk, radius, size, useTheme } from './theme';
+import { font, lean, onFill, onFillInk, paper, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
 import {
   type Card, type Suit, SUITS, SUIT_SYMBOL, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken } from '../engine/cards';
@@ -68,7 +68,31 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
 /** `dense`: the large view with tighter spacing, for a small phone held sideways. */
 /** `who`: a second line under a seat's name, saying who sits there (a friend's name, or Computer) at a live table. */
 /** `onPick`: makes each call tappable (to ask what it means); `picked` is the call number shown as chosen. */
-export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who, onPick, picked, fill }: { /** stretch to the height of the row it sits in */ fill?: boolean; onPick?: (index: number) => void; picked?: number | null; who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
+/** A call as a player writes it on the sheet: the level and letters by hand, the suit drawn beside it. */
+function WrittenCall({ call, size: s }: { call: string; size: number }) {
+  let label = call;
+  let suit = '';
+  let red = false;
+  try {
+    const p = parseCall(call);
+    label = callText(call);
+    if (p.type === 'bid' && p.strain !== 'NT') {
+      suit = label.slice(1);
+      label = label[0];
+      red = isRed(p.strain!);
+    }
+  } catch {
+    /* raw */
+  }
+  return (
+    <Text style={{ fontFamily: font.hand, fontSize: s, lineHeight: s + 4, color: paper.pen }}>
+      {label}
+      {suit ? <Text style={{ fontFamily: font.regular, fontSize: s - 6, color: red ? paper.penRed : paper.pen }}>{suit}</Text> : null}
+    </Text>
+  );
+}
+
+export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who, onPick, picked, fill, written }: { /** stretch to the height of the row it sits in */ fill?: boolean; /** at the table: paper, ruled lines, and the calls in handwriting, as a player keeps the auction */ written?: boolean | number; onPick?: (index: number) => void; picked?: number | null; who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const names: Record<string, string> = { W: seatName('W'), N: seatName('N'), E: seatName('E'), S: seatName('S') };
@@ -78,9 +102,12 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
   for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
   const isVul = (seat: string) => vul === 'Both' || (vul === 'NS' && (seat === 'N' || seat === 'S')) || (vul === 'EW' && (seat === 'E' || seat === 'W'));
   const callSize = large ? (dense ? size.body + 2 : size.heading + 3) : 17;
+  // written down: blank ruled lines fill the sheet below what has been called so far
+  const lines = written ? Math.max(rows.length + 1, typeof written === 'number' ? written : 4) : rows.length;
+  const hand = callSize + 7; // the handwriting face runs small
   return (
-    <View style={{ flexGrow: fill ? 1 : 0, backgroundColor: c.surface, borderRadius: radius.card, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? (dense ? 5 : 10) : 6, borderBottomWidth: explain ? 0 : 1, borderBottomColor: c.line }}>
+    <View style={{ flexGrow: fill ? 1 : 0, backgroundColor: written ? (c.dark ? paper.dark : paper.light) : c.surface, borderRadius: radius.card, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: written ? paper.edge : c.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? (dense ? 5 : 10) : 6, borderBottomWidth: written ? 2 : explain ? 0 : 1, borderBottomColor: written ? paper.print : c.line }}>
         {order.map((seat) => {
           const red = large && isVul(seat);
           return (
@@ -92,17 +119,17 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
                     <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: onFillInk(c) }}>{t('seat.you')}</Text>
                   </View>
                 ) : (
-                  <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? c.heart : seat === (you ?? 'S') ? c.ink : c.inkSoft }}>{names[seat]}</Text>
+                  <Text style={{ fontFamily: font.semibold, fontSize: large ? size.small : size.tiny, color: red ? (written ? paper.penRed : c.heart) : written ? paper.print : seat === (you ?? 'S') ? c.ink : c.inkSoft }}>{names[seat]}</Text>
                 )}
               </View>
               {large && who ? (
-                <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2, maxWidth: '96%' }}>{who[seat] ?? ' '}</Text>
+                <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: size.tiny, color: written ? paper.print : c.inkSoft, marginTop: 2, maxWidth: '96%' }}>{who[seat] ?? ' '}</Text>
               ) : null}
               {large ? (
                 <View style={{ height: dense ? 18 : 22, justifyContent: 'center', marginTop: dense ? 1 : 4 }}>
                   {seat === a.dealer ? (
-                    <View accessibilityLabel={t('seat.dealer')} style={{ backgroundColor: c.surfaceAlt, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
-                      <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.ink }}>{t('seat.dealer')}</Text>
+                    <View accessibilityLabel={t('seat.dealer')} style={{ backgroundColor: written ? 'rgba(86,103,138,0.14)' : c.surfaceAlt, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: written ? paper.pen : c.ink }}>{t('seat.dealer')}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -112,26 +139,30 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
         })}
       </View>
       {large && explain ? (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: c.line }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('bid.explainBoard', { n: board ?? '' })}</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>{t('bid.explainDealer', { seat: names[a.dealer] })}</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>
+        <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: written ? paper.rule : c.line }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: written ? paper.pen : c.ink }}>{t('bid.explainBoard', { n: board ?? '' })}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: written ? paper.pen : c.ink, lineHeight: size.small * 1.4 }}>{t('bid.explainDealer', { seat: names[a.dealer] })}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: written ? paper.pen : c.ink, lineHeight: size.small * 1.4 }}>
             {vul === 'None' ? t('bid.explainNoVul') : t('bid.explainVul', { side: t(vul === 'NS' ? 'vul.NS' : vul === 'EW' ? 'vul.EW' : 'vul.both') })}
           </Text>
         </View>
       ) : null}
-      <View style={{ paddingVertical: large ? 6 : 4 }}>
-        {rows.map((r, i) => (
-          <View key={i} style={{ flexDirection: 'row', paddingVertical: large ? 6 : 3, minHeight: large ? callSize * (dense ? 1.4 : 1.7) : undefined, alignItems: 'center' }}>
+      <View style={{ paddingVertical: written ? 0 : large ? 6 : 4 }}>
+        {Array.from({ length: lines }, (_, i) => rows[i] ?? [null, null, null, null]).map((r, i) => (
+          <View key={i} style={{ flexDirection: 'row', paddingVertical: written ? 0 : large ? 6 : 3, minHeight: written ? hand * 1.75 : large ? callSize * (dense ? 1.4 : 1.7) : undefined, alignItems: written ? 'stretch' : 'center', borderBottomWidth: written ? 1 : 0, borderBottomColor: paper.rule }}>
             {[0, 1, 2, 3].map((j) => {
               const index = i * 4 + j - pad;
               const tappable = !!onPick && !!r[j] && r[j] !== '?';
               const chosen = tappable && picked === index;
               return (
-              <Pressable key={j} disabled={!tappable} onPress={() => onPick?.(index)} accessibilityRole={tappable ? 'button' : undefined} accessibilityLabel={tappable ? t('bid.whatMeans', { call: callText(r[j]!) }) : undefined} style={{ flex: 1, alignItems: 'center' }}>
-                <View style={{ paddingHorizontal: 10, paddingVertical: 2, borderRadius: 10, backgroundColor: chosen ? c.surfaceAlt : 'transparent' }}>
+              <Pressable key={j} disabled={!tappable} onPress={() => onPick?.(index)} accessibilityRole={tappable ? 'button' : undefined} accessibilityLabel={tappable ? t('bid.whatMeans', { call: callText(r[j]!) }) : undefined} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderLeftWidth: written && j ? 1 : 0, borderLeftColor: paper.rule }}>
+                <View style={[{ paddingHorizontal: 10, paddingVertical: 2, borderRadius: 10, backgroundColor: chosen ? (written ? 'rgba(86,103,138,0.14)' : c.surfaceAlt) : 'transparent' }, written && r[j] && r[j] !== '?' ? lean(i * 4 + j) : null]}>
                 {r[j] === '?' ? (
                   <View accessibilityLabel={t('bid.yourCall')} style={{ width: callSize * 2.6, height: callSize * 1.5, borderRadius: 10, borderWidth: 2, borderColor: c.primary, borderStyle: 'dashed' }} />
+                ) : written && r[j] === 'P' ? (
+                  <Text style={{ fontFamily: font.hand, fontSize: hand - 2, lineHeight: hand + 2, color: paper.print }}>{t('call.pass')}</Text>
+                ) : written && r[j] ? (
+                  <WrittenCall call={r[j]!} size={hand} />
                 ) : r[j] === 'P' ? (
                   <Text style={{ fontFamily: font.medium, fontSize: callSize - 4, color: c.inkSoft }}>{t('call.pass')}</Text>
                 ) : r[j] ? (
