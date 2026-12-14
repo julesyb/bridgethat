@@ -62,7 +62,7 @@ export interface Progress {
   game?: 'chicago' | 'single';
   /** against the computer: a Redeal button during the bidding swaps the hand for a new one (on unless turned off) */
   redeal?: boolean;
-  /** against the computer: an Undo button takes back your last call or card (off unless turned on) */
+  /** against the computer: an Undo button takes back your last call or card, as many times as you like (on unless turned off) */
   undo?: boolean;
   /** seed for your generated avatar ('' until you choose one) */
   avatar: string;

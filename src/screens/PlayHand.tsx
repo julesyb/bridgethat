@@ -150,8 +150,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const restart = () => next();
   /**
    * Settings > Allow redeal, against the computer only: throw the hand in and get a new one, nothing scored.
-   * One board: a whole new hand, so the board moves on and with it the dealer and who is vulnerable.
-   * Chicago: the deal keeps its place in the round (its dealer and vulnerability are fixed), with new cards.
+   * New cards only: the board keeps its number, its dealer and who is vulnerable.
    */
   const redeal = () => {
     const old = game.fresh!;
