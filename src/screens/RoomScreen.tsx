@@ -12,7 +12,7 @@ import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { TableFrame } from '../ui/Felt';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
-import { shareOrCopy } from '../ui/share';
+import { canText, copyText, shareOrCopy, textMessage } from '../ui/share';
 import { SITE } from '../site';
 import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
@@ -278,9 +278,18 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     const friendsIn = Math.max(0, people.length - 1);
     // guests sit West, East, then North in the order they join; seats past the invite count are robots
     const invited = (seat: Seat) => (['W', 'E', 'N'] as Seat[]).indexOf(seat) < (host ? expect : 3);
+    const link = `${SITE}/r/${code}`;
+    const invite = t('room.shareText', { url: link, code });
     const share = async () => {
-      const r = await shareOrCopy(t('room.shareText', { url: `${SITE}/r/${code}`, code }));
+      const r = await shareOrCopy(invite);
       if (r === 'copied') setNote(t('room.copied'));
+    };
+    const text = async () => {
+      if (!(await textMessage(invite))) await share();
+    };
+    const copy = async (what: string, said: string) => {
+      await copyText(what);
+      setNote(said);
     };
     return (
       <Screen title={t('room.waitingRoom')} onBack={onExit}>
@@ -294,7 +303,12 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
           </Text>
           {host ? (
             <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
-              <Btn title={t('room.share')} kind="ghost" onPress={share} />
+              {canText() ? <Btn title={t('room.text')} onPress={text} style={{ marginBottom: 8 }} /> : null}
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Btn small title={t('room.share')} kind="ghost" onPress={share} style={{ flex: 1, paddingHorizontal: 8 }} />
+                <Btn small title={t('room.copyLink')} kind="ghost" onPress={() => copy(link, t('room.linkCopied'))} style={{ flex: 1, paddingHorizontal: 8 }} />
+                <Btn small title={t('room.copyCode')} kind="ghost" onPress={() => copy(code, t('room.codeCopied'))} style={{ flex: 1, paddingHorizontal: 8 }} />
+              </View>
               {note ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.good, textAlign: 'center', marginTop: 8 }}>{note}</Text> : null}
             </View>
           ) : null}
