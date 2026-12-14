@@ -170,10 +170,8 @@ function auctionState(a?: AuctionDisplay) {
 }
 
 /** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
-/** TRIAL: ways to make Pass harder to hit by accident, chosen in Settings while we find the right one. */
-export type PassStyle = 'wide' | 'under' | 'seat' | 'apart' | 'bottom' | 'top' | 'hold';
-
-export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; pass?: PassStyle }) {
+/** `noPass`: at the table Pass has its own place beside "Your turn", away from the bids, so the box leaves it out. */
+export function BidBox({ auction, onBid, result, glow, large, noPass }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; noPass?: boolean }) {
   const c = useTheme();
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
@@ -189,10 +187,7 @@ export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: {
         key={call}
         testID={`call-${call}`}
         disabled={!enabled || !!result}
-        // 'hold': a quick touch does nothing, Pass needs a short press and hold
-        onPress={call === 'P' && pass === 'hold' ? undefined : () => onBid(call)}
-        onLongPress={call === 'P' && pass === 'hold' ? () => onBid(call) : undefined}
-        delayLongPress={350}
+        onPress={() => onBid(call)}
         accessibilityRole="button"
         accessibilityLabel={call === 'P' ? t('call.pass') : call === 'X' ? t('call.doubleSpoken') : call === 'XX' ? t('call.redoubleSpoken') : callText(call)}
         style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
@@ -201,79 +196,34 @@ export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: {
       </Pressable>
     );
   };
-  const word = (text: string) => <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{text}</Text>;
-  const passKey = key(
-    'P',
-    pass === 'hold' ? (
-      <View style={{ alignItems: 'center' }}>
-        {word(t('call.pass'))}
-        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>hold</Text>
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {[1, 2, 3, 4, 5, 6, 7].map((l) => (
+          <Pressable key={l} testID={`bid-level-${l}`} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.small, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
+          </Pressable>
+        ))}
       </View>
-    ) : (
-      word(t('call.pass'))
-    ),
-    true,
-    pass === 'apart' ? undefined : { flex: 2 },
-  );
-  const dbl = key('X', word(t('call.double')), st.canDouble);
-  const rdbl = key('XX', word(t('call.redouble')), st.canRedouble);
-  const levels = (
-    <View key="levels" style={{ flexDirection: 'row', gap: 6 }}>
-      {[1, 2, 3, 4, 5, 6, 7].map((l) => (
-        <Pressable key={l} testID={`bid-level-${l}`} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.small, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
-        </Pressable>
-      ))}
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {STRAINS.map((s) =>
+          key(
+            `${level}${s}`,
+            <Text style={{ fontFamily: font.semibold, fontSize: large ? size.heading + 1 : size.body, lineHeight: Math.round((large ? size.heading + 1 : size.body) * 1.25), color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
+              {level}
+              {strainText(s)}
+            </Text>,
+            bidRank(level, s) > st.last,
+          ),
+        )}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {noPass ? null : key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.pass')}</Text>, true, { flex: 2 })}
+        {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.double')}</Text>, st.canDouble)}
+        {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.redouble')}</Text>, st.canRedouble)}
+      </View>
     </View>
   );
-  const strains = (
-    <View key="strains" style={{ flexDirection: 'row', gap: 6 }}>
-      {STRAINS.map((s) =>
-        key(
-          `${level}${s}`,
-          <Text style={{ fontFamily: font.semibold, fontSize: large ? size.heading + 1 : size.body, lineHeight: Math.round((large ? size.heading + 1 : size.body) * 1.25), color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
-            {level}
-            {strainText(s)}
-          </Text>,
-          bidRank(level, s) > st.last,
-        ),
-      )}
-    </View>
-  );
-  // 'top': the whole row above the bids, away from your cards
-  const calls = (
-    <View key="calls" style={{ flexDirection: 'row', gap: 6 }}>
-      {[passKey, dbl, rdbl]}
-    </View>
-  );
-  // 'under', 'seat', 'bottom': Pass is not in the box at all; the bidding screen places it
-  if (pass === 'under' || pass === 'seat' || pass === 'bottom')
-    return (
-      <View style={{ gap: 8 }}>
-        {levels}
-        {strains}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {dbl}
-          {rdbl}
-        </View>
-      </View>
-    );
-  // 'apart': the bids (with Double and Redouble) are one group; Pass stands alone underneath, after a clear gap
-  if (pass === 'apart')
-    return (
-      <View style={{ gap: 8 }}>
-        {levels}
-        {strains}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {dbl}
-          {rdbl}
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: large ? 14 : 8 }}>
-          <View style={{ width: '50%', flexDirection: 'row' }}>{passKey}</View>
-        </View>
-      </View>
-    );
-  return <View style={{ gap: 8 }}>{pass === 'top' ? [calls, levels, strains] : [levels, strains, calls]}</View>;
 }
 
 /** One playing card. */

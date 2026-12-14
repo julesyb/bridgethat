@@ -128,11 +128,6 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           <Seg options={LANGS.map((l) => ({ label: l.label, value: l.id as Lang }))} value={p.lang ?? getLang()} onChange={(v) => set('lang', v)} />
         </Block>
         <Divider />
-        {/* TRIAL, English only: try each Pass button, then the winner stays and this row goes */}
-        <Block label="Pass button (trial)" sub="Now: in the bid box, as it is today. 1: under the auction. 2: under your own column of the auction. 3: under the bid box, on its own. 4: under your cards. 5: above the bids. 6: press and hold.">
-          <Seg options={(['wide', 'under', 'seat', 'apart', 'bottom', 'top', 'hold'] as const).map((v, i) => ({ label: i ? String(i) : 'Now', value: v as NonNullable<Progress['passStyle']> }))} value={p.passStyle ?? 'wide'} onChange={(v) => set('passStyle', v)} />
-        </Block>
-        <Divider />
         <Toggle label={t('you.redeal')} sub={t('you.redealSub')} value={!!p.redeal} onChange={(v) => set('redeal', v)} />
         <Divider />
         <Block label={t('you.system')} sub={t('you.systemSub')}>
