@@ -66,8 +66,6 @@ export interface Progress {
   undo?: boolean;
   /** TRIAL: which look the Your turn and Pass line has on the bidding screen (1 to 6) */
   passTrial?: number;
-  /** TRIAL: which arrangement the wide bidding screen has (1 to 4) */
-  bidTrial?: number;
   /** seed for your generated avatar ('' until you choose one) */
   avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
