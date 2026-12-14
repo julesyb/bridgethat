@@ -32,10 +32,11 @@ export function Felt({ children, style }: { children: ReactNode; style?: StylePr
   );
 }
 
-/** Tablets, desktops and phones held sideways put the details beside the table instead of above it. */
+/** Tablets and desktops put the details beside the table instead of above it. */
 export function useSideLayout() {
-  const { width, landscape, short } = useLayout();
-  return width >= 760 || (landscape && short);
+  const { width, slim } = useLayout();
+  // a short screen (a phone held sideways, a low window) has no width to give a panel: there the details are one row above the table
+  return width >= 760 && !slim;
 }
 
 /**
@@ -48,15 +49,14 @@ export function TableFrame({ side, details, children }: { side: ReactNode; detai
   const wide = useSideLayout();
   if (wide)
     return (
-      <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + (slim ? 6 : 12), paddingBottom: insets.bottom + (slim ? 6 : 12), paddingLeft: insets.left + (slim ? 6 : 12) }}>
+      <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 12 }}>
         {/* the table takes all the room it can; only on a very wide screen is it held back, so West and East don't end up far apart */}
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <View style={{ flex: 1, width: '100%', maxWidth: slim ? undefined : Math.round(height * 1.75) }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: Math.round(height * 1.75) }}>
             <Felt>{children}</Felt>
           </View>
         </View>
-        {/* a phone held sideways or a short window has no width to spare: the panel is slim there, and the table gets the rest */}
-        <ScrollView style={{ width: slim ? 102 + insets.right : Math.min(340, Math.max(250, width * 0.24)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: slim ? 4 : 20, paddingRight: insets.right + (slim ? 6 : 20), gap: 18 }}>
+        <ScrollView style={{ width: Math.min(340, Math.max(250, width * 0.24)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: 20, paddingRight: insets.right + 20, gap: 18 }}>
           {side}
         </ScrollView>
       </View>
@@ -64,7 +64,7 @@ export function TableFrame({ side, details, children }: { side: ReactNode; detai
   return (
     <View style={{ flex: 1 }}>
       {details}
-      <View style={{ flex: 1, paddingHorizontal: 8, paddingTop: 6, paddingBottom: insets.bottom + 8 }}>
+      <View style={{ flex: 1, paddingLeft: insets.left + (slim ? 6 : 8), paddingRight: insets.right + (slim ? 6 : 8), paddingTop: slim ? 4 : 6, paddingBottom: insets.bottom + (slim ? 6 : 8) }}>
         <Felt>{children}</Felt>
       </View>
     </View>

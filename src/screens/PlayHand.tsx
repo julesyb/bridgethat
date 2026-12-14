@@ -367,9 +367,10 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       ]}
       right={<GameControls />}
       beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
+      inline={<GoalBar inline us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />}
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
-          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} column={column} />
+          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />
           {showCounts ? <CountStrip count={count} column={column} /> : null}
         </View>
       }
@@ -509,25 +510,39 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
  * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
  * lying sideways, each with its count.
  */
-function GoalBar({ us, them, goal, beat, column }: { us: number; them: number; goal: number; beat: boolean; column?: boolean }) {
+function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean }) {
   const c = useTheme();
-  // the slim side panel: words above, the two counts below
-  const slim = useLayout().slim && !!column;
   const won = us >= goal;
   const card = (n: number, label: string, upright: boolean, mine: boolean) => (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      <View style={{ height: slim ? 40 : 58, justifyContent: 'flex-end' }}>
-        <View style={{ width: slim ? (upright ? 29 : 40) : upright ? 42 : 58, height: slim ? (upright ? 40 : 29) : upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: slim ? 19 : 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <View style={{ height: 58, justifyContent: 'flex-end' }}>
+        <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.display, fontSize: 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
         </View>
       </View>
       <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
     </View>
   );
+  // a short screen: what is left to do, then the two counts, all in one row
+  if (inline) {
+    const count = (label: string, n: number) => (
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
+        <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
+        <Text style={{ fontFamily: font.display, fontSize: size.body + 2, color: c.ink, fontVariant: ['tabular-nums'] }}>{n}</Text>
+      </View>
+    );
+    return (
+      <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 14 }}>
+        <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}</Text>
+        {count(t('play.tricksUs'), us)}
+        {count(t('play.tricksThem'), them)}
+      </View>
+    );
+  }
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: slim ? 8 : 12, paddingHorizontal: slim ? 4 : 14, flexDirection: 'row', flexWrap: slim ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: slim ? 'space-around' : undefined, gap: slim ? 4 : 14 }}>
-      <View style={slim ? { width: '100%', paddingHorizontal: 4 } : { flex: 1 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: slim ? size.tiny : size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
       </View>
       {card(us, t('play.tricksUs'), true, true)}
@@ -587,25 +602,18 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               </View>
             ) : (
             <View style={{ padding: 18 }}>
-              {/* one line each, top to bottom: the deal, what it was worth, how */}
-              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
+              {/* what it was worth and how; the deal itself is written on the pad below, so it is only spelled out here when there is no pad */}
+              {rows.length ? null : <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
                 {label} · <Text style={{ color: c.ink }}>{setup.level}</Text>
                 <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
                 <Text style={{ color: c.ink }}>{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}</Text> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} <Text style={{ color: c.ink }}>{resultText(result)}</Text>
-              </Text>
-              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.heading + 4, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: 6 }}>
+              </Text>}
+              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.heading + 4, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: rows.length ? 0 : 6 }}>
                 {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : pts > 0 ? t('play.youScored', { n: pts }) : pts < 0 ? t('play.theyScored', { n: -pts }) : t('play.noScore')}
               </Text>
               {how ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2 }}>{how}</Text> : null}
             </View>
             )}
-            {/* best play's score, once the solver has it */}
-            {!over && row?.best !== undefined && pts !== null ? (
-              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('pts.bestPossible')}</Text>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{row.best > 0 ? t('pts.youN', { n: row.best }) : row.best < 0 ? t('pts.themN', { n: -row.best }) : '0'}</Text>
-              </View>
-            ) : null}
             {/* the score pad after every hand, with this deal written in and the totals at the foot */}
             {rows.length ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
