@@ -175,16 +175,37 @@ export function Bidding({
               </View>
   ) : null;
 
-  // TRIAL: six looks for the line that says whose turn it is and holds Pass (Settings picks one)
+  // TRIAL: six looks for the words that say it is your turn (Settings picks one); Pass is the same in all of them
   const pv = p.passTrial ?? 1;
   const small = tight || compact;
   const hintPass = showHint && hint!.call === 'P';
+  const turnWords =
+    pv === 6 ? null : pv === 2 ? (
+      // a status light: a green dot, then the words in green
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />
+        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.brandText }}>{t('bid.yourTurn')}</Text>
+      </View>
+    ) : pv === 3 ? (
+      // a small spaced label, like CONTRACT on the result card
+      <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.5, color: c.inkSoft }}>{t('bid.yourTurn').toUpperCase()}</Text>
+    ) : pv === 4 ? (
+      // the headline type, large
+      <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('bid.yourTurn')}</Text>
+    ) : pv === 5 ? (
+      // underlined in green, the way the seat names are marked
+      <View style={{ alignSelf: 'flex-start', borderBottomWidth: 3, borderBottomColor: c.primary, paddingBottom: 4 }}>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.yourTurn')}</Text>
+      </View>
+    ) : (
+      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.yourTurn')}</Text>
+    );
   const turnLine = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: pv === 3 ? 'center' : 'space-between', gap: pv === 3 ? 20 : 12, minHeight: small ? 40 : 48, marginBottom: small ? 4 : 8 }}>
-      <View style={{ flex: pv === 3 ? undefined : 1, minWidth: pv === 3 ? 90 : undefined }}>
-        {myTurn ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: small ? 40 : 48, marginBottom: small ? 4 : 8 }}>
+      <View style={{ flex: 1 }}>
+        {myTurn && turnWords ? (
           <FadeIn key={a.calls.length} rise={4}>
-            <Text style={{ fontFamily: font.semibold, fontSize: pv === 2 ? size.heading : size.body, color: pv === 6 ? c.brandText : c.ink }}>{t('bid.yourTurn')}</Text>
+            {turnWords}
           </FadeIn>
         ) : null}
       </View>
@@ -195,19 +216,9 @@ export function Bidding({
           disabled={!myTurn}
           accessibilityRole="button"
           accessibilityLabel={t('call.pass')}
-          style={({ pressed }) => ({
-            width: pv === 6 ? undefined : pv === 2 ? '48%' : pv === 3 ? '36%' : '40%',
-            paddingHorizontal: pv === 6 ? 30 : 0,
-            paddingVertical: small ? 9 : pv === 2 ? 16 : pv === 6 ? 10 : 12,
-            borderRadius: pv === 6 ? 999 : 12,
-            alignItems: 'center',
-            backgroundColor: pv === 4 ? c.accent : c.surface,
-            borderWidth: hintPass ? 2.5 : pv === 4 ? 0 : 1,
-            borderColor: hintPass ? (pv === 4 ? c.primary : c.accent) : c.line,
-            opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1,
-          })}
+          style={({ pressed }) => ({ width: '40%', paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: hintPass ? 2.5 : 1, borderColor: hintPass ? c.accent : c.line, opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1 })}
         >
-          <Text style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : pv === 2 ? size.heading : size.body + 1, color: pv === 4 ? c.bg : c.ink }}>{t('call.pass')}</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: c.ink }}>{t('call.pass')}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -322,10 +333,9 @@ export function Bidding({
             ) : (
               /* the box stays in place while the others bid (dimmed), so nothing jumps; brackets frame it when it's your turn */
               <View>
-              {pv === 5 ? null : turnLine}
+              {turnLine}
               <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
                 <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
-                  {pv === 5 ? turnLine : null}
                   <BidBox noPass large={!tight && !compact} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
                 </View>
               </Brackets>
