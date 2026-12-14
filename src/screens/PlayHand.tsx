@@ -24,7 +24,7 @@ import { ScoreCard, resultText } from '../ui/ScoreCard';
 import { Header } from '../ui/Header';
 import { Pill } from '../ui/Tiles';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
-import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { freshDeal, randomSetup, vulOf, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
 import type { PointsFor } from './ScoreStory';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
@@ -100,21 +100,25 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     saveHand({ level, session: roundOver(s) ? newSession(mode) : s, fresh: upcoming.current });
   };
   /** the board just scored, and the pad before it: best play's score is worked out against the same pad */
-  type ScoredAt = { before: Session; board: number; index: number; setup: PlaySetup };
+  type ScoredAt = { before: Session; board: number; index: number; setup: PlaySetup; vul?: 'None' | 'NS' | 'EW' | 'Both' };
   const scoredAt = useRef<ScoredAt | null>(null);
   const scored = (setup: PlaySetup, final: PlayState) => {
     const board = setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1;
-    const a: ScoredAt = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup };
+    const a: ScoredAt = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup, vul: game.fresh ? vulOf(game.fresh) : undefined };
     scoredAt.current = a;
     const s = addPlayed(sessionNow.current, board, setup, final.declarerTricks);
     setSession(s);
     keepSitting(s);
   };
-  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it (another level: undoubled) */
-  const pointsFor: PointsFor = (tricks, lvl) => {
+  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it; `alt` scores another contract instead */
+  const pointsFor: PointsFor = (tricks, alt) => {
     const a = scoredAt.current;
     if (!a) return 0;
-    return bestPoints(a.before, a.board, lvl === undefined ? a.setup : { ...a.setup, level: lvl, doubled: lvl === a.setup.level ? a.setup.doubled : 0 }, tricks);
+    if (!alt) return bestPoints(a.before, a.board, a.setup, tricks);
+    const declarer = alt.declarer ?? a.setup.declarer ?? 'S';
+    // the other side declaring is vulnerable or not on its own account
+    const vul = a.vul ? ['Both', sideOf(declarer)].includes(a.vul) : a.setup.vul;
+    return bestPoints(a.before, a.board, { ...a.setup, level: alt.level ?? a.setup.level, strain: alt.strain ?? a.setup.strain, declarer, vul, doubled: alt.doubled ?? 0 }, tricks);
   };
   const passedOut = () => {
     const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);
@@ -336,7 +340,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     return (
       <ThemeContext.Provider value={board}>
         <FadeIn style={{ flex: 1, backgroundColor: board.bg }}>
-          <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} pointsFor={pointsFor} onBack={() => setPhase('done')} />
+          <Debrief setup={setup} final={st} decisions={decisions.current} reviews={reviews.current} pointsFor={pointsFor} onBack={() => setPhase('done')} onHome={onExit} />
         </FadeIn>
       </ThemeContext.Provider>
     );
@@ -424,13 +428,15 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
                 <Text style={{ fontFamily: font.medium, fontSize: size.small, color: '#3A3F45', marginTop: 2 }}>{t('play.tricksOf', { n: st.declarerTricks, need })}</Text>
               </Pressable>
             ) : (
-            <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.tableInk, opacity: 0.9, textAlign: 'center', maxWidth: 300, paddingHorizontal: 16 }}>
-              {phase === 'play' && !dummyDown && dummy !== viewer
-                ? st.turn === viewer
-                  ? t('play.youLead', { dummy: nameOf(dummy) })
-                  : t('play.theyLead', { seat: nameOf(st.turn), dummy: nameOf(dummy) })
-                : ''}
-            </Text>
+            phase === 'play' && !dummyDown && dummy !== viewer ? (
+              // before the opening lead: who leads, in the display face, and a quiet line about dummy under it
+              <View style={{ alignItems: 'center', paddingHorizontal: 16 }}>
+                <Text style={{ fontFamily: font.display, fontSize: size.heading + 2, color: c.tableInk, textAlign: 'center' }}>
+                  {st.turn === viewer ? t('play.youLead') : t('play.theyLead', { seat: nameOf(st.turn) })}
+                </Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.tableInk, opacity: 0.75, textAlign: 'center', marginTop: 4 }}>{t('play.dummyNext', { dummy: nameOf(dummy) })}</Text>
+              </View>
+            ) : null
             )
           }
         />

@@ -35,7 +35,24 @@ import { lessonSession, unitTestSession, testOutSession, roundSession, reviewSes
 import { applyResult, type Outcome } from './src/outcome';
 
 // Live tables pull in the realtime client, so on web that code is its own chunk, fetched only when a room opens.
-const RoomScreen = lazy(() => import('./src/screens/RoomScreen').then((m) => ({ default: m.RoomScreen })));
+// A new version of the app replaces that chunk, so a page left open from before can no longer fetch it:
+// reload once to pick up the new version instead of showing the error screen.
+const RoomScreen = lazy(() =>
+  import('./src/screens/RoomScreen')
+    .then((m) => {
+      if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') sessionStorage.removeItem('reloadedForRoom');
+      return { default: m.RoomScreen };
+    })
+    .catch((e) => {
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof sessionStorage !== 'undefined' && !sessionStorage.getItem('reloadedForRoom')) {
+        sessionStorage.setItem('reloadedForRoom', '1');
+        window.location.reload();
+        // never settles: the page is on its way out
+        return new Promise<{ default: typeof import('./src/screens/RoomScreen').RoomScreen }>(() => {});
+      }
+      throw e;
+    }),
+);
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

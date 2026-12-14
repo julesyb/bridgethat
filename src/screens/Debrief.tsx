@@ -32,21 +32,23 @@ export type Review = DecisionReview | null | undefined;
  * "Step through the tricks" or a tap on a change opens the table, trick by trick.
  * `pointsFor`: your side's points for a declarer trick total, scored as the score sheet scores it.
  */
-export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; pointsFor?: PointsFor; you?: Seat; onBack: () => void }) {
+export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; pointsFor?: PointsFor; you?: Seat; onBack: () => void; /** straight to the main screen, where leaving is safe */ onHome?: () => void }) {
   const { setup, final } = props;
   // the score story is a page, so it wears the player's own Light or Dark
   const app = useAppTheme();
   const you = props.you ?? 'S';
   const [view, setView] = useState<{ tricks: boolean; at: number }>({ tricks: false, at: 0 });
-  const defending = sideOf(setup.declarer ?? 'S') !== sideOf(you);
   // plain duplicate scoring when the caller has no score sheet; another level is scored undoubled
   const pointsFor: PointsFor =
     props.pointsFor ??
-    ((n, level) => (defending ? -1 : 1) * duplicateScore({ level: level ?? setup.level, strain: setup.strain, doubled: level === undefined || level === setup.level ? setup.doubled ?? 0 : 0 }, n, setup.vul));
+    ((n, alt) => {
+      const declarer = alt?.declarer ?? setup.declarer ?? 'S';
+      return (sideOf(declarer) === sideOf(you) ? 1 : -1) * duplicateScore({ level: alt?.level ?? setup.level, strain: alt?.strain ?? setup.strain, doubled: alt ? alt.doubled ?? 0 : setup.doubled ?? 0 }, n, setup.vul);
+    });
   if (!view.tricks)
     return (
       <ThemeContext.Provider value={app}>
-        <ScoreStory setup={setup} final={final} you={you} pointsFor={pointsFor} onBack={props.onBack} onSteps={() => setView({ tricks: true, at: 0 })} onTrick={(k) => setView({ tricks: true, at: k })} />
+        <ScoreStory setup={setup} final={final} you={you} pointsFor={pointsFor} onBack={props.onBack} onHome={props.onHome} onSteps={() => setView({ tricks: true, at: 0 })} onTrick={(k) => setView({ tricks: true, at: k })} />
       </ThemeContext.Provider>
     );
   return <TrickByTrick {...props} you={you} start={view.at} onBack={() => setView({ tricks: false, at: 0 })} />;
