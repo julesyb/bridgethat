@@ -1,10 +1,12 @@
+import { Fragment } from 'react';
 /**
- * The deals of a sitting as a short list: deal number, contract and result as a scorecard writes them
- * (3NT by you =, 4♠ by West −1), and the points for your side on the right (+400, −100).
- * Chicago also lists the deals still to play, with who is vulnerable.
+ * The deals of a sitting as a paper score pad, the kind kept by hand at the table: ruled lines, printed
+ * Us and Them columns, and each deal written in by hand (3NT by you =, 4♠ by W −1: the others by their compass letter, as a pad has it) with its points
+ * in the column of the side that scored them. The totals go under a heavy rule at the foot.
+ * Chicago also lists the deals still to play, with who is vulnerable, as a pad prints them.
  */
 import { ScrollView, Text, View } from 'react-native';
-import { font, size, useTheme } from './theme';
+import { font, lean, paper, size, useTheme } from './theme';
 import { isRed, SUIT_SYMBOL } from '../engine/cards';
 import type { ScoreRow } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoDeal, type Vul } from '../engine/chicago';
@@ -19,67 +21,85 @@ export const resultText = (r: number) => (r === 0 ? '=' : r > 0 ? `+${r}` : `−
 /** Points for your side, signed: +400, −100, or 0. */
 export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
+const { rule: RULE, print: PRINT, pen: PEN, penRed: PEN_RED } = paper;
+const PAPER = paper;
+
 export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRow[]; maxRows?: number; chicago?: boolean; total?: { we: number; they: number } }) {
   const c = useTheme();
   const rowH = 44;
-  const last = rows.length - 1;
   const pending = chicago ? Array.from({ length: Math.max(0, CHICAGO_DEALS - rows.length) }, (_, j) => rows.length + j) : [];
   const numW = 28;
-  // once best play has been worked out for a board, a second column shows it beside what you scored
-  const showBest = rows.some((r) => r.best !== undefined);
-  const ptsW = 58;
+  const colW = 64;
+  const hand = size.body + 8; // the handwriting face runs small
+  const printed = { fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.2, color: PRINT } as const;
+  const written = { fontFamily: font.hand, fontSize: hand, lineHeight: hand + 4, color: PEN } as const;
+  const col = { width: colW, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: RULE } as const;
+  const points = (n: number, i: number) => (n ? <Text style={[written, lean(i + 1), { fontVariant: ['tabular-nums'] }, n > 999 ? { fontSize: hand - 3 } : null]}>{n}</Text> : null);
   return (
-    <View>
-    <ScrollView style={{ maxHeight: rowH * (maxRows + (showBest ? 1 : 0)) }} ref={(r) => r?.scrollToEnd({ animated: false })} accessibilityLabel={t('score.title')}>
-      {showBest ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 30 }}>
-          <View style={{ flex: 1 }} />
-          <Text style={{ width: ptsW, textAlign: 'right', fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('pts.you')}</Text>
-          <Text style={{ width: ptsW, textAlign: 'right', fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('pts.best')}</Text>
+    <View style={{ marginVertical: 14, backgroundColor: c.dark ? PAPER.dark : PAPER.light, borderRadius: 6, borderWidth: 1, borderColor: paper.edge, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', height: 32, borderBottomWidth: 2, borderBottomColor: PRINT }}>
+        <View style={{ flex: 1 }} />
+        <View style={col}><Text style={printed}>{t('score.we').toUpperCase()}</Text></View>
+        <View style={col}><Text style={printed}>{t('score.they').toUpperCase()}</Text></View>
+      </View>
+      <ScrollView style={{ maxHeight: rowH * maxRows }} ref={(r) => r?.scrollToEnd({ animated: false })} accessibilityLabel={t('score.title')}>
+        {rows.map((r, i) => {
+          const k = r.contract;
+          const red = !!k && k.strain !== 'NT' && isRed(k.strain);
+          // honors and the rubber bonus are written on lines of their own, as on a paper pad
+          const extras: { label: string; we: number; they: number }[] = [];
+          if (r.honors) extras.push({ label: t('score.honors'), we: r.honors.side === 'NS' ? r.honors.points : 0, they: r.honors.side === 'EW' ? r.honors.points : 0 });
+          if (r.bonus) { const ours = k?.declarer === 'N' || k?.declarer === 'S'; extras.push({ label: t('score.rubberBonus'), we: ours ? r.bonus : 0, they: ours ? 0 : r.bonus }); }
+          const we = r.we - extras.reduce((n, x) => n + x.we, 0);
+          const they = r.they - extras.reduce((n, x) => n + x.they, 0);
+          const pts = r.we - r.they;
+          return (
+            <Fragment key={i}>
+            <View accessible accessibilityLabel={`${chicago ? i + 1 : r.board}. ${k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })} ${resultText(r.result)}` : t('bid.passedOut')}. ${signed(pts)}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: i ? 1 : 0, borderTopColor: RULE }}>
+              <Text style={[printed, { width: numW, textAlign: 'center', letterSpacing: 0 }]}>{chicago ? i + 1 : r.board}</Text>
+              <Text numberOfLines={1} style={[written, lean(i), { flex: 1 }]}>
+                {k ? (
+                  <>
+                    {k.level}
+                    {k.strain === 'NT' ? strainText('NT') : <Text style={{ fontFamily: font.regular, fontSize: hand - 6, color: red ? PEN_RED : PEN }}>{SUIT_SYMBOL[k.strain]}</Text>}
+                    {k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} {k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer).charAt(0) })} {resultText(r.result)}
+                  </>
+                ) : (
+                  t('bid.passedOut')
+                )}
+              </Text>
+              <View style={col}>{points(we, i)}</View>
+              <View style={col}>{points(they, i + 2)}</View>
+            </View>
+            {extras.map((x, j) => (
+              <View key={j} accessible accessibilityLabel={`${x.label}: ${x.we || x.they}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: 1, borderTopColor: RULE }}>
+                <View style={{ width: numW }} />
+                <Text numberOfLines={1} style={[written, lean(i + j + 1), { flex: 1 }]}>{x.label}</Text>
+                <View style={col}>{points(x.we, i + j + 1)}</View>
+                <View style={col}>{points(x.they, i + j + 3)}</View>
+              </View>
+            ))}
+            </Fragment>
+          );
+        })}
+        {/* deals still to play: the number and who is vulnerable, as the pad prints them */}
+        {pending.map((k) => (
+          <View key={`p${k}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: k ? 1 : 0, borderTopColor: RULE }}>
+            <Text style={[printed, { width: numW, textAlign: 'center', letterSpacing: 0, opacity: 0.6 }]}>{k + 1}</Text>
+            <Text style={[printed, { flex: 1, letterSpacing: 0, fontFamily: font.regular, opacity: 0.7 }]}>{t('score.vulLine', { v: vulText(chicagoDeal(k).vul) })}</Text>
+            <View style={col} />
+            <View style={col} />
+          </View>
+        ))}
+      </ScrollView>
+      {/* the totals, under a heavy rule at the foot of the pad */}
+      {total ? (
+        <View accessible accessibilityLabel={`${t('score.total')}: ${t('score.totalLine', { we: total.we, they: total.they })}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH + 6, borderTopWidth: 2, borderTopColor: PRINT }}>
+          <Text style={[printed, { flex: 1, paddingLeft: numW }]}>{t('score.total').toUpperCase()}</Text>
+          <View style={col}><Text style={[written, lean(1), { fontSize: hand + 4, lineHeight: hand + 8, fontVariant: ['tabular-nums'] }]}>{total.we}</Text></View>
+          <View style={col}><Text style={[written, lean(2), { fontSize: hand + 4, lineHeight: hand + 8, fontVariant: ['tabular-nums'] }]}>{total.they}</Text></View>
         </View>
       ) : null}
-      {rows.map((r, i) => {
-        const k = r.contract;
-        const red = !!k && k.strain !== 'NT' && isRed(k.strain);
-        const pts = r.we - r.they;
-        const strong = i === last;
-        return (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: i || showBest ? 1 : 0, borderTopColor: c.line }}>
-            <Text style={{ width: numW, fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{chicago ? i + 1 : r.board}</Text>
-            <Text numberOfLines={1} style={{ flex: 1, fontFamily: strong ? font.semibold : font.regular, fontSize: size.small, color: c.ink }}>
-              {k ? (
-                <>
-                  {k.level}
-                  <Text style={{ color: red ? c.heart : c.ink }}>{k.strain === 'NT' ? strainText('NT') : SUIT_SYMBOL[k.strain]}</Text>
-                  {k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''}
-                  <Text style={{ fontFamily: font.regular, color: c.inkSoft }}> {k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })} </Text>
-                  {resultText(r.result)}
-                </>
-              ) : (
-                <Text style={{ color: c.inkSoft }}>{t('bid.passedOut')}</Text>
-              )}
-            </Text>
-            <Text style={{ width: showBest ? ptsW : undefined, textAlign: 'right', fontFamily: font.number, fontSize: size.small, color: pts > 0 ? c.good : pts < 0 ? c.bad : c.inkSoft, fontVariant: ['tabular-nums'] }}>{signed(pts)}</Text>
-            {showBest ? (
-              <Text style={{ width: ptsW, textAlign: 'right', fontFamily: font.number, fontSize: size.small, color: r.best !== undefined && r.best !== pts ? c.ink : c.inkSoft, fontVariant: ['tabular-nums'] }}>{r.best === undefined ? '' : signed(r.best)}</Text>
-            ) : null}
-          </View>
-        );
-      })}
-      {pending.map((k) => (
-        <View key={`p${k}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: k ? 1 : 0, borderTopColor: c.line }}>
-          <Text style={{ width: numW, fontFamily: font.regular, fontSize: size.small, color: c.inkFaint }}>{k + 1}</Text>
-          <Text style={{ flex: 1, fontFamily: font.regular, fontSize: size.small, color: c.inkFaint }}>{t('score.vulLine', { v: vulText(chicagoDeal(k).vul) })}</Text>
-        </View>
-      ))}
-    </ScrollView>
-    {/* the running total, as the last line of the sheet */}
-    {total ? (
-      <View style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: 1, borderTopColor: c.line }}>
-        <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('score.total')}</Text>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{t('score.totalLine', { we: total.we, they: total.they })}</Text>
-      </View>
-    ) : null}
     </View>
   );
 }

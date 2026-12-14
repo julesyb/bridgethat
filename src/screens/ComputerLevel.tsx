@@ -14,7 +14,7 @@ import type { SavedHand } from '../savedHand';
 import { t } from '../i18n';
 import Svg, { Path } from 'react-native-svg';
 
-type Game = 'chicago' | 'single';
+type Game = 'chicago' | 'rubber';
 
 function Label({ children }: { children: string }) {
   const c = useTheme();
@@ -24,11 +24,11 @@ function Label({ children }: { children: string }) {
 export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (level: Level) => void; onBack: () => void; saved?: SavedHand | null; onContinue?: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
-  const game: Game = p.game ?? 'single';
+  const game: Game = p.game === 'rubber' ? 'rubber' : 'chicago';
   const [level, setLevel] = useState<Level>(p.robots ?? 'intermediate');
   const meta = saved ? [t('bid.explainBoard', { n: saved.fresh.board }), saved.level ? t(`level.${saved.level}`) : null].filter(Boolean).join(' · ') : '';
   const deal = () => {
-    update((x) => ({ ...x, robots: level, game: x.game ?? game }));
+    update((x) => ({ ...x, robots: level, game }));
     onPick(level);
   };
   return (
@@ -55,8 +55,8 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (
       <Label>{saved ? t('level.newGame') : t('game.label')}</Label>
       <Seg<Game>
         options={[
-          { label: t('game.single'), value: 'single' },
           { label: t('game.chicago'), value: 'chicago' },
+          { label: t('game.rubber'), value: 'rubber' },
         ]}
         value={game}
         onChange={(g) => update((x) => ({ ...x, game: g }))}

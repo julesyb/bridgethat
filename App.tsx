@@ -9,7 +9,7 @@ import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { GameMode } from './src/ui/GameMode';
 import { useLayout } from './src/ui/layout';
 import { useThemeColor } from './src/ui/themeColor';
-import { ThemeContext, dark, light, applyTextScale, useTheme } from './src/ui/theme';
+import { AppThemeContext, ThemeContext, dark, light, applyTextScale, useTheme } from './src/ui/theme';
 import { ProgressProvider, useProgress } from './src/progress';
 import { deviceLang, setLang } from './src/i18n';
 import { applyContentLang } from './src/content/lang';
@@ -242,10 +242,12 @@ function Themed() {
   }, [show]);
   if (!show) return <View style={{ flex: 1, backgroundColor: palette.bg }} />;
   return (
+    <AppThemeContext.Provider value={palette}>
     <ThemeContext.Provider value={palette}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Main />
     </ThemeContext.Provider>
+    </AppThemeContext.Provider>
   );
 }
 

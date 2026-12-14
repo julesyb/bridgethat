@@ -15,7 +15,7 @@ export function GameControls() {
   const { big, slim } = useLayout();
   const { p, update } = useProgress();
   const d = big ? 52 : 44;
-  // on narrow phones the bulb stands alone so the contract in the middle has room; in the slim side panel too
+  // on narrow phones the bulb stands alone so the contract in the middle has room; in the one-row header of a short screen too
   const narrow = useWindowDimensions().width < 420 || slim;
   const btn = (on: boolean) => ({ width: d, height: d, borderRadius: radius.chip, backgroundColor: on ? onFill(c) : softFill(c), alignItems: 'center' as const, justifyContent: 'center' as const });
   return (

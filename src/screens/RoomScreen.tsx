@@ -46,8 +46,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   // a host coming back carries on with the table it had (as a new session, so every guest takes it)
   const [table, setTable] = useState<Table>(() => (host && back?.table ? { ...back.table, epoch: newId() } : emptyTable(newId())));
   const tableRef = useRef(table);
-  // the waiting room keeps the app's own look; the game itself goes to the dark table
-  const c = table.phase === 'lobby' && appTheme ? appTheme : game;
+  // waiting room and game alike keep the player's own Light or Dark
+  const c = appTheme ?? game;
   // leaving on purpose forgets the seat; a reload or a dropped connection keeps it
   const onExit = () => {
     // a guest who leaves on purpose says so, and the computer takes their seat at once

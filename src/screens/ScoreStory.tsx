@@ -7,8 +7,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { font, size, useTheme } from '../ui/theme';
+import { CardFace } from '../ui/bridge';
 import { Progress as Bar } from '../ui/kit';
 import { Pill } from '../ui/Tiles';
 import { isRed, sideOf, SUIT_SYMBOL, tricksNeeded, type Seat, type Strain } from '../engine/cards';
@@ -66,17 +66,6 @@ export function ScoreStory({
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   const res = got >= need ? (got === need ? t('play.made') : `${t('play.made')} +${got - need}`) : t('play.down', { n: need - got });
   const tooSlow = done && total === null;
-
-  // the chart: best play's score at the start of each trick that is solved, then the real result
-  const pts = best.map((v, k) => (typeof v === 'number' ? { k, p: pointsFor(v) } : null)).filter((x): x is { k: number; p: number } => !!x);
-  const first = pts.length ? pts[0].k : 0;
-  const W = 354;
-  const H = 120;
-  const lo = Math.min(...pts.map((x) => x.p), actual);
-  const hi = Math.max(...pts.map((x) => x.p), actual);
-  const X = (k: number) => 46 + ((k - first) / Math.max(1, 13 - first)) * (W - 60);
-  const Y = (p: number) => (hi === lo ? 50 : 20 + ((hi - p) / (hi - lo)) * 70);
-  const line = pts.flatMap((x, i) => (i ? [`${X(x.k)},${Y(pts[i - 1].p)}`, `${X(x.k)},${Y(x.p)}`] : [`${X(x.k)},${Y(x.p)}`])).join(' ');
 
   // one row per trick where the score moved: every card that moved it, and the net change
   const rows = changes
@@ -212,215 +201,96 @@ export function ScoreStory({
           {t('pts.needed', { got, need })}
         </Text>
 
-        {/* you scored / best play, and the path between them */}
-        <View style={{ ...box, padding: 16 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'flex-end',
-            }}
-          >
-            <View>
-              <Text
-                style={{
-                  fontFamily: font.medium,
-                  fontSize: size.tiny,
-                  color: c.inkSoft,
-                }}
-              >
-                {t('pts.youScored')}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: font.display,
-                  fontSize: size.title,
-                  color: actual >= 0 ? c.good : c.bad,
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {signed(actual)}
-              </Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text
-                style={{
-                  fontFamily: font.medium,
-                  fontSize: size.tiny,
-                  color: c.inkSoft,
-                }}
-              >
-                {t('pts.bestPlay')}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: font.display,
-                  fontSize: size.title,
-                  color: c.ink,
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {bestPts === null ? '–' : signed(bestPts)}
-              </Text>
-            </View>
+        {/* the two figures side by side, each on its own tile, and one line saying how they compare */}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ ...box, flex: 1, padding: 16 }}>
+            <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('pts.youScored')}</Text>
+            <Text style={{ fontFamily: font.display, fontSize: size.title, color: actual >= 0 ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: 2 }}>{signed(actual)}</Text>
           </View>
-          {tooSlow || bestPts === null ? (
-            <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 6 }}>{tooSlow ? t('pts.tooBig') : t('pts.working')}</Text>
-          ) : null}
-          {earlyNote ? (
-            <Text
-              style={{
-                fontFamily: font.regular,
-                fontSize: size.small,
-                color: c.inkSoft,
-                marginTop: 4,
-              }}
-            >
-              {earlyNote}
-            </Text>
-          ) : null}
-          {!done ? (
-            <View style={{ marginTop: 12 }}>
-              <Bar value={study.progress} />
-            </View>
-          ) : null}
+          <View style={{ ...box, flex: 1, padding: 16 }}>
+            <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('pts.bestPlay')}</Text>
+            <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, fontVariant: ['tabular-nums'], marginTop: 2 }}>{bestPts === null ? '–' : signed(bestPts)}</Text>
+          </View>
         </View>
+        {bestPts !== null ? (
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: actual < bestPts ? c.bad : actual > bestPts ? c.good : c.inkSoft, marginTop: 10 }}>
+            {actual === bestPts ? t('pts.allGot') : actual < bestPts ? t('pts.left', { n: bestPts - actual }) : t('pts.more', { n: actual - bestPts })}
+          </Text>
+        ) : (
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 10 }}>{tooSlow ? t('pts.tooBig') : t('pts.working')}</Text>
+        )}
+        {earlyNote ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4 }}>{earlyNote}</Text> : null}
+        {!done ? (
+          <View style={{ marginTop: 12 }}>
+            <Bar value={study.progress} />
+          </View>
+        ) : null}
+
+        {/* the thirteen tricks in a row: the ones that moved the score are coloured, and any of them opens at a tap */}
+        {label(t('pts.changed'))}
+        <View style={{ flexDirection: 'row', gap: 4, marginBottom: 12 }}>
+          {Array.from({ length: 13 }, (_, k) => {
+            const r = rows.find((x) => x.k === k);
+            const net = r ? (ours ? r.after - r.before : r.before - r.after) : 0;
+            return (
+              <Pressable key={k} onPress={() => onTrick(k)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: k + 1 })} hitSlop={4} style={({ pressed }) => ({ flex: 1, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: net > 0 ? c.good : net < 0 ? c.bad : c.surfaceAlt, opacity: pressed ? 0.7 : 1 })}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: net ? '#FFFFFF' : c.inkSoft, fontVariant: ['tabular-nums'] }}>{k + 1}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {rows.length ? (
+          <View style={{ gap: 10 }}>
+            {rows.map((r) => {
+              const net = ours ? r.after - r.before : r.before - r.after;
+              const tone = net > 0 ? c.good : net < 0 ? c.bad : c.inkSoft;
+              const n = Math.abs(net);
+              return (
+                <Pressable key={r.k} onPress={() => onTrick(r.k)} accessibilityRole="button" style={({ pressed }) => ({ ...box, flexDirection: 'row', overflow: 'hidden', opacity: pressed ? 0.7 : 1 })}>
+                  <View style={{ width: 5, backgroundColor: tone }} />
+                  <View style={{ flex: 1, padding: 14, gap: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.inkSoft }}>{t('debrief.trickN', { n: r.k + 1 })}</Text>
+                      {n ? <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: tone }}>{t(n === 1 ? 'pts.dOne' : 'pts.dMany', { s: net > 0 ? '+' : '\u2212', n })}</Text> : null}
+                    </View>
+                    {r.ch.map((ch, j) => (
+                      <View key={j} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <CardFace small card={ch.card} />
+                          {ch.better && mine(ch.seat) ? (
+                            <>
+                              <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.inkSoft }}>{'\u2192'}</Text>
+                              <CardFace small card={ch.better} ring={c.good} />
+                            </>
+                          ) : null}
+                        </View>
+                        <Text style={{ flex: 1, fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>{cardSentence(ch)}</Text>
+                      </View>
+                    ))}
+                    <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, fontVariant: ['tabular-nums'] }}>
+                      {signed(pointsFor(r.before))} {'\u2192'} {signed(pointsFor(r.after))}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : (
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>{done ? (tooSlow ? t('pts.tooBig') : t('pts.noChange')) : t('pts.working')}</Text>
+        )}
 
         {bidding ? (
           <>
             {label(t('pts.bidding'))}
             <View style={{ ...box, padding: 16 }}>
-              <Text
-                style={{
-                  fontFamily: font.regular,
-                  fontSize: size.body,
-                  color: c.ink,
-                  lineHeight: size.body * 1.4,
-                }}
-              >
-                {bidding}
-              </Text>
+              <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>{bidding}</Text>
             </View>
           </>
         ) : null}
 
-        {/* the tricks where the score moved */}
-        {label(t('pts.changed'))}
-        <View style={{ ...box, paddingHorizontal: 16, paddingVertical: 4 }}>
-          {rows.length ? (
-            rows.map((r, i) => {
-              const net = ours ? r.after - r.before : r.before - r.after;
-              const tone = net > 0 ? c.good : net < 0 ? c.bad : c.inkSoft;
-              const soft = net > 0 ? c.goodSoft : net < 0 ? c.badSoft : c.surfaceAlt;
-              return (
-                <Pressable
-                  key={r.k}
-                  onPress={() => onTrick(r.k)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => ({
-                    flexDirection: 'row',
-                    gap: 12,
-                    paddingVertical: 12,
-                    borderTopWidth: i ? 1 : 0,
-                    borderTopColor: c.line,
-                    opacity: pressed ? 0.7 : 1,
-                  })}
-                >
-                  <View
-                    style={{
-                      minWidth: 64,
-                      height: 26,
-                      paddingHorizontal: 10,
-                      borderRadius: 999,
-                      backgroundColor: soft,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: font.semibold,
-                        fontSize: size.tiny,
-                        color: tone,
-                      }}
-                    >
-                      {t('debrief.trickN', { n: r.k + 1 })}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{
-                        fontFamily: font.regular,
-                        fontSize: size.body,
-                        color: c.ink,
-                        lineHeight: size.body * 1.4,
-                      }}
-                    >
-                      {r.ch.map(cardSentence).join(' ')}
-                    </Text>
-                    <Text
-                      style={{
-                        fontFamily: font.medium,
-                        fontSize: size.small,
-                        color: tone,
-                        marginTop: 3,
-                      }}
-                    >
-                      {signed(pointsFor(r.before))} → {signed(pointsFor(r.after))}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })
-          ) : (
-            <Text
-              style={{
-                fontFamily: font.regular,
-                fontSize: size.body,
-                color: c.inkSoft,
-                paddingVertical: 14,
-              }}
-            >
-              {done ? (tooSlow ? t('pts.tooBig') : t('pts.noChange')) : t('pts.working')}
-            </Text>
-          )}
-        </View>
-
         <View style={{ marginTop: 18 }}>
           <Pill big title={t('pts.steps')} onPress={onSteps} />
         </View>
-        {/* the score trick by trick: secondary, below everything you act on */}
-        {pts.length > 1 ? (
-          <View style={{ ...box, padding: 12, marginTop: 18, maxWidth: 360, alignSelf: 'center', width: '100%' }}>
-            <Svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', aspectRatio: W / H }}>
-              <Line x1={42} y1={Y(hi)} x2={W - 14} y2={Y(hi)} stroke={c.line} />
-              <SvgText x={36} y={Y(hi) + 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                {signed(hi)}
-              </SvgText>
-              {lo !== hi ? (
-                <>
-                  <Line x1={42} y1={Y(lo)} x2={W - 14} y2={Y(lo)} stroke={c.line} />
-                  <SvgText x={36} y={Y(lo) + 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                    {signed(lo)}
-                  </SvgText>
-                </>
-              ) : null}
-              <Polyline points={line} fill="none" stroke={c.primary} strokeWidth={2.5} />
-              {/* one dot per trick where the score moved, on the line where it lands */}
-              {pts.slice(1).map((x, i) => {
-                const prev = pts[i].p;
-                if (x.p === prev) return null;
-                return <Circle key={x.k} cx={X(x.k)} cy={Y(x.p)} r={5} fill={x.p > prev ? c.good : c.bad} />;
-              })}
-              <SvgText x={46} y={H - 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular}>
-                {first === 0 ? t('pts.start') : t('debrief.trickN', { n: first + 1 })}
-              </SvgText>
-              <SvgText x={W - 14} y={H - 4} fontSize={10} fill={c.inkSoft} fontFamily={font.regular} textAnchor="end">
-                {t('pts.end')}
-              </SvgText>
-            </Svg>
-          </View>
-        ) : null}
         <Text
           style={{
             fontFamily: font.regular,

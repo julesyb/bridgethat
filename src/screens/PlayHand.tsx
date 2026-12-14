@@ -17,15 +17,15 @@ import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, trick
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore, madeParts } from '../engine/scoring';
-import { addPassedOut, addPlayed, bestPoints, setBest, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
+import { addPassedOut, addPlayed, bestPoints, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
+import { rubberFresh } from '../engine/rubber';
 import { ScoreCard, resultText } from '../ui/ScoreCard';
 import { Header } from '../ui/Header';
 import { Pill } from '../ui/Tiles';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
 import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
-import { bestTotal, studyHand } from '../engine/handStudy';
 import type { PointsFor } from './ScoreStory';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
 import { cue } from '../ui/feedback';
@@ -54,16 +54,18 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const keep = bidFirst;
   const { p, update } = useProgress();
   // Chicago (rounds of four deals) or single hands; a saved game keeps the way it was started
-  const mode: GameMode = resume?.session.mode ?? (bidFirst && p.game === 'chicago' ? 'chicago' : 'single');
+  // against the computer the game is Chicago unless Rubber is chosen; a hand with no bidding is a single hand
+  const mode: GameMode = resume?.session.mode ?? (bidFirst ? (p.game === 'rubber' ? 'rubber' : 'chicago') : 'single');
+  const rubberDeal = (s: Session) => rubberFresh(s.hands, (s.rows ?? []).length + 1, s.games ?? { NS: 0, EW: 0 });
   /** the deal after this sitting's last: Chicago follows its round (a new round after deal 4), single hands the board cycle */
-  const freshAfter = (s: Session, board: number) => (mode === 'chicago' ? chicagoFresh(roundOver(s) ? 0 : dealsPlayed(s)) : freshDeal((board % 16) + 1));
+  const freshAfter = (s: Session, board: number) => (mode === 'chicago' ? chicagoFresh(roundOver(s) ? 0 : dealsPlayed(s)) : mode === 'rubber' ? rubberDeal(roundOver(s) ? newSession('rubber') : s) : freshDeal((board % 16) + 1));
   const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() =>
     resume
       ? { id: 0, setup: resume.setup ?? null, fresh: resume.fresh }
       : {
           id: 0,
           setup: initial ?? (bidFirst ? null : randomSetup()),
-          fresh: bidFirst ? (mode === 'chicago' ? chicagoFresh(0) : freshDeal()) : null,
+          fresh: bidFirst ? (mode === 'chicago' ? chicagoFresh(0) : mode === 'rubber' ? rubberDeal(newSession('rubber')) : freshDeal()) : null,
         },
   );
   /** the next board, dealt as soon as a hand ends so the sitting (and its score sheet) is kept if you leave now */
@@ -71,9 +73,9 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const next = () => {
     // a finished Chicago round: the sheet is kept, and the next deal starts a fresh one
     const s = sessionNow.current;
-    if (mode === 'chicago' && roundOver(s)) {
+    if (roundOver(s)) {
       keepSheet(s);
-      setSession(newSession('chicago'));
+      setSession(newSession(mode));
     }
     setGame((g) => {
       const fresh = bidFirst ? upcoming.current ?? freshAfter(s, g.fresh?.board ?? 0) : null;
@@ -95,14 +97,11 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     if (!keep) return;
     upcoming.current = freshAfter(s, game.fresh?.board ?? 0);
     // a finished round is not carried on: Continue starts the next round
-    saveHand({ level, session: mode === 'chicago' && roundOver(s) ? newSession('chicago') : s, fresh: upcoming.current });
+    saveHand({ level, session: roundOver(s) ? newSession(mode) : s, fresh: upcoming.current });
   };
   /** the board just scored, and the pad before it: best play's score is worked out against the same pad */
   type ScoredAt = { before: Session; board: number; index: number; setup: PlaySetup };
   const scoredAt = useRef<ScoredAt | null>(null);
-  /** studies still feeding best play's score to the pad; let go when the game closes */
-  const studies = useRef(new Set<() => void>());
-  useEffect(() => () => studies.current.forEach((stop) => stop()), []);
   const scored = (setup: PlaySetup, final: PlayState) => {
     const board = setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1;
     const a: ScoredAt = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup };
@@ -110,34 +109,12 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     const s = addPlayed(sessionNow.current, board, setup, final.declarerTricks);
     setSession(s);
     keepSitting(s);
-    // best play is worked out in the background, carrying on into the next deal; its score goes on this board's row as it becomes known
-    if (final.tricks.length < 13) return;
-    const study = studyHand(setup, final);
-    let last: number | null = null;
-    const note = () => {
-      const b = bestTotal(study);
-      if (b !== null && b !== last) gotBest(a, (last = b));
-      if (study.done) {
-        stop();
-        studies.current.delete(stop);
-      }
-    };
-    const stop = study.subscribe(note);
-    studies.current.add(stop);
-    note();
   };
   /** points for your side on this board with `tricks` for declarer, scored as the pad scores it (another level: undoubled) */
   const pointsFor: PointsFor = (tricks, lvl) => {
     const a = scoredAt.current;
     if (!a) return 0;
     return bestPoints(a.before, a.board, lvl === undefined ? a.setup : { ...a.setup, level: lvl, doubled: lvl === a.setup.level ? a.setup.doubled : 0 }, tricks);
-  };
-  /** best play's score goes on the board's row */
-  const gotBest = (a: ScoredAt, tricks: number) => {
-    const s = setBest(sessionNow.current, a.index, a.board, bestPoints(a.before, a.board, a.setup, tricks));
-    if (s === sessionNow.current) return;
-    setSession(s);
-    if (keep && upcoming.current) saveHand({ level, session: mode === 'chicago' && roundOver(s) ? newSession('chicago') : s, fresh: upcoming.current });
   };
   const passedOut = () => {
     const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);
@@ -148,9 +125,23 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
   const keepPlay = (st: PlayState) => keep && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
   const restart = () => next();
-  /** Settings > Allow redeal: throw the hand in during the bidding and deal the same board again (same dealer and vulnerability, nothing scored) */
-  const redeal = () => setGame((g) => ({ id: g.id + 1, setup: null, fresh: { ...g.fresh!, deal: dealHands(Math.random) } }));
+  /**
+   * Settings > Allow redeal, against the computer only: throw the hand in and get a new one, nothing scored.
+   * New cards only: the board keeps its number, its dealer and who is vulnerable.
+   */
+  const redeal = () => {
+    const old = game.fresh!;
+    const fresh = { ...old, deal: dealHands(Math.random) };
+    setGame((g) => ({ id: g.id + 1, setup: null, fresh }));
+    // the hand kept for later is the new one, so coming back does not bring the old cards with it
+    if (keep) saveHand({ level, session: sessionNow.current, fresh });
+  };
   // the saved auction or play belongs to the first deal only
+  // every new hand starts plain: hints and Count points are help you ask for, hand by hand, and again when you come back to a hand you left
+  useEffect(() => {
+    update((x) => (x.tips || x.countPoints ? { ...x, tips: false, countPoints: false } : x));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.id]);
   const resumed = game.id === 0 ? resume : undefined;
   // leaving a game against the computer asks first: keep it for later, end it, or stay
   const [leaving, setLeaving] = useState(false);
@@ -159,11 +150,11 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
-      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal ? redeal : undefined} allowUndo={!!p.undo} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal !== false ? redeal : undefined} allowUndo={p.undo !== false} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal ? () => setRedealing(true) : undefined} allowUndo={bidFirst && !!p.undo} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal !== false ? () => setRedealing(true) : undefined} allowUndo={bidFirst && p.undo !== false} />
     </FadeIn>
   );
   return (
@@ -297,12 +288,17 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const myTurn = phase === 'play' && !pause && !!controller(st.turn) && !over;
   const legal = useMemo(() => (myTurn ? legalCards(st.hands[st.turn], st.trick) : []), [myTurn, st]);
   const isLegal = (cd: C) => legal.some((l) => sameCard(l, cd));
+  // one card per position: a second press landing before the screen has caught up is dropped
+  const pressedAt = useRef<PlayState | null>(null);
+  // cleared once the position moves on, so an undo back to the same position can be played again
+  useEffect(() => { pressedAt.current = null; }, [st]);
   const play = (seat: Seat, card: C) => {
-    if (!myTurn || seat !== st.turn || !isLegal(card)) return;
+    if (!myTurn || seat !== st.turn || !isLegal(card) || pressedAt.current === st) return;
+    pressedAt.current = st;
     cue('card', p);
     if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
     setUndoable((u) => [...u, st]);
-    setSt((s) => playCard(s, card));
+    setSt((s) => (s === st ? playCard(s, card) : s));
   };
 
   /** the table as it was before each card you played this sitting, newest last: Undo goes back one (and takes the robots' cards after it too) */
@@ -360,16 +356,17 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       by={nameOf(declarer)}
       onExit={onExit}
       chips={[
-        ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'play' ? 1 : 0)), of: CHICAGO_DEALS }) }] : []),
+        ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'play' ? 1 : 0)), of: CHICAGO_DEALS }) }] : session.mode === 'rubber' ? [{ text: t('rubber.games', { we: session.games?.NS ?? 0, they: session.games?.EW ?? 0 }) }] : []),
         ...(setup.daily ? [{ text: t('play.today') }] : []),
         ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
         ...(p.showScore && session.hands ? [{ text: t('score.totalLine', { we: session.we, they: session.they }) }] : []),
       ]}
       right={<GameControls />}
       beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
+      inline={<GoalBar inline us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />}
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
-          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} column={column} />
+          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />
           {showCounts ? <CountStrip count={count} column={column} /> : null}
         </View>
       }
@@ -509,25 +506,39 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
  * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
  * lying sideways, each with its count.
  */
-function GoalBar({ us, them, goal, beat, column }: { us: number; them: number; goal: number; beat: boolean; column?: boolean }) {
+function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean }) {
   const c = useTheme();
-  // the slim side panel: words above, the two counts below
-  const slim = useLayout().slim && !!column;
   const won = us >= goal;
   const card = (n: number, label: string, upright: boolean, mine: boolean) => (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      <View style={{ height: slim ? 40 : 58, justifyContent: 'flex-end' }}>
-        <View style={{ width: slim ? (upright ? 29 : 40) : upright ? 42 : 58, height: slim ? (upright ? 40 : 29) : upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: slim ? 19 : 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <View style={{ height: 58, justifyContent: 'flex-end' }}>
+        <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.display, fontSize: 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
         </View>
       </View>
       <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
     </View>
   );
+  // a short screen: what is left to do, then the two counts, all in one row and all in one size of type
+  if (inline) {
+    const type = { fontSize: size.small, lineHeight: size.small * 1.3 } as const;
+    const count = (label: string, n: number) => (
+      <Text style={[type, { fontFamily: font.medium, color: c.inkSoft }]}>
+        {label} <Text style={{ fontFamily: font.semibold, color: c.ink, fontVariant: ['tabular-nums'] }}>{n}</Text>
+      </Text>
+    );
+    return (
+      <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Text numberOfLines={1} style={[type, { fontFamily: font.semibold, color: won ? c.good : c.ink }]}>{won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}</Text>
+        {count(t('play.tricksUs'), us)}
+        {count(t('play.tricksThem'), them)}
+      </View>
+    );
+  }
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: slim ? 8 : 12, paddingHorizontal: slim ? 8 : 14, flexDirection: 'row', flexWrap: slim ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: slim ? 'space-around' : undefined, gap: slim ? 6 : 14 }}>
-      <View style={slim ? { width: '100%' } : { flex: 1 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: slim ? size.tiny : size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
       </View>
       {card(us, t('play.tricksUs'), true, true)}
@@ -553,7 +564,9 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   // Chicago: which deal this was, and after deal 4 who won the round
   const chicago = session.mode === 'chicago';
   const dealNo = dealsPlayed(session);
-  const over = chicago && roundOver(session);
+  const [explained, setExplained] = useState(false);
+  const rubber = session.mode === 'rubber';
+  const over = roundOver(session);
   const ch = setup.challenge;
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   const rows = session.rows ?? [];
@@ -561,16 +574,36 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   const pts = row ? row.we - row.they : null;
   const result = final.declarerTricks - need;
   const diff = session.we - session.they;
-  const lead = diff === 0 ? t(over ? 'chicago.roundTied' : 'chicago.level') : diff > 0 ? t(over ? 'chicago.wonBy' : 'chicago.leadBy', { n: diff }) : t(over ? 'chicago.lostBy' : 'chicago.behindBy', { n: -diff });
+  const lead = rubber
+    ? diff === 0 ? t('rubber.tied') : diff > 0 ? t('rubber.wonBy', { n: diff }) : t('rubber.lostBy', { n: -diff })
+    : diff === 0 ? t(over ? 'chicago.roundTied' : 'chicago.level') : diff > 0 ? t(over ? 'chicago.wonBy' : 'chicago.leadBy', { n: diff }) : t(over ? 'chicago.lostBy' : 'chicago.behindBy', { n: -diff });
   const label = chicago ? t('chicago.dealOf', { n: dealNo, of: CHICAGO_DEALS }) : setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result');
-  // how the points came about, in one short line
-  const how = (() => {
-    if (pts === null) return null;
+  // how the points came about, line by line as a label and a figure; only shown when asked for
+  const why = ((): [string, string][] => {
+    if (pts === null) return [];
     const vul = !!setup.vul;
     const c0 = { level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 };
-    if (!made) return c0.doubled ? null : t('score.downEach', { n: need - final.declarerTricks, pts: vul ? 100 : 50 });
-    const m = madeParts(c0, final.declarerTricks, vul, Math.abs(pts));
-    return [m.tricks && t('score.partTricks', { n: m.tricks }), m.over && t('score.partOver', { n: m.over }), m.insult && t('score.partDoubled', { n: m.insult }), m.bonus > 0 && t('score.partBonus', { n: m.bonus })].filter(Boolean).join(' + ');
+    const hon = row?.honors;
+    // the contract's own points, with any honors taken back out
+    const total = Math.abs(pts - (hon ? (hon.side === 'NS' ? hon.points : -hon.points) : 0));
+    const by = (setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') });
+    const k = Math.abs(result);
+    const out: [string, string][] = [
+      [t('explain.contract'), `${setup.level}${strainText(setup.strain)}${c0.doubled === 2 ? 'XX' : c0.doubled === 1 ? 'X' : ''} ${by}`],
+      [t('explain.needed'), t('explain.nTricks', { n: need })],
+      [t('explain.taken'), t(result === 0 ? 'explain.exact' : result > 0 ? 'explain.over' : 'explain.short', { n: final.declarerTricks, k })],
+    ];
+    if (!made) out.push(c0.doubled ? [t('explain.shortDoubled'), String(total)] : [t('explain.eachShort'), t(vul ? 'explain.eachVul' : 'explain.eachNot')]);
+    else {
+      const m = madeParts(c0, final.declarerTricks, vul, total);
+      if (m.tricks) out.push([t('explain.madeTricks'), String(m.tricks)]);
+      if (m.over) out.push([t('explain.madeOver'), String(m.over)]);
+      if (m.insult) out.push([t('explain.madeInsult'), String(m.insult)]);
+      if (m.bonus > 0) out.push([t(chicago || rubber ? 'explain.bonus' : setup.level >= 6 ? 'explain.bonusSlam' : m.tricks >= 100 ? 'explain.bonusGame' : 'explain.bonusPart'), String(m.bonus)]);
+    }
+    if (hon) out.push([t('explain.honors', { seat: hon.seat === 'S' ? t('explain.honorsYou') : seatName(hon.seat) }), t(hon.side === 'NS' ? 'explain.toYou' : 'explain.toThem', { pts: hon.points })]);
+    if (pts) out.push([t('explain.total'), t(pts > 0 ? 'explain.toYou' : 'explain.toThem', { pts: Math.abs(pts) })]);
+    return out;
   })();
   return (
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
@@ -582,39 +615,49 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
             {over ? (
               // the round is over: who won, then the sheet (it already holds this deal and best play)
               <View style={{ padding: 18 }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('chicago.roundOver')}</Text>
+                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t(rubber ? 'rubber.over' : 'chicago.roundOver')}</Text>
                 <Text style={{ fontFamily: font.display, fontSize: size.heading + 4, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.ink, marginTop: 4 }}>{lead}</Text>
               </View>
             ) : (
             <View style={{ padding: 18 }}>
-              {/* one line each, top to bottom: the deal, what it was worth, how */}
-              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
+              {/* what it was worth and how; the deal itself is written on the pad below, so it is only spelled out here when there is no pad */}
+              {rows.length ? null : <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
                 {label} · <Text style={{ color: c.ink }}>{setup.level}</Text>
                 <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
                 <Text style={{ color: c.ink }}>{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}</Text> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} <Text style={{ color: c.ink }}>{resultText(result)}</Text>
-              </Text>
-              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.heading + 4, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: 6 }}>
+              </Text>}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.heading + 4, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: rows.length ? 0 : 6, flex: 1 }}>
                 {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : pts > 0 ? t('play.youScored', { n: pts }) : pts < 0 ? t('play.theyScored', { n: -pts }) : t('play.noScore')}
               </Text>
-              {how ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 2 }}>{how}</Text> : null}
+              {why.length ? (
+                <Pressable onPress={() => setExplained((x) => !x)} accessibilityRole="button" accessibilityState={{ expanded: explained }} hitSlop={8} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: explained ? c.surfaceAlt : 'transparent', borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.7 : 1 })}>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t(explained ? 'explain.hide' : 'explain.button')}</Text>
+                </Pressable>
+              ) : null}
+              </View>
+              {explained ? (
+                <View style={{ marginTop: 12 }}>
+                  {why.map(([label, value], i) => (
+                    <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: c.line }}>
+                      <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{label}</Text>
+                      <Text style={{ flexShrink: 1, textAlign: 'right', fontFamily: i === why.length - 1 ? font.semibold : font.medium, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{value}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
             )}
-            {/* best play's score, once the solver has it */}
-            {!over && row?.best !== undefined && pts !== null ? (
-              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('pts.bestPossible')}</Text>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{row.best > 0 ? t('pts.youN', { n: row.best }) : row.best < 0 ? t('pts.themN', { n: -row.best }) : '0'}</Text>
-              </View>
-            ) : null}
-            {/* the full sheet only once the round is over; until then just the running total */}
-            {over && rows.length ? (
+            {/* the score pad after every hand, with this deal written in and the totals at the foot */}
+            {rows.length ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
-                <ScoreCard rows={rows} chicago={chicago} total={{ we: session.we, they: session.they }} />
-              </View>
-            ) : rows.length > (chicago ? 0 : 1) ? (
-              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('score.total')}</Text>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{t('score.totalLine', { we: session.we, they: session.they })}</Text>
+                <ScoreCard rows={rows} chicago={chicago} maxRows={chicago || rubber ? 6 : 4} total={{ we: session.we, they: session.they }} />
+                {rubber ? (
+                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: -4, marginBottom: 14 }}>
+                    {t('rubber.games', { we: session.games?.NS ?? 0, they: session.games?.EW ?? 0 })}
+                    {over ? '' : ` \u00b7 ${t('rubber.parts', { we: session.parts?.NS ?? 0, they: session.parts?.EW ?? 0 })}`}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -624,7 +667,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
             </Text>
           ) : null}
           <View style={{ gap: 10, marginTop: 18 }}>
-            <Pill title={over ? t('chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
+            <Pill title={over ? t(rubber ? 'rubber.another' : 'chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
             {onDebrief ? <Pill kind="ghost" title={t('play.review')} onPress={onDebrief} /> : null}
           </View>
         </View>

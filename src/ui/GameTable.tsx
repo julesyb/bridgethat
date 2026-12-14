@@ -310,6 +310,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const bottom0 = 12 + (p.bottomInset ?? 0);
 
   const nTop = 14;
+  const trumpSize = Math.round(Math.max(44, Math.min(64, W * 0.06)));
   const sFanH = big.h * 1.26;
 
   // dummy's size comes first (a share of the height), then the trick fits in the space left
@@ -512,17 +513,18 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         {p.vignette ? <SvgRect x="0" y="0" width="100" height="100" fill="url(#edge)" /> : null}
       </Svg>
       {/* trumps, on the table itself where you look while you play */}
-      {p.showTrump && p.trump ? <TrumpBadge strain={p.trump} right={!!p.faceUp.W && !p.faceUp.E} size={Math.round(Math.max(44, Math.min(64, W * 0.06)))} /> : null}
+      {p.showTrump && p.trump ? <TrumpBadge strain={p.trump} right={!!p.faceUp.W && !p.faceUp.E} size={trumpSize} bare={short} /> : null}
       {measured ? (
         <>
-      {/* North: dummy face up once it's down, otherwise backs */}
+      {/* North: dummy face up once it's down, otherwise backs. On a short screen the fan stops short of the corner, where the trumps tile and North's name sit */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
-        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
+        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
         {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
         {midMode ? bidPill('N') : null}
       </View>
       {short ? (
-        <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: 12, top: nTop + 4, zIndex: 30 }}>
+        // the trumps tile sits in the same corner, so North's name goes beside it, not on top of it
+        <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: p.showTrump && p.trump && !!p.faceUp.W === (!!p.faceUp.W && !p.faceUp.E) ? 14 + trumpSize + 8 : 12, top: p.showTrump && p.trump ? 14 + (trumpSize - 36) / 2 : nTop + 4, zIndex: 30 }}>
           <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
         </View>
       ) : null}
@@ -684,7 +686,7 @@ function sameTable(a: GameTableProps, b: GameTableProps) {
 }
 
 /** The trump suit as a card-white tile in the corner of the felt, named under it: Trumps, or No trumps. It sits on the side away from a face-up West. */
-function TrumpBadge({ strain, size: n, right }: { strain: Strain; size: number; right?: boolean }) {
+function TrumpBadge({ strain, size: n, right, bare }: { strain: Strain; size: number; right?: boolean; bare?: boolean }) {
   const c = useTheme();
   const nt = strain === 'NT';
   return (
@@ -692,7 +694,8 @@ function TrumpBadge({ strain, size: n, right }: { strain: Strain; size: number; 
       <View style={{ width: n, height: n, borderRadius: n * 0.22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
         <Text style={{ fontFamily: nt ? font.display : undefined, fontSize: nt ? n * 0.4 : n * 0.66, lineHeight: nt ? n * 0.5 : n * 0.8, color: nt ? c.cardInk : isRed(strain) ? c.cardRed : c.cardInk }}>{nt ? 'NT' : SUIT_SYMBOL[strain]}</Text>
       </View>
-      <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: '#FFFFFF', opacity: 0.92 }}>{nt ? t('table.noTrumps') : t('table.trumps')}</Text>
+      {/* on a short screen the word would lie over North's cards, so the tile stands alone */}
+      {bare ? null : <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: '#FFFFFF', opacity: 0.92 }}>{nt ? t('table.noTrumps') : t('table.trumps')}</Text>}
     </View>
   );
 }

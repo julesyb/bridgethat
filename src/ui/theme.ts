@@ -90,6 +90,8 @@ export const font = {
   bold: 'Inter_600SemiBold',
   display: 'InterTight_600SemiBold',
   number: 'InterTight_600SemiBold',
+  /** handwriting, for the score sheet only */
+  hand: 'Caveat_600SemiBold',
 };
 
 /**
@@ -178,8 +180,30 @@ export const board: Palette = {
 
 export const ThemeContext = createContext<Palette>(dark);
 export const useTheme = () => useContext(ThemeContext);
+/** The player's own Light or Dark choice, whatever a game screen has put over it: pages inside a game (the hand review) go back to it. */
+export const AppThemeContext = createContext<Palette>(light);
+export const useAppTheme = () => useContext(AppThemeContext);
 
 /** Round controls on a game screen: a quiet fill, and a solid one when switched on. Felt and the dark game screen each get their own. */
 export const softFill = (c: Palette) => c.surfaceAlt;
 export const onFill = (c: Palette) => (c.dark ? c.primary : c.cardBack);
 export const onFillInk = (c: Palette) => (c.dark ? c.onPrimary : '#FFFFFF');
+
+/**
+ * Paper, for what is kept by hand at the table: the score pad and the auction as it is written down.
+ * Paper is cream whatever the app's colours, a little dimmer when the app is dark.
+ */
+export const paper = {
+  light: '#FBF6E4',
+  dark: '#E9E1CA',
+  /** the faint blue lines */
+  rule: '#BFD0E6',
+  /** what the printer put on the pad */
+  print: '#56678A',
+  /** what the player wrote */
+  pen: '#1F2A44',
+  penRed: '#C0271F',
+  edge: 'rgba(31,42,68,0.18)',
+};
+/** no hand writes dead level: each entry leans a touch, the same way every time */
+export const lean = (i: number) => ({ transform: [{ rotate: `${[-0.8, 0.5, -0.3, 0.9][i % 4]}deg` }] });

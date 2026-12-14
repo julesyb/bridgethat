@@ -20,16 +20,18 @@ export interface HeaderChip {
 }
 
 /** `column`: the details stacked in a panel beside the table (tablets, desktops, phones held sideways). */
-export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = t('common.home'), right, beside, column, below }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode; /** a button that sits next to Home (Redeal), so the right side keeps its two */ beside?: ReactNode; column?: boolean; below?: ReactNode }) {
+export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = t('common.home'), right, beside, column, below, inline }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode; /** a button that sits next to Home (Redeal), so the right side keeps its two */ beside?: ReactNode; column?: boolean; below?: ReactNode; /** shown in the one-row header of a short screen, where there is no room for `below` */ inline?: ReactNode }) {
   // "by you", not "by You": the seat name for the player is a label, not a word inside a sentence
   const byText = by === t('seat.you') ? t('bid.byYou') : t('bid.by', { seat: by });
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { height, width, big, short, slim } = useLayout();
+  const { height, width, big, short: low, slim } = useLayout();
+  // a short screen gets everything in one row above the table
+  const short = low || slim;
   const tight = height < 700;
-  const contractSize = column ? Math.round(size.display * (slim ? 1.0 : 1.9)) : short ? 22 : tight ? 26 : big ? 40 : 30;
+  const contractSize = column ? Math.round(size.display * 1.9) : short ? 22 : tight ? 26 : big ? 40 : 30;
 
-  const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420 || (!!column && slim)} />;
+  const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420} />;
   const close = beside ? (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {home}
@@ -43,7 +45,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
       {level}
       <Text style={{ color: strain !== 'NT' && isRed(strain) ? c.heart : c.ink }}>{strain === 'NT' ? strainText(strain) : SUIT_SYMBOL[strain]}</Text>
       {doubled === 2 ? 'XX' : doubled === 1 ? 'X' : ''}
-      {short && !column ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny }}>{`  ${byText}`}</Text> : null}
+      {short && !column ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{`  ${byText}`}</Text> : null}
     </Text>
   );
   const contract = (
@@ -73,15 +75,15 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
 
   if (column)
     return (
-      <View style={{ gap: slim ? 10 : 18 }}>
+      <View style={{ gap: 18 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           {close}
           {right}
         </View>
-        <View accessibilityLabel={t('table.contractSpoken', { contract: `${level}${strainText(strain)}${doubled === 2 ? t('bid.redoubled') : doubled === 1 ? t('bid.doubled') : ''}`, by: byText })} style={slim ? { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8 } : { marginTop: 8 }}>
-          {slim ? null : <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.brandText }}>{t('table.contract')}</Text>}
+        <View accessibilityLabel={t('table.contractSpoken', { contract: `${level}${strainText(strain)}${doubled === 2 ? t('bid.redoubled') : doubled === 1 ? t('bid.doubled') : ''}`, by: byText })} style={{ marginTop: 8 }}>
+          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.brandText }}>{t('table.contract')}</Text>
           {contractText}
-          <Text style={{ fontFamily: font.regular, fontSize: slim ? size.small : size.body, color: c.inkSoft }}>{byText}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>{byText}</Text>
         </View>
         {pad}
         {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{chipRow}</View> : null}
@@ -91,11 +93,12 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
 
   if (short)
     return (
-      <View style={{ paddingTop: insets.top + 4, paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ paddingTop: insets.top + 6, paddingLeft: (slim ? 6 : 12) + insets.left, paddingRight: (slim ? 6 : 12) + insets.right, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {close}
         {contract}
         {pad}
-        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>{chipRow}</View>
+        {inline}
+        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>{inline ? null : chipRow}</View>
         {right}
       </View>
     );
