@@ -13,6 +13,11 @@ describe('bestContract', () => {
     expect(bestContract({ S: 9, NT: 9 }, pts)).toMatchObject({ level: 3, strain: 'NT', points: 400 });
     expect(bestContract({ S: 12, NT: 11 }, pts)).toMatchObject({ level: 6, strain: 'S' });
   });
+  it('only counts contracts that outbid theirs', () => {
+    expect(bestContract({ H: 7, S: 9 }, pts, { level: 2, strain: 'S' })).toMatchObject({ level: 3, strain: 'S' });
+    expect(bestContract({ H: 8, C: 8 }, pts, { level: 2, strain: 'D' })).toMatchObject({ level: 2, strain: 'H' });
+    expect(bestContract({ H: 7 }, pts, { level: 2, strain: 'S' })).toBeNull();
+  });
   it('is null when nothing makes', () => {
     expect(bestContract({ S: 6, H: 5, NT: null }, pts)).toBeNull();
   });

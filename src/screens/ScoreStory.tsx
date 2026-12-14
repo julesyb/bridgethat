@@ -19,8 +19,15 @@ import { bestContract, STRAINS, studyContracts, type ContractStudy } from '../en
 import { signed } from '../ui/ScoreCard';
 import { cardText, seatName, strainText, t } from '../i18n';
 
-/** Your side's points for a declarer trick total; `level` and `strain` score another contract by the same declarer instead (undoubled). */
-export type PointsFor = (declarerTricks: number, level?: number, strain?: Strain) => number;
+/** Another contract to score instead of the one played. A contract that is not the one played is undoubled unless `doubled` says so. */
+export interface AltContract {
+  level?: number;
+  strain?: Strain;
+  declarer?: Seat;
+  doubled?: 0 | 1 | 2;
+}
+/** Your side's points for a declarer trick total, in the contract played or in `alt`. */
+export type PointsFor = (declarerTricks: number, alt?: AltContract) => number;
 
 /** The study of a finished hand, kept up to date as the background work goes on. */
 export function useStudy(setup: PlaySetup, final: PlayState, you: Seat = 'S'): HandStudy {
@@ -31,8 +38,8 @@ export function useStudy(setup: PlaySetup, final: PlayState, you: Seat = 'S'): H
 }
 
 /** What declarer's side could make in each denomination, worked out in the background once the play is studied. */
-function useContracts(setup: PlaySetup, on: boolean, known: number | null): ContractStudy | null {
-  const s = useMemo(() => (on ? studyContracts(setup.deal, setup.declarer ?? 'S', known === null ? {} : { [setup.strain]: known }) : null), [setup, on, known]);
+function useContracts(setup: PlaySetup, on: boolean, declarer: Seat, known: number | null): ContractStudy | null {
+  const s = useMemo(() => (on ? studyContracts(setup.deal, declarer, known === null ? {} : { [setup.strain]: known }) : null), [setup, on, declarer, known]);
   const [, tick] = useState(0);
   useEffect(() => s?.subscribe(() => tick((x) => x + 1)), [s]);
   return s;
@@ -99,21 +106,31 @@ export function ScoreStory({
 
   // the bidding: what your side could make in every denomination, and so which contract was worth most.
   // Started once the play is studied, so the two do not fight for the phone.
-  const contracts = useContracts(setup, ours && done, earlyKnown ? (best[0] as number) : null);
+  // When they declared, the contracts are your side's own, with you as declarer.
+  const bidder = ours ? declarer : you;
+  const contracts = useContracts(setup, done, bidder, ours && earlyKnown ? (best[0] as number) : null);
   const makes = contracts?.tricks ?? {};
-  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, level, strain)) : null;
-  // your own contract at its best, to set beside the best contract
-  const mineTricks = earlyKnown ? (best[0] as number) : makes[setup.strain];
+  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }) : null;
+  // the contract that was played, at its best for your side, to set beside the best contract
+  const mineTricks = earlyKnown ? (best[0] as number) : ours ? makes[setup.strain] : null;
   const mineBest = typeof mineTricks === 'number' ? pointsFor(mineTricks) : null;
-  const sameContract = !!top && top.strain === setup.strain && top.level === setup.level;
-  const bidCost = top && mineBest !== null ? Math.max(0, top.points - mineBest) : 0;
+  const sameContract = ours && !!top && top.strain === setup.strain && top.level === setup.level;
+  // defending: a double pays when perfect defence beats them and nobody doubled
+  const doubledPts = !ours && typeof mineTricks === 'number' && mineTricks < need && !setup.doubled ? pointsFor(mineTricks, { doubled: 1 }) : null;
+  const options = [top?.points, doubledPts].filter((x): x is number => typeof x === 'number');
+  const bidCost = options.length && mineBest !== null ? Math.max(0, Math.max(...options) - mineBest) : 0;
   const bidding = (() => {
-    if (!ours) return t('pts.bidThey');
     if (!contracts || !contracts.done) return t('pts.bidWorking');
     const yours = contractText(setup.level, setup.strain);
-    if (!top) return t('pts.bidNothing');
-    if (sameContract || !bidCost) return t('pts.bidBest', { contract: yours });
-    return t('pts.bidOther', { contract: contractText(top.level, top.strain), pts: signed(top.points), yours, mine: mineBest === null ? '?' : signed(mineBest) });
+    const mine = mineBest === null ? '?' : signed(mineBest);
+    if (ours) {
+      if (!top) return t('pts.bidNothing');
+      if (sameContract || !bidCost) return t('pts.bidBest', { contract: yours });
+      return t('pts.bidOther', { contract: contractText(top.level, top.strain), pts: signed(top.points), yours, mine });
+    }
+    if (!bidCost) return t(top ? 'pts.bidDefend' : 'pts.bidTheirs', { theirs: yours, contract: top ? contractText(top.level, top.strain) : '' });
+    if (doubledPts !== null && doubledPts >= (top?.points ?? -Infinity)) return t('pts.bidDouble', { theirs: yours, pts: signed(doubledPts), mine });
+    return t('pts.bidOver', { contract: contractText(top!.level, top!.strain), pts: signed(top!.points), theirs: yours, mine });
   })();
 
   const label = (text: string) => (
@@ -210,7 +227,6 @@ export function ScoreStory({
         {label(t('pts.bidding'))}
         {setup.auction ? <AuctionView written a={setup.auction} you={you} /> : null}
         <View style={{ ...box, padding: 16, gap: 12 }}>
-          {ours ? (
             <View>
               <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginBottom: 8 }}>{t('pts.makes')}</Text>
               <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -227,7 +243,6 @@ export function ScoreStory({
                 })}
               </View>
             </View>
-          ) : null}
           <Rich text={bidding} style={{ lineHeight: size.body * 1.4 }} />
           {bidCost ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.bad }}>{t('pts.bidCost', { n: bidCost })}</Text> : null}
         </View>

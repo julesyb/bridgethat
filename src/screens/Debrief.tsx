@@ -38,13 +38,12 @@ export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: 
   const app = useAppTheme();
   const you = props.you ?? 'S';
   const [view, setView] = useState<{ tricks: boolean; at: number }>({ tricks: false, at: 0 });
-  const defending = sideOf(setup.declarer ?? 'S') !== sideOf(you);
   // plain duplicate scoring when the caller has no score sheet; another level is scored undoubled
   const pointsFor: PointsFor =
     props.pointsFor ??
-    ((n, level, strain) => {
-      const same = (level === undefined || level === setup.level) && (strain === undefined || strain === setup.strain);
-      return (defending ? -1 : 1) * duplicateScore({ level: level ?? setup.level, strain: strain ?? setup.strain, doubled: same ? setup.doubled ?? 0 : 0 }, n, setup.vul);
+    ((n, alt) => {
+      const declarer = alt?.declarer ?? setup.declarer ?? 'S';
+      return (sideOf(declarer) === sideOf(you) ? 1 : -1) * duplicateScore({ level: alt?.level ?? setup.level, strain: alt?.strain ?? setup.strain, doubled: alt ? alt.doubled ?? 0 : setup.doubled ?? 0 }, n, setup.vul);
     });
   if (!view.tricks)
     return (

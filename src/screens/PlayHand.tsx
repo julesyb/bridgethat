@@ -24,7 +24,7 @@ import { ScoreCard, resultText } from '../ui/ScoreCard';
 import { Header } from '../ui/Header';
 import { Pill } from '../ui/Tiles';
 import { liveCount, tipFor, planText, canClaimAll, playOutClaim, type Decision, type LiveCount } from '../engine/coach';
-import { freshDeal, randomSetup, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { freshDeal, randomSetup, vulOf, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { Bidding } from './Bidding';
 import type { PointsFor } from './ScoreStory';
 import { addXp, recordResult, today, useProgress, type HandResult } from '../progress';
@@ -100,22 +100,25 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     saveHand({ level, session: roundOver(s) ? newSession(mode) : s, fresh: upcoming.current });
   };
   /** the board just scored, and the pad before it: best play's score is worked out against the same pad */
-  type ScoredAt = { before: Session; board: number; index: number; setup: PlaySetup };
+  type ScoredAt = { before: Session; board: number; index: number; setup: PlaySetup; vul?: 'None' | 'NS' | 'EW' | 'Both' };
   const scoredAt = useRef<ScoredAt | null>(null);
   const scored = (setup: PlaySetup, final: PlayState) => {
     const board = setup.board ?? game.fresh?.board ?? sessionNow.current.hands + 1;
-    const a: ScoredAt = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup };
+    const a: ScoredAt = { before: sessionNow.current, board, index: (sessionNow.current.rows ?? []).length, setup, vul: game.fresh ? vulOf(game.fresh) : undefined };
     scoredAt.current = a;
     const s = addPlayed(sessionNow.current, board, setup, final.declarerTricks);
     setSession(s);
     keepSitting(s);
   };
-  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it (another contract: undoubled) */
-  const pointsFor: PointsFor = (tricks, lvl, strain) => {
+  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it; `alt` scores another contract instead */
+  const pointsFor: PointsFor = (tricks, alt) => {
     const a = scoredAt.current;
     if (!a) return 0;
-    const same = (lvl === undefined || lvl === a.setup.level) && (strain === undefined || strain === a.setup.strain);
-    return bestPoints(a.before, a.board, same ? a.setup : { ...a.setup, level: lvl ?? a.setup.level, strain: strain ?? a.setup.strain, doubled: 0 }, tricks);
+    if (!alt) return bestPoints(a.before, a.board, a.setup, tricks);
+    const declarer = alt.declarer ?? a.setup.declarer ?? 'S';
+    // the other side declaring is vulnerable or not on its own account
+    const vul = a.vul ? ['Both', sideOf(declarer)].includes(a.vul) : a.setup.vul;
+    return bestPoints(a.before, a.board, { ...a.setup, level: alt.level ?? a.setup.level, strain: alt.strain ?? a.setup.strain, declarer, vul, doubled: alt.doubled ?? 0 }, tricks);
   };
   const passedOut = () => {
     const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);
