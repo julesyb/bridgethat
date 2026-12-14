@@ -171,7 +171,7 @@ function auctionState(a?: AuctionDisplay) {
 
 /** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
 /** TRIAL: ways to make Pass harder to hit by accident, chosen in Settings while we find the right one. */
-export type PassStyle = 'wide' | 'small' | 'right' | 'top' | 'hold' | 'apart' | 'under';
+export type PassStyle = 'wide' | 'under' | 'seat' | 'apart' | 'bottom' | 'top' | 'hold';
 
 export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; pass?: PassStyle }) {
   const c = useTheme();
@@ -213,7 +213,7 @@ export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: {
       word(t('call.pass'))
     ),
     true,
-    pass === 'wide' || pass === 'hold' || pass === 'top' ? { flex: 2 } : undefined,
+    pass === 'apart' ? undefined : { flex: 2 },
   );
   const dbl = key('X', word(t('call.double')), st.canDouble);
   const rdbl = key('XX', word(t('call.redouble')), st.canRedouble);
@@ -240,14 +240,14 @@ export function BidBox({ auction, onBid, result, glow, large, pass = 'wide' }: {
       )}
     </View>
   );
-  // 'right': a small Pass at the far end; 'top': the whole row above the bids, away from your cards
+  // 'top': the whole row above the bids, away from your cards
   const calls = (
     <View key="calls" style={{ flexDirection: 'row', gap: 6 }}>
-      {pass === 'right' ? [dbl, rdbl, passKey] : [passKey, dbl, rdbl]}
+      {[passKey, dbl, rdbl]}
     </View>
   );
-  // 'under': Pass is not in the box at all; the bidding screen puts it under the auction
-  if (pass === 'under')
+  // 'under', 'seat', 'bottom': Pass is not in the box at all; the bidding screen places it
+  if (pass === 'under' || pass === 'seat' || pass === 'bottom')
     return (
       <View style={{ gap: 8 }}>
         {levels}

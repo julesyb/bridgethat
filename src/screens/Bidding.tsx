@@ -175,6 +175,21 @@ export function Bidding({
               </View>
   ) : null;
 
+  /** TRIAL: Pass outside the bid box. 'under' the auction, under your own 'seat' column of it, or at the 'bottom' under your cards. */
+  const passAt = (where: 'under' | 'seat' | 'bottom') =>
+    p.passStyle === where && !over && humans.length ? (
+      <Pressable
+        testID="call-P"
+        onPress={() => call('P')}
+        disabled={!myTurn}
+        accessibilityRole="button"
+        accessibilityLabel={t('call.pass')}
+        style={({ pressed }) => ({ alignSelf: where === 'seat' ? 'flex-end' : 'center', width: where === 'seat' ? '27%' : '60%', paddingVertical: tight || compact ? 11 : 14, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1 })}
+      >
+        <Text style={{ fontFamily: font.semibold, fontSize: size.body + 1, color: c.ink }}>{t('call.pass')}</Text>
+      </Pressable>
+    ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
@@ -202,19 +217,8 @@ export function Bidding({
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             <AuctionView large dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
-            {/* TRIAL 'under': Pass lives here, under the auction, well away from the bids */}
-            {p.passStyle === 'under' && !over && humans.length ? (
-              <Pressable
-                testID="call-P"
-                onPress={() => call('P')}
-                disabled={!myTurn}
-                accessibilityRole="button"
-                accessibilityLabel={t('call.pass')}
-                style={({ pressed }) => ({ alignSelf: 'center', width: '60%', paddingVertical: tight || compact ? 11 : 14, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1 })}
-              >
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body + 1, color: c.ink }}>{t('call.pass')}</Text>
-              </Pressable>
-            ) : null}
+            {passAt('under')}
+            {passAt('seat')}
             {!live && picked !== null && picked < a.calls.length ? (
               <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
@@ -317,6 +321,7 @@ export function Bidding({
                 <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(104, height * 0.12) : compact ? Math.max(56, height * 0.095) : 104} />
               </Felt>
             ) : null}
+            {passAt('bottom')}
             {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
             {side ? null : countBlock}
           </View>
