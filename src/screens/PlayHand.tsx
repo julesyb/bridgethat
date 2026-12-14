@@ -110,11 +110,12 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     setSession(s);
     keepSitting(s);
   };
-  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it (another level: undoubled) */
-  const pointsFor: PointsFor = (tricks, lvl) => {
+  /** points for your side on this board with `tricks` for declarer, scored as the pad scores it (another contract: undoubled) */
+  const pointsFor: PointsFor = (tricks, lvl, strain) => {
     const a = scoredAt.current;
     if (!a) return 0;
-    return bestPoints(a.before, a.board, lvl === undefined ? a.setup : { ...a.setup, level: lvl, doubled: lvl === a.setup.level ? a.setup.doubled : 0 }, tricks);
+    const same = (lvl === undefined || lvl === a.setup.level) && (strain === undefined || strain === a.setup.strain);
+    return bestPoints(a.before, a.board, same ? a.setup : { ...a.setup, level: lvl ?? a.setup.level, strain: strain ?? a.setup.strain, doubled: 0 }, tricks);
   };
   const passedOut = () => {
     const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);

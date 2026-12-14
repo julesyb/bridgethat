@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { bestContract, ContractStudy } from '../contracts';
+import { duplicateScore } from '../scoring';
+import { dealHands, makeRng } from '../cards';
+import { ddTricks } from '../dds';
+import { newPlay } from '../play';
+
+const pts = (n: number, level: number, strain: 'C' | 'D' | 'H' | 'S' | 'NT') => duplicateScore({ level, strain, doubled: 0 }, n, false);
+
+describe('bestContract', () => {
+  it('prefers the game that makes, at its lowest level', () => {
+    expect(bestContract({ S: 10, H: 11, NT: 9, C: 8, D: 6 }, pts)).toMatchObject({ level: 4, strain: 'H' });
+    expect(bestContract({ S: 9, NT: 9 }, pts)).toMatchObject({ level: 3, strain: 'NT', points: 400 });
+    expect(bestContract({ S: 12, NT: 11 }, pts)).toMatchObject({ level: 6, strain: 'S' });
+  });
+  it('is null when nothing makes', () => {
+    expect(bestContract({ S: 6, H: 5, NT: null }, pts)).toBeNull();
+  });
+});
+
+describe('ContractStudy', () => {
+  it('agrees with a straight solve', () => {
+    const deal = dealHands(makeRng(11));
+    const s = new ContractStudy(deal, 'S');
+    while (!s.run(50));
+    expect(s.tricks.S).toBe(ddTricks(newPlay(deal, 'S', 'S'), 1e9));
+    expect(Object.keys(s.tricks)).toHaveLength(5);
+  }, 120000);
+});

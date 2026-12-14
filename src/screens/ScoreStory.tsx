@@ -8,24 +8,33 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, size, useTheme } from '../ui/theme';
-import { CardFace } from '../ui/bridge';
+import { AuctionView, CardFace } from '../ui/bridge';
 import { Progress as Bar } from '../ui/kit';
 import { Pill } from '../ui/Tiles';
 import { isRed, sideOf, SUIT_SYMBOL, tricksNeeded, type Seat, type Strain } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import type { PlaySetup } from '../engine/setup';
 import { bestTotal, seatsOf, studyHand, type HandStudy, type ScoreChange } from '../engine/handStudy';
+import { bestContract, STRAINS, studyContracts, type ContractStudy } from '../engine/contracts';
 import { signed } from '../ui/ScoreCard';
 import { cardText, seatName, strainText, t } from '../i18n';
 
-/** Your side's points for a declarer trick total; `level` scores another contract in the same denomination instead (undoubled). */
-export type PointsFor = (declarerTricks: number, level?: number) => number;
+/** Your side's points for a declarer trick total; `level` and `strain` score another contract by the same declarer instead (undoubled). */
+export type PointsFor = (declarerTricks: number, level?: number, strain?: Strain) => number;
 
 /** The study of a finished hand, kept up to date as the background work goes on. */
 export function useStudy(setup: PlaySetup, final: PlayState, you: Seat = 'S'): HandStudy {
   const s = useMemo(() => studyHand(setup, final, you), [setup, final, you]);
   const [, tick] = useState(0);
   useEffect(() => s.subscribe(() => tick((x) => x + 1)), [s]);
+  return s;
+}
+
+/** What declarer's side could make in each denomination, worked out in the background once the play is studied. */
+function useContracts(setup: PlaySetup, on: boolean, known: number | null): ContractStudy | null {
+  const s = useMemo(() => (on ? studyContracts(setup.deal, setup.declarer ?? 'S', known === null ? {} : { [setup.strain]: known }) : null), [setup, on, known]);
+  const [, tick] = useState(0);
+  useEffect(() => s?.subscribe(() => tick((x) => x + 1)), [s]);
   return s;
 }
 
@@ -88,27 +97,23 @@ export function ScoreStory({
     return `${who} ${what}`;
   };
 
-  // the bidding: in this denomination, with this declarer, how high best play would have let your side go
+  // the bidding: what your side could make in every denomination, and so which contract was worth most.
+  // Started once the play is studied, so the two do not fight for the phone.
+  const contracts = useContracts(setup, ours && done, earlyKnown ? (best[0] as number) : null);
+  const makes = contracts?.tricks ?? {};
+  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, level, strain)) : null;
+  // your own contract at its best, to set beside the best contract
+  const mineTricks = earlyKnown ? (best[0] as number) : makes[setup.strain];
+  const mineBest = typeof mineTricks === 'number' ? pointsFor(mineTricks) : null;
+  const sameContract = !!top && top.strain === setup.strain && top.level === setup.level;
+  const bidCost = top && mineBest !== null ? Math.max(0, top.points - mineBest) : 0;
   const bidding = (() => {
-    if (!ours || !earlyKnown) return null;
-    const n = best[0] as number;
-    const level = Math.min(7, n - 6);
-    const strain = setup.strain === 'NT' ? strainText('NT') : SUIT_SYMBOL[setup.strain];
-    if (level < 1) return null;
-    if (level === setup.level)
-      return t('pts.bidRight', {
-        n,
-        strain,
-        contract: contractText(level, setup.strain),
-      });
-    const there = pointsFor(n, level);
-    if (there <= pointsFor(n)) return null; // a different level would score no more
-    return t(level > setup.level ? 'pts.bidHigher' : 'pts.bidLower', {
-      n,
-      strain,
-      contract: contractText(level, setup.strain),
-      pts: signed(there),
-    });
+    if (!ours) return t('pts.bidThey');
+    if (!contracts || !contracts.done) return t('pts.bidWorking');
+    const yours = contractText(setup.level, setup.strain);
+    if (!top) return t('pts.bidNothing');
+    if (sameContract || !bidCost) return t('pts.bidBest', { contract: yours });
+    return t('pts.bidOther', { contract: contractText(top.level, top.strain), pts: signed(top.points), yours, mine: mineBest === null ? '?' : signed(mineBest) });
   })();
 
   const label = (text: string) => (
@@ -201,6 +206,33 @@ export function ScoreStory({
           {t('pts.needed', { got, need })}
         </Text>
 
+        {/* the hand in the order it happened: first the bidding, then the play */}
+        {label(t('pts.bidding'))}
+        {setup.auction ? <AuctionView written a={setup.auction} you={you} /> : null}
+        <View style={{ ...box, padding: 16, gap: 12 }}>
+          {ours ? (
+            <View>
+              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginBottom: 8 }}>{t('pts.makes')}</Text>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {[...STRAINS].reverse().map((st) => {
+                  const n = makes[st];
+                  const isTop = !!top && top.strain === st;
+                  const redSuit = st !== 'NT' && isRed(st);
+                  return (
+                    <View key={st} accessible accessibilityLabel={`${strainText(st)}: ${typeof n === 'number' ? n : ''}`} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, borderWidth: isTop ? 2 : 1, borderColor: isTop ? c.good : c.line }}>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: redSuit ? c.heart : c.ink }}>{st === 'NT' ? strainText('NT') : SUIT_SYMBOL[st]}</Text>
+                      <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink, fontVariant: ['tabular-nums'] }}>{typeof n === 'number' ? n : n === null ? '?' : '\u00b7'}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>{bidding}</Text>
+          {bidCost ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.bad }}>{t('pts.bidCost', { n: bidCost })}</Text> : null}
+        </View>
+
+        {label(t('pts.play'))}
         {/* the two figures side by side, each on its own tile, and one line saying how they compare */}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ ...box, flex: 1, padding: 16 }}>
@@ -278,15 +310,6 @@ export function ScoreStory({
         ) : (
           <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>{done ? (tooSlow ? t('pts.tooBig') : t('pts.noChange')) : t('pts.working')}</Text>
         )}
-
-        {bidding ? (
-          <>
-            {label(t('pts.bidding'))}
-            <View style={{ ...box, padding: 16 }}>
-              <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>{bidding}</Text>
-            </View>
-          </>
-        ) : null}
 
         <View style={{ marginTop: 18 }}>
           <Pill big title={t('pts.steps')} onPress={onSteps} />

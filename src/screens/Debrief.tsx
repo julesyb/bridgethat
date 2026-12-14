@@ -42,7 +42,10 @@ export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: 
   // plain duplicate scoring when the caller has no score sheet; another level is scored undoubled
   const pointsFor: PointsFor =
     props.pointsFor ??
-    ((n, level) => (defending ? -1 : 1) * duplicateScore({ level: level ?? setup.level, strain: setup.strain, doubled: level === undefined || level === setup.level ? setup.doubled ?? 0 : 0 }, n, setup.vul));
+    ((n, level, strain) => {
+      const same = (level === undefined || level === setup.level) && (strain === undefined || strain === setup.strain);
+      return (defending ? -1 : 1) * duplicateScore({ level: level ?? setup.level, strain: strain ?? setup.strain, doubled: same ? setup.doubled ?? 0 : 0 }, n, setup.vul);
+    });
   if (!view.tricks)
     return (
       <ThemeContext.Provider value={app}>
