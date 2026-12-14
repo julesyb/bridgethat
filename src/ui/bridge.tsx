@@ -202,7 +202,7 @@ function auctionState(a?: AuctionDisplay) {
 
 /** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
 /** `noPass`: at the table Pass has its own place beside "Your turn", away from the bids, so the box leaves it out. */
-export function BidBox({ auction, onBid, result, glow, large, noPass }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; noPass?: boolean }) {
+export function BidBox({ auction, onBid, result, glow, large, noPass, chosen }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; noPass?: boolean; /** at the table a tap only chooses a call (a separate button places it): the chosen one is marked */ chosen?: string | null }) {
   const c = useTheme();
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
@@ -221,7 +221,8 @@ export function BidBox({ auction, onBid, result, glow, large, noPass }: { auctio
         onPress={() => onBid(call)}
         accessibilityRole="button"
         accessibilityLabel={call === 'P' ? t('call.pass') : call === 'X' ? t('call.doubleSpoken') : call === 'XX' ? t('call.redoubleSpoken') : callText(call)}
-        style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
+        accessibilityState={chosen === undefined ? undefined : { selected: chosen === call }}
+        style={[{ flex: 1, backgroundColor: chosen === call ? c.surfaceAlt : c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring || chosen === call ? 2.5 : 1, borderColor: chosen === call ? c.primary : ring ?? c.line }, extra]}
       >
         {label}
       </Pressable>

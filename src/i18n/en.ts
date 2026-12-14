@@ -63,6 +63,8 @@ export const en = {
   'bid.points': '{n} high-card points',
   'bid.contract': 'CONTRACT',
   'bid.noContract': 'NO CONTRACT',
+  'bid.place': 'Bid',
+  'bid.placeCall': 'Bid {call}',
   'bid.by': 'by {seat}',
   'bid.byYou': 'by you',
   'bid.doubled': ', doubled',

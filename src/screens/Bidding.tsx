@@ -151,8 +151,11 @@ export function Bidding({
   // hints are the player's choice, from the bulb button: off unless they turn it on
   const hint = useMemo(() => (myTurn && p.tips && viewer ? hintFor(fresh.deal[viewer], a, p.system ?? 'standard') : null), [myTurn, p.tips, fresh, a, viewer, p.system]);
   const showHint = !!hint;
+  // a tap in the bid box only chooses a call; the Bid button beside Pass places it
+  const [chosen, setChosen] = useState<string | null>(null);
   const call = (x: string) => {
     if (!myTurn) return;
+    setChosen(null);
     cue('card', p);
     if (onCall) onCall(x);
     else setA((cur) => ({ ...cur, calls: [...cur.calls, x] }));
@@ -224,16 +227,30 @@ export function Bidding({
         )}
       </View>
       {humans.length ? (
-        <Pressable
-          testID="call-P"
-          onPress={() => call('P')}
-          disabled={!myTurn}
-          accessibilityRole="button"
-          accessibilityLabel={t('call.pass')}
-          style={({ pressed }) => ({ width: '40%', paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: hintPass ? 2.5 : 1, borderColor: hintPass ? c.accent : c.line, opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1 })}
-        >
-          <Text style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: c.ink }}>{t('call.pass')}</Text>
-        </Pressable>
+        <View style={{ width: '58%', flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            testID="call-P"
+            onPress={() => call('P')}
+            disabled={!myTurn}
+            accessibilityRole="button"
+            accessibilityLabel={t('call.pass')}
+            style={({ pressed }) => ({ flex: 1, paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: hintPass ? 2.5 : 1, borderColor: hintPass ? c.accent : c.line, opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1 })}
+          >
+            <Text style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: c.ink }}>{t('call.pass')}</Text>
+          </Pressable>
+          {/* the call chosen in the box below is placed here, so a stray tap never bids */}
+          <Pressable
+            testID="call-go"
+            onPress={() => chosen && call(chosen)}
+            disabled={!myTurn || !chosen}
+            accessibilityRole="button"
+            style={({ pressed }) => ({ flex: 1.2, paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.primary, borderWidth: 1, borderColor: c.primary, opacity: !myTurn || !chosen ? 0.35 : pressed ? 0.8 : 1 })}
+          >
+            <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: c.onPrimary }}>
+              {chosen === 'X' ? t('call.double') : chosen === 'XX' ? t('call.redouble') : chosen ? t('bid.placeCall', { call: callText(chosen) }) : t('bid.place')}
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );
@@ -270,7 +287,13 @@ export function Bidding({
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             <AuctionView written={side ? 4 : 2} large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
-            {!live && picked !== null && picked < a.calls.length ? (
+            {!live && chosen && myTurn ? (
+              // the call you have chosen but not yet placed: what it would tell the table
+              <FadeIn key={`c${chosen}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.meansYou', { call: callText(chosen) })}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf({ ...a, calls: [...a.calls, chosen] }, a.calls.length, p.system ?? 'standard')}</Text>
+              </FadeIn>
+            ) : !live && picked !== null && picked < a.calls.length ? (
               <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
                   {seatAt(a, picked) === viewer ? t('bid.meansYou', { call: callText(a.calls[picked]) }) : t('bid.means', { seat: seatName(seatAt(a, picked)), call: callText(a.calls[picked]) })}
@@ -356,7 +379,7 @@ export function Bidding({
               {turnLine}
               <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
                 <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
-                  <BidBox noPass large={!tight && !compact} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
+                  <BidBox noPass large={!tight && !compact} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} chosen={chosen} onBid={(x) => { setPicked(null); setChosen((cur) => (cur === x ? null : x)); }} glow={showHint ? hint!.call : undefined} />
                 </View>
               </Brackets>
               </View>
@@ -367,7 +390,7 @@ export function Bidding({
           </View>
         </View>
         {/* on the wide screen the tip sits under the auction card, so the two cards can be the same height */}
-        {split && tapHint && !(picked !== null && picked < a.calls.length) ? (
+        {split && tapHint && !chosen && !(picked !== null && picked < a.calls.length) ? (
           <View style={{ flexDirection: 'row', gap: 24, marginTop: -16 }}>
             <Text style={{ flex: 1, fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>{t('bid.tapCall')}</Text>
             <View style={{ flex: 1 }} />

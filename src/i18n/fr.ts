@@ -62,6 +62,8 @@ export const fr: Partial<Record<Key, string>> = {
   'bid.points': '{n} points d’honneurs',
   'bid.contract': 'CONTRAT',
   'bid.noContract': 'PAS DE CONTRAT',
+  'bid.place': 'Annoncer',
+  'bid.placeCall': 'Annoncer {call}',
   'bid.by': 'joué par {seat}',
   'bid.byYou': 'joué par vous',
   'bid.doubled': ', contré',
