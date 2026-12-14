@@ -567,26 +567,28 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   const diff = session.we - session.they;
   const lead = diff === 0 ? t(over ? 'chicago.roundTied' : 'chicago.level') : diff > 0 ? t(over ? 'chicago.wonBy' : 'chicago.leadBy', { n: diff }) : t(over ? 'chicago.lostBy' : 'chicago.behindBy', { n: -diff });
   const label = chicago ? t('chicago.dealOf', { n: dealNo, of: CHICAGO_DEALS }) : setup.board ? t('bid.explainBoard', { n: setup.board }) : setup.daily ? t('play.today') : t('play.result');
-  // how the points came about, spelled out in plain sentences; only shown when asked for
-  const why = (() => {
+  // how the points came about, line by line as a label and a figure; only shown when asked for
+  const why = ((): [string, string][] => {
     if (pts === null) return [];
     const vul = !!setup.vul;
     const c0 = { level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 };
     const total = Math.abs(pts);
-    const contract = `${setup.level}${strainText(setup.strain)}${c0.doubled === 2 ? 'XX' : c0.doubled === 1 ? 'X' : ''}`;
     const by = (setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') });
-    const out = [t('explain.contract', { contract, by, need, trumps: setup.strain === 'NT' ? t('explain.noTrumps') : t('explain.trumps', { suit: SUIT_SYMBOL[setup.strain] }) })];
     const k = Math.abs(result);
-    out.push(t(result === 0 ? 'explain.exact' : result > 0 ? 'explain.over' : 'explain.short', { n: final.declarerTricks, k }));
-    if (!made) out.push(t(c0.doubled ? 'explain.downDoubled' : vul ? 'explain.downVul' : 'explain.downNot', { k, pts: total }));
+    const out: [string, string][] = [
+      [t('explain.contract'), `${setup.level}${strainText(setup.strain)}${c0.doubled === 2 ? 'XX' : c0.doubled === 1 ? 'X' : ''} ${by}`],
+      [t('explain.needed'), t('explain.nTricks', { n: need })],
+      [t('explain.taken'), t(result === 0 ? 'explain.exact' : result > 0 ? 'explain.over' : 'explain.short', { n: final.declarerTricks, k })],
+    ];
+    if (!made) out.push(c0.doubled ? [t('explain.shortDoubled'), String(total)] : [t('explain.eachShort'), t(vul ? 'explain.eachVul' : 'explain.eachNot')]);
     else {
       const m = madeParts(c0, final.declarerTricks, vul, total);
-      if (m.tricks) out.push(t('explain.madeTricks', { n: m.tricks }));
-      if (m.over) out.push(t('explain.madeOver', { n: m.over }));
-      if (m.insult) out.push(t('explain.madeInsult', { n: m.insult }));
-      if (m.bonus > 0) out.push(t(chicago ? 'explain.bonus' : setup.level >= 6 ? 'explain.bonusSlam' : m.tricks >= 100 ? 'explain.bonusGame' : 'explain.bonusPart', { n: m.bonus }));
+      if (m.tricks) out.push([t('explain.madeTricks'), String(m.tricks)]);
+      if (m.over) out.push([t('explain.madeOver'), String(m.over)]);
+      if (m.insult) out.push([t('explain.madeInsult'), String(m.insult)]);
+      if (m.bonus > 0) out.push([t(chicago ? 'explain.bonus' : setup.level >= 6 ? 'explain.bonusSlam' : m.tricks >= 100 ? 'explain.bonusGame' : 'explain.bonusPart'), String(m.bonus)]);
     }
-    if (total) out.push(t(pts > 0 ? 'explain.toYou' : 'explain.toThem', { pts: total }));
+    if (total) out.push([t('explain.total'), t(pts > 0 ? 'explain.toYou' : 'explain.toThem', { pts: total })]);
     return out;
   })();
   return (
@@ -610,13 +612,23 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                 <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
                 <Text style={{ color: c.ink }}>{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}</Text> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} <Text style={{ color: c.ink }}>{resultText(result)}</Text>
               </Text>}
-              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.heading + 4, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: rows.length ? 0 : 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.heading + 4, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: rows.length ? 0 : 6, flex: 1 }}>
                 {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : pts > 0 ? t('play.youScored', { n: pts }) : pts < 0 ? t('play.theyScored', { n: -pts }) : t('play.noScore')}
               </Text>
+              {why.length ? (
+                <Pressable onPress={() => setExplained((x) => !x)} accessibilityRole="button" accessibilityState={{ expanded: explained }} hitSlop={8} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: explained ? c.surfaceAlt : 'transparent', borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.7 : 1 })}>
+                  <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t(explained ? 'explain.hide' : 'explain.button')}</Text>
+                </Pressable>
+              ) : null}
+              </View>
               {explained ? (
-                <View style={{ gap: 6, marginTop: 10 }}>
-                  {why.map((line, i) => (
-                    <Text key={i} style={{ fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.45 }}>{line}</Text>
+                <View style={{ marginTop: 12 }}>
+                  {why.map(([label, value], i) => (
+                    <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: c.line }}>
+                      <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{label}</Text>
+                      <Text style={{ flexShrink: 1, textAlign: 'right', fontFamily: i === why.length - 1 ? font.semibold : font.medium, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{value}</Text>
+                    </View>
                   ))}
                 </View>
               ) : null}
@@ -637,7 +649,6 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
           <View style={{ gap: 10, marginTop: 18 }}>
             <Pill title={over ? t('chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
             {onDebrief ? <Pill kind="ghost" title={t('play.review')} onPress={onDebrief} /> : null}
-            {why.length && !over ? <Pill kind="ghost" title={t(explained ? 'explain.hide' : 'explain.button')} onPress={() => setExplained((x) => !x)} /> : null}
           </View>
         </View>
       </ScrollView>
