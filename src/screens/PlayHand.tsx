@@ -606,15 +606,10 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                 <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{row.best > 0 ? t('pts.youN', { n: row.best }) : row.best < 0 ? t('pts.themN', { n: -row.best }) : '0'}</Text>
               </View>
             ) : null}
-            {/* the full sheet only once the round is over; until then just the running total */}
-            {over && rows.length ? (
+            {/* the score pad after every hand, with this deal written in and the totals at the foot */}
+            {rows.length ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
-                <ScoreCard rows={rows} chicago={chicago} total={{ we: session.we, they: session.they }} />
-              </View>
-            ) : rows.length > (chicago ? 0 : 1) ? (
-              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 12, paddingHorizontal: 18, flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{t('score.total')}</Text>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink, fontVariant: ['tabular-nums'] }}>{t('score.totalLine', { we: session.we, they: session.they })}</Text>
+                <ScoreCard rows={rows} chicago={chicago} maxRows={chicago ? 6 : 4} total={{ we: session.we, they: session.they }} />
               </View>
             ) : null}
           </View>
