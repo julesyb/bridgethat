@@ -45,7 +45,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
       {level}
       <Text style={{ color: strain !== 'NT' && isRed(strain) ? c.heart : c.ink }}>{strain === 'NT' ? strainText(strain) : SUIT_SYMBOL[strain]}</Text>
       {doubled === 2 ? 'XX' : doubled === 1 ? 'X' : ''}
-      {short && !column ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny }}>{`  ${byText}`}</Text> : null}
+      {short && !column ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{`  ${byText}`}</Text> : null}
     </Text>
   );
   const contract = (
