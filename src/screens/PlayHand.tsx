@@ -10,10 +10,10 @@ import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
 import { TableFrame } from '../ui/Felt';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
-import { GameControls } from '../ui/GameControls';
+import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
-import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
+import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore, madeParts } from '../engine/scoring';
@@ -148,18 +148,22 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
   const keepPlay = (st: PlayState) => keep && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
   const restart = () => next();
+  /** Settings > Allow redeal: throw the hand in during the bidding and deal the same board again (same dealer and vulnerability, nothing scored) */
+  const redeal = () => setGame((g) => ({ id: g.id + 1, setup: null, fresh: { ...g.fresh!, deal: dealHands(Math.random) } }));
   // the saved auction or play belongs to the first deal only
   const resumed = game.id === 0 ? resume : undefined;
   // leaving a game against the computer asks first: keep it for later, end it, or stay
   const [leaving, setLeaving] = useState(false);
+  // a redeal in the middle of the play asks first: there are tricks on the table to lose
+  const [redealing, setRedealing] = useState(false);
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
-      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal ? redeal : undefined} allowUndo={!!p.undo} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal ? () => setRedealing(true) : undefined} allowUndo={bidFirst && !!p.undo} />
     </FadeIn>
   );
   return (
@@ -174,6 +178,15 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
             onExit();
           }}
           onStay={() => setLeaving(false)}
+        />
+      ) : null}
+      {redealing ? (
+        <RedealCard
+          onRedeal={() => {
+            setRedealing(false);
+            redeal();
+          }}
+          onStay={() => setRedealing(false)}
         />
       ) : null}
     </View>
@@ -196,7 +209,22 @@ function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () =>
   );
 }
 
-function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void }) {
+/** Asked when you redeal in the middle of the play. */
+function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => void }) {
+  const c = useTheme();
+  return (
+    <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
+      <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
+        <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('play.redealTitle')}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4, marginBottom: 8 }}>{t('play.redealSub')}</Text>
+        <Btn title={t('bid.redeal')} onPress={onRedeal} />
+        <Btn title={t('play.keepPlaying')} kind="ghost" onPress={onStay} />
+      </View>
+    </FadeIn>
+  );
+}
+
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onRedeal, allowUndo }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; onRedeal?: () => void; allowUndo?: boolean }) {
   const c = useTheme();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
@@ -273,7 +301,21 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     if (!myTurn || seat !== st.turn || !isLegal(card)) return;
     cue('card', p);
     if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
+    setUndoable((u) => [...u, st]);
     setSt((s) => playCard(s, card));
+  };
+
+  /** the table as it was before each card you played this sitting, newest last: Undo goes back one (and takes the robots' cards after it too) */
+  const [undoable, setUndoable] = useState<PlayState[]>([]);
+  const undo = () => {
+    const before = undoable[undoable.length - 1];
+    if (!before || phase !== 'play' || over) return;
+    // the review only studies cards that stood
+    const d = decisions.current;
+    if (d.length && d[d.length - 1].before === before) d.pop();
+    setUndoable((u) => u.slice(0, -1));
+    setTipClosedAt(null);
+    setSt(before);
   };
 
   const declarerTurn = !defending && sideOf(st.turn) === 'NS';
@@ -290,6 +332,8 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const viewer: Seat = 'S';
   const showCounts = hints && !defending;
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
+
+  const canUndo = !!allowUndo && phase === 'play' && !over && undoable.length > 0;
 
   // the review keeps the full green board it always had
   if (phase === 'debrief')
@@ -322,9 +366,10 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
         ...(p.showScore && session.hands ? [{ text: t('score.totalLine', { we: session.we, they: session.they }) }] : []),
       ]}
       right={<GameControls />}
+      beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
-          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />
+          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} column={column} />
           {showCounts ? <CountStrip count={count} column={column} /> : null}
         </View>
       }
@@ -353,7 +398,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
           })}
           bottomInset={8}
           aboveHand={
-            tipShown || claimable ? (
+            tipShown || claimable || canUndo ? (
               <View style={{ width: '100%', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
                 {tipShown ? (
                   <TipBubble
@@ -364,6 +409,12 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
                   />
                 ) : null}
                 {claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: '#FFFFFF' }} /> : null}
+                {/* Undo keeps to the right edge, clear of your name in the middle */}
+                {canUndo ? (
+                  <View style={{ alignSelf: 'flex-end', marginRight: 6, marginTop: 6 }}>
+                    <UndoButton onPress={undo} onFelt />
+                  </View>
+                ) : null}
               </View>
             ) : null
           }
@@ -458,23 +509,25 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
  * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
  * lying sideways, each with its count.
  */
-function GoalBar({ us, them, goal, beat }: { us: number; them: number; goal: number; beat: boolean }) {
+function GoalBar({ us, them, goal, beat, column }: { us: number; them: number; goal: number; beat: boolean; column?: boolean }) {
   const c = useTheme();
+  // the slim side panel: words above, the two counts below
+  const slim = useLayout().slim && !!column;
   const won = us >= goal;
   const card = (n: number, label: string, upright: boolean, mine: boolean) => (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      <View style={{ height: 58, justifyContent: 'flex-end' }}>
-        <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <View style={{ height: slim ? 40 : 58, justifyContent: 'flex-end' }}>
+        <View style={{ width: slim ? (upright ? 29 : 40) : upright ? 42 : 58, height: slim ? (upright ? 40 : 29) : upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.display, fontSize: slim ? 19 : 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
         </View>
       </View>
       <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
     </View>
   );
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: slim ? 8 : 12, paddingHorizontal: slim ? 8 : 14, flexDirection: 'row', flexWrap: slim ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: slim ? 'space-around' : undefined, gap: slim ? 6 : 14 }}>
+      <View style={slim ? { width: '100%' } : { flex: 1 }}>
+        <Text style={{ fontFamily: font.semibold, fontSize: slim ? size.tiny : size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
       </View>
       {card(us, t('play.tricksUs'), true, true)}

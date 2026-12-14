@@ -44,18 +44,19 @@ export function useSideLayout() {
  */
 export function TableFrame({ side, details, children }: { side: ReactNode; details: ReactNode; children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useLayout();
+  const { width, height, slim } = useLayout();
   const wide = useSideLayout();
   if (wide)
     return (
-      <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 12 }}>
+      <View style={{ flex: 1, flexDirection: 'row', paddingTop: insets.top + (slim ? 6 : 12), paddingBottom: insets.bottom + (slim ? 6 : 12), paddingLeft: insets.left + (slim ? 6 : 12) }}>
         {/* the table takes all the room it can; only on a very wide screen is it held back, so West and East don't end up far apart */}
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <View style={{ flex: 1, width: '100%', maxWidth: Math.round(height * 1.75) }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: slim ? undefined : Math.round(height * 1.75) }}>
             <Felt>{children}</Felt>
           </View>
         </View>
-        <ScrollView style={{ width: Math.min(340, Math.max(250, width * 0.24)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: 20, paddingRight: insets.right + 20, gap: 18 }}>
+        {/* a phone held sideways or a short window has no width to spare: the panel is slim there, and the table gets the rest */}
+        <ScrollView style={{ width: slim ? 116 + insets.right : Math.min(340, Math.max(250, width * 0.24)), flexGrow: 0 }} contentContainerStyle={{ paddingLeft: slim ? 10 : 20, paddingRight: insets.right + (slim ? 10 : 20), gap: 18 }}>
           {side}
         </ScrollView>
       </View>

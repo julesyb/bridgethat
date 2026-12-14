@@ -93,3 +93,9 @@ export const IconMic = ({ size = 24, color, off }: P & { off?: boolean }) => (
     {off ? <Path d="M3 3l18 18" /> : null}
   </Svg>
 );
+export const IconUndo = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M8 5 4 9l4 4" />
+    <Path d="M4 9h10a6 6 0 0 1 0 12h-4" />
+  </Svg>
+);

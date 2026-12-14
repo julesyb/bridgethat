@@ -68,7 +68,7 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
 /** `dense`: the large view with tighter spacing, for a small phone held sideways. */
 /** `who`: a second line under a seat's name, saying who sits there (a friend's name, or Computer) at a live table. */
 /** `onPick`: makes each call tappable (to ask what it means); `picked` is the call number shown as chosen. */
-export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who, onPick, picked }: { onPick?: (index: number) => void; picked?: number | null; who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
+export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who, onPick, picked, fill }: { /** stretch to the height of the row it sits in */ fill?: boolean; onPick?: (index: number) => void; picked?: number | null; who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const names: Record<string, string> = { W: seatName('W'), N: seatName('N'), E: seatName('E'), S: seatName('S') };
@@ -79,7 +79,7 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
   const isVul = (seat: string) => vul === 'Both' || (vul === 'NS' && (seat === 'N' || seat === 'S')) || (vul === 'EW' && (seat === 'E' || seat === 'W'));
   const callSize = large ? (dense ? size.body + 2 : size.heading + 3) : 17;
   return (
-    <View style={{ backgroundColor: c.surface, borderRadius: radius.card, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
+    <View style={{ flexGrow: fill ? 1 : 0, backgroundColor: c.surface, borderRadius: radius.card, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: large ? (dense ? 5 : 10) : 6, borderBottomWidth: explain ? 0 : 1, borderBottomColor: c.line }}>
         {order.map((seat) => {
           const red = large && isVul(seat);
@@ -170,7 +170,8 @@ function auctionState(a?: AuctionDisplay) {
 }
 
 /** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
-export function BidBox({ auction, onBid, result, glow, large }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean }) {
+/** `noPass`: at the table Pass has its own place beside "Your turn", away from the bids, so the box leaves it out. */
+export function BidBox({ auction, onBid, result, glow, large, noPass }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; noPass?: boolean }) {
   const c = useTheme();
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
@@ -217,7 +218,7 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
         )}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.pass')}</Text>, true, { flex: 2 })}
+        {noPass ? null : key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.pass')}</Text>, true, { flex: 2 })}
         {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.double')}</Text>, st.canDouble)}
         {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.redouble')}</Text>, st.canRedouble)}
       </View>

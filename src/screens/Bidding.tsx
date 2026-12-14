@@ -4,15 +4,15 @@
  *
  * The same screen serves live rooms (`auction`, `seat`, `onCall`: the host runs the auction and this device calls only for its own seat).
  */
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
 import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
-import { FadeIn } from '../ui/motion';
+import { dur, FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
-import { GameControls } from '../ui/GameControls';
+import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, onFill, onFillInk, radius, size, softFill, space, useTheme } from '../ui/theme';
@@ -75,6 +75,8 @@ export function Bidding({
   initial,
   onChange,
   who,
+  onRedeal,
+  allowUndo,
 }: {
   fresh: FreshDeal;
   onExit: () => void;
@@ -96,6 +98,10 @@ export function Bidding({
   onChange?: (a: Auction) => void;
   /** live room: who sits in each seat (a friend's name, or Computer) */
   who?: Partial<Record<Seat, string>>;
+  /** against the computer, with Allow redeal on: throw this hand in and deal the same board again */
+  onRedeal?: () => void;
+  /** against the computer, with Allow undo on: a button takes back your last call (and the robots' calls after it) */
+  allowUndo?: boolean;
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -104,6 +110,10 @@ export function Bidding({
   const side = short || (width >= 900 && width > height && height < 900);
   // a single column in a window that isn't tall: smaller auction rows, bid box and cards, so the hand stays on screen
   const compact = !side && height < 860;
+  // a wide screen with height to spare: the auction and the calls side by side, tops level, and your hand across the full width under them
+  const split = side && !short;
+  // a very narrow phone has room for the Redeal icon only, between Home and the hint and sound buttons
+  const narrow = width < 360;
   const { p, update } = useProgress();
   const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerOf(fresh), calls: [] });
   useEffect(() => {
@@ -143,6 +153,15 @@ export function Bidding({
     else setA((cur) => ({ ...cur, calls: [...cur.calls, x] }));
   };
 
+  // undo: back to just before your last call, which also takes back whatever the robots called after it
+  const undoOn = !!allowUndo && !live;
+  const myLast = undoOn ? a.calls.reduce((last, _, i) => (seatAt(a, i) === 'S' ? i : last), -1) : -1;
+  const undo = () => {
+    if (myLast < 0) return;
+    setPicked(null);
+    setA((cur) => ({ ...cur, calls: cur.calls.slice(0, myLast) }));
+  };
+
   const v = vulOf(fresh);
   const contract = over ? contractOf(a) : null;
   const setup = over ? setupFromAuction(fresh, a) : null;
@@ -170,6 +189,50 @@ export function Bidding({
               </View>
   ) : null;
 
+  const tapHint = !live && !over && a.calls.some((x) => x !== 'P');
+  // your hand lies on the felt, as at the table
+  const handBlock = viewer ? (
+    <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: short ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
+      <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(104, height * 0.12) : compact ? Math.max(56, height * 0.095) : 104} />
+    </Felt>
+  ) : null;
+
+  const small = tight || compact;
+  const hintPass = showHint && hint!.call === 'P';
+  // a pulsing green light and the words in headline type; while the others bid, the same line names who is up
+  const turnWords = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <TurnLight color={c.brand} />
+      <Text style={{ fontFamily: font.display, fontSize: small ? size.body + 3 : size.title, color: c.ink }}>{t('bid.yourTurn')}</Text>
+    </View>
+  );
+  const waitWords = !myTurn && !over ? <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkFaint }}>{t('bid.theirTurn', { seat: who?.[turn] ?? seatName(turn) })}</Text> : null;
+  const turnLine = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: small ? 40 : 48, marginBottom: small ? 4 : 8 }}>
+      <View style={{ flex: 1 }}>
+        {myTurn ? (
+          <FadeIn key={a.calls.length} rise={4}>
+            {turnWords}
+          </FadeIn>
+        ) : (
+          waitWords
+        )}
+      </View>
+      {humans.length ? (
+        <Pressable
+          testID="call-P"
+          onPress={() => call('P')}
+          disabled={!myTurn}
+          accessibilityRole="button"
+          accessibilityLabel={t('call.pass')}
+          style={({ pressed }) => ({ width: '40%', paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: hintPass ? 2.5 : 1, borderColor: hintPass ? c.accent : c.line, opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1 })}
+        >
+          <Text style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: c.ink }}>{t('call.pass')}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
@@ -182,8 +245,12 @@ export function Bidding({
             </Pressable>
           </View>
         </View>
-        <View style={{ flex: 1, alignItems: 'center' }}>
-
+        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8, maxWidth: '100%' }}>
+            {/* with both buttons there is room for the words only on a wide screen */}
+            {onRedeal ? <RedealButton onPress={onRedeal} label={!narrow && !(undoOn && width < 520)} /> : null}
+            {undoOn ? <UndoButton onPress={undo} disabled={myLast < 0} label={!narrow && !(onRedeal && width < 520)} /> : null}
+          </View>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <GameControls />
@@ -193,10 +260,11 @@ export function Bidding({
       {/* the auction is the moment: everything sits together in one focused block in the middle.
           A phone held sideways splits it into two columns (auction left, bid box and hand right) so nothing falls below the fold. */}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page, paddingTop: side ? 2 : 8, paddingBottom: (side ? 4 : 16) + insets.bottom }}>
-        <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: side ? 24 : 12, flexDirection: side ? 'row' : 'column', alignItems: side ? 'center' : 'stretch' }}>
+        <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: 16 }}>
+        <View style={{ gap: side ? 24 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'stretch' : side ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
-            <AuctionView large dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            <AuctionView large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {!live && picked !== null && picked < a.calls.length ? (
               <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
@@ -204,7 +272,7 @@ export function Bidding({
                 </Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, p.system ?? 'standard')}</Text>
               </FadeIn>
-            ) : !live && !over && a.calls.some((x) => x !== 'P') ? (
+            ) : tapHint && !split ? (
               <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: -6 }}>{t('bid.tapCall')}</Text>
             ) : null}
             {showHint ? (
@@ -213,9 +281,9 @@ export function Bidding({
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
               </FadeIn>
             ) : null}
-            {side ? countBlock : null}
+            {side && !split ? countBlock : null}
           </View>
-          <View style={{ gap: short ? 8 : 12, flex: side ? 1.2 : undefined }}>
+          <View style={{ gap: short ? 8 : 12, flex: split ? 1 : side ? 1.2 : undefined }}>
             {over ? (
               // the auction is over: the result takes the bid box's place, so nothing sits behind a sheet
               <FadeIn style={{ backgroundColor: c.surface, borderRadius: radius.xl, paddingTop: 22, paddingBottom: 20, paddingHorizontal: 20, alignItems: 'center' }}>
@@ -278,32 +346,49 @@ export function Bidding({
               </FadeIn>
             ) : (
               /* the box stays in place while the others bid (dimmed), so nothing jumps; brackets frame it when it's your turn */
-              <View>
-              <View style={{ alignItems: 'center', minHeight: tight ? 4 : short ? 30 : 36, justifyContent: 'center' }}>
-                {myTurn && !tight ? (
-                  <FadeIn key={a.calls.length} rise={4} style={{ backgroundColor: onFill(c), borderRadius: 999, paddingVertical: 6, paddingHorizontal: 16 }}>
-                    <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: onFillInk(c) }}>{t('bid.yourTurn')}</Text>
-                  </FadeIn>
-                ) : null}
-              </View>
+              // on the wide screen the calls sit on their own card, a pair with the auction's
+              <View style={split ? { backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 22, marginVertical: 8 } : undefined}>
+              {turnLine}
               <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
                 <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
-                  <BidBox large={!tight && !compact} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
+                  <BidBox noPass large={!tight && !compact} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
                 </View>
               </Brackets>
               </View>
             )}
-            {/* your hand lies on the felt, as at the table */}
-            {viewer ? (
-              <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: short ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
-                <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(104, height * 0.12) : compact ? Math.max(56, height * 0.095) : 104} />
-              </Felt>
-            ) : null}
+            {split ? null : handBlock}
             {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
             {side ? null : countBlock}
           </View>
         </View>
+        {/* on the wide screen the tip sits under the auction card, so the two cards can be the same height */}
+        {split && tapHint && !(picked !== null && picked < a.calls.length) ? (
+          <View style={{ flexDirection: 'row', gap: 24, marginTop: -16 }}>
+            <Text style={{ flex: 1, fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>{t('bid.tapCall')}</Text>
+            <View style={{ flex: 1 }} />
+          </View>
+        ) : null}
+        {split ? handBlock : null}
+        {split ? countBlock : null}
+        </View>
       </ScrollView>
     </View>
   );
+}
+
+/** A small green light that breathes while it is your turn (steady when the device asks for less motion). */
+function TurnLight({ color }: { color: string }) {
+  const v = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!dur(1)) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 0.3, duration: 700, useNativeDriver: true }),
+        Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return <Animated.View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color, opacity: v }} />;
 }

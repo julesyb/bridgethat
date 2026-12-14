@@ -180,6 +180,6 @@ export const ThemeContext = createContext<Palette>(dark);
 export const useTheme = () => useContext(ThemeContext);
 
 /** Round controls on a game screen: a quiet fill, and a solid one when switched on. Felt and the dark game screen each get their own. */
-export const softFill = (c: Palette) => (c.dark ? c.surfaceAlt : 'rgba(255,255,255,0.55)');
+export const softFill = (c: Palette) => c.surfaceAlt;
 export const onFill = (c: Palette) => (c.dark ? c.primary : c.cardBack);
 export const onFillInk = (c: Palette) => (c.dark ? c.onPrimary : '#FFFFFF');
