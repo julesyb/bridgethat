@@ -25,11 +25,11 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   const byText = by === t('seat.you') ? t('bid.byYou') : t('bid.by', { seat: by });
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { height, width, big, short } = useLayout();
+  const { height, width, big, short, slim } = useLayout();
   const tight = height < 700;
-  const contractSize = column ? Math.round(size.display * 1.9) : short ? 22 : tight ? 26 : big ? 40 : 30;
+  const contractSize = column ? Math.round(size.display * (slim ? 1.15 : 1.9)) : short ? 22 : tight ? 26 : big ? 40 : 30;
 
-  const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420} />;
+  const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420 || (!!column && slim)} />;
   const close = beside ? (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {home}
@@ -73,15 +73,15 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
 
   if (column)
     return (
-      <View style={{ gap: 18 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <View style={{ gap: slim ? 10 : 18 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           {close}
           {right}
         </View>
-        <View accessibilityLabel={t('table.contractSpoken', { contract: `${level}${strainText(strain)}${doubled === 2 ? t('bid.redoubled') : doubled === 1 ? t('bid.doubled') : ''}`, by: byText })} style={{ marginTop: 8 }}>
-          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.brandText }}>{t('table.contract')}</Text>
+        <View accessibilityLabel={t('table.contractSpoken', { contract: `${level}${strainText(strain)}${doubled === 2 ? t('bid.redoubled') : doubled === 1 ? t('bid.doubled') : ''}`, by: byText })} style={slim ? { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8 } : { marginTop: 8 }}>
+          {slim ? null : <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.brandText }}>{t('table.contract')}</Text>}
           {contractText}
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>{byText}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: slim ? size.small : size.body, color: c.inkSoft }}>{byText}</Text>
         </View>
         {pad}
         {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{chipRow}</View> : null}

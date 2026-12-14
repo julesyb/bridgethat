@@ -12,11 +12,11 @@ import { t } from '../i18n';
 
 export function GameControls() {
   const c = useTheme();
-  const { big } = useLayout();
+  const { big, slim } = useLayout();
   const { p, update } = useProgress();
   const d = big ? 52 : 44;
-  // on narrow phones the bulb stands alone so the contract in the middle has room
-  const narrow = useWindowDimensions().width < 420;
+  // on narrow phones the bulb stands alone so the contract in the middle has room; in the slim side panel too
+  const narrow = useWindowDimensions().width < 420 || slim;
   const btn = (on: boolean) => ({ width: d, height: d, borderRadius: radius.chip, backgroundColor: on ? onFill(c) : softFill(c), alignItems: 'center' as const, justifyContent: 'center' as const });
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>

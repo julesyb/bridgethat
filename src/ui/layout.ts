@@ -14,6 +14,8 @@ export function useLayout() {
     /** phone held sideways: short screen, so trim vertical space */
     short: height < 500,
     landscape: width > height,
+    /** the table has its details in a side panel, and the screen is not tall (a phone sideways, a laptop window): keep that panel slim */
+    slim: (width >= 760 || (width > height && height < 500)) && height < 700,
     /** tablets and desktops: everything is drawn a step larger */
     big: Math.min(width, height) >= 700,
     /** large desktop monitors: one more step up */

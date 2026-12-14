@@ -369,7 +369,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
-          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />
+          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} column={column} />
           {showCounts ? <CountStrip count={count} column={column} /> : null}
         </View>
       }
@@ -509,8 +509,10 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
  * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
  * lying sideways, each with its count.
  */
-function GoalBar({ us, them, goal, beat }: { us: number; them: number; goal: number; beat: boolean }) {
+function GoalBar({ us, them, goal, beat, column }: { us: number; them: number; goal: number; beat: boolean; column?: boolean }) {
   const c = useTheme();
+  // the slim side panel: words above, the two counts below
+  const slim = useLayout().slim && !!column;
   const won = us >= goal;
   const card = (n: number, label: string, upright: boolean, mine: boolean) => (
     <View style={{ alignItems: 'center', gap: 4 }}>
@@ -523,8 +525,8 @@ function GoalBar({ us, them, goal, beat }: { us: number; them: number; goal: num
     </View>
   );
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-      <View style={{ flex: 1 }}>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: slim ? 10 : 12, paddingHorizontal: slim ? 10 : 14, flexDirection: 'row', flexWrap: slim ? 'wrap' : 'nowrap', alignItems: 'center', gap: slim ? 10 : 14 }}>
+      <View style={slim ? { width: '100%' } : { flex: 1 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
       </View>
