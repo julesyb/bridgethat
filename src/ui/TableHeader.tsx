@@ -93,7 +93,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
 
   if (short)
     return (
-      <View style={{ paddingTop: insets.top + 4, paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ paddingTop: insets.top + 6, paddingLeft: (slim ? 6 : 12) + insets.left, paddingRight: (slim ? 6 : 12) + insets.right, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {close}
         {contract}
         {pad}

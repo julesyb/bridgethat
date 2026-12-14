@@ -526,13 +526,13 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
   // a short screen: what is left to do, then the two counts, all in one row
   if (inline) {
     const count = (label: string, n: number) => (
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
-        <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{label}</Text>
         <Text style={{ fontFamily: font.display, fontSize: size.body + 2, color: c.ink, fontVariant: ['tabular-nums'] }}>{n}</Text>
       </View>
     );
     return (
-      <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 14 }}>
+      <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}</Text>
         {count(t('play.tricksUs'), us)}
         {count(t('play.tricksThem'), them)}

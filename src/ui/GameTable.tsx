@@ -516,15 +516,15 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       {p.showTrump && p.trump ? <TrumpBadge strain={p.trump} right={!!p.faceUp.W && !p.faceUp.E} size={trumpSize} bare={short} /> : null}
       {measured ? (
         <>
-      {/* North: dummy face up once it's down, otherwise backs */}
+      {/* North: dummy face up once it's down, otherwise backs. On a short screen the fan stops short of the corner, where the trumps tile and North's name sit */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
-        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
+        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
         {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
         {midMode ? bidPill('N') : null}
       </View>
       {short ? (
         // the trumps tile sits in the same corner, so North's name goes beside it, not on top of it
-        <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: p.showTrump && p.trump && !!p.faceUp.W === (!!p.faceUp.W && !p.faceUp.E) ? 14 + trumpSize + 8 : 12, top: nTop + 4, zIndex: 30 }}>
+        <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: p.showTrump && p.trump && !!p.faceUp.W === (!!p.faceUp.W && !p.faceUp.E) ? 14 + trumpSize + 8 : 12, top: p.showTrump && p.trump ? 14 + (trumpSize - 36) / 2 : nTop + 4, zIndex: 30 }}>
           <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
         </View>
       ) : null}
