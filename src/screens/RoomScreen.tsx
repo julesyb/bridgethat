@@ -16,7 +16,7 @@ import { shareOrCopy } from '../ui/share';
 import { SITE } from '../site';
 import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
-import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type RoomSetup, type Table } from '../net/table';
+import { applyCall, applyPlay, comeBack, controllerOf, dealTable, emptyTable, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, waitingOn, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
 import { Debrief } from './Debrief';
 import { isRed, partnerOf, sideOf, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { t, seatName, strainText } from '../i18n';
@@ -50,6 +50,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   const c = appTheme ?? game;
   // leaving on purpose forgets the seat; a reload or a dropped connection keeps it
   const onExit = () => {
+    // a guest who leaves on purpose says so, and the computer takes their seat at once
+    if (!host) room.current?.send({ t: 'leave', from: me.id });
     clearRoom();
     exit();
   };
@@ -84,6 +86,9 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
         // the host checks every call and card: right seat, right person, their turn, legal
         else if (host && m.t === 'call') commit(applyCall(tableRef.current, m.seat, m.call, m.from));
         else if (host && m.t === 'play') commit(applyPlay(tableRef.current, m.seat, m.card, m.from));
+        else if (host && m.t === 'replace') commit(replaceWithRobot(tableRef.current, m.id, m.from));
+        else if (host && m.t === 'back') commit(comeBack(tableRef.current, m.from));
+        else if (host && m.t === 'leave') commit(stepOut(tableRef.current, m.from));
       },
     });
     return () => {
@@ -147,6 +152,71 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     return () => clearTimeout(id);
   }, [table, pause]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the host times each person's turn: after five minutes without a call or a card, the others may put the computer in
+  const turnClock = useRef({ key: '', since: 0 });
+  useEffect(() => {
+    if (!host) return;
+    const who = waitingOn(table);
+    if (!who || table.slow === who) return;
+    const key = `${table.epoch}-${table.hand}-${table.phase}-${table.auction?.calls.length ?? 0}-${table.play ? table.play.tricks.length * 4 + table.play.trick.length : 0}-${who}`;
+    if (turnClock.current.key !== key) turnClock.current = { key, since: Date.now() };
+    const id = setTimeout(() => commit(markSlow(tableRef.current, who)), Math.max(0, SLOW_AFTER_MS - (Date.now() - turnClock.current.since)));
+    return () => clearTimeout(id);
+  }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a friend whose connection has gone gets a minute; if the table is still waiting on them then, the computer
+  // steps in, and hands the seat straight back when they reconnect
+  const goneSince = useRef<Record<string, number>>({});
+  const steppedIn = useRef(new Set<string>());
+  useEffect(() => {
+    if (!host) return;
+    // while the host itself is offline it cannot tell who is here
+    if (status !== 'live') return void (goneSince.current = {});
+    const here = new Set(people.map((x) => x.id));
+    const now = Date.now();
+    for (const s of SEAT_ORDER) {
+      const id = table.seats?.[s]?.id;
+      if (!id || id === me.id) continue;
+      if (here.has(id)) delete goneSince.current[id];
+      else goneSince.current[id] ??= now;
+    }
+    const back = [...steppedIn.current].find((id) => here.has(id));
+    if (back) {
+      steppedIn.current.delete(back);
+      return commit(comeBack(tableRef.current, back));
+    }
+    const who = waitingOn(table);
+    const since = who ? goneSince.current[who] : undefined;
+    if (!who || since === undefined) return;
+    const id = setTimeout(() => {
+      const next = stepOut(tableRef.current, who);
+      if (next) steppedIn.current.add(who);
+      commit(next);
+    }, Math.max(0, ABSENT_AFTER_MS - (now - since)));
+    return () => clearTimeout(id);
+  }, [table, people, status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const replace = (id: string) => (host ? commit(replaceWithRobot(tableRef.current, id, me.id)) : send({ t: 'replace', id, from: me.id }));
+  const takeBack = () => (host ? commit(comeBack(tableRef.current, me.id)) : send({ t: 'back', from: me.id }));
+  const away = (seat: Seat) => !!table.seats?.[seat] && !!table.away?.includes(table.seats[seat]!.id);
+  const slowName = table.slow ? SEAT_ORDER.map((s) => table.seats?.[s]).find((x) => x?.id === table.slow)?.name : undefined;
+  // something to answer, on top of the table: the computer is playing for you, or a friend has kept everyone waiting
+  const prompt = (overTable: boolean) => {
+    const mine = !!mySeat && !!table.away?.includes(me.id);
+    const ask = mine
+      ? { text: t('room.computerForYou'), button: t('room.imBack'), go: takeBack }
+      : mySeat && slowName && table.slow !== me.id
+        ? { text: t('room.slow', { name: slowName }), button: t('room.replace'), go: () => replace(table.slow!) }
+        : null;
+    if (!ask) return null;
+    return (
+      <View style={{ alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: overTable ? c.surface : c.surfaceAlt, borderRadius: radius.card, paddingVertical: 8, paddingHorizontal: 14, maxWidth: 440 }}>
+        <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center', flexShrink: 1 }}>{ask.text}</Text>
+        <Btn small title={ask.button} onPress={ask.go} />
+      </View>
+    );
+  };
+
   // once per finished hand that you saw being played: your side won if it made the contract (declaring) or beat it (defending)
   const seen = useRef('');
   const recorded = useRef('');
@@ -197,7 +267,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
         exitLabel={t('room.leave')}
         waiting={over ? t(contractOf(table.auction) ? 'room.playBegins' : 'room.nextBoard') : undefined}
         notice={notice}
-        who={Object.fromEntries(SEAT_ORDER.filter((s) => s !== mySeat).map((s) => [s, table.seats?.[s]?.name ?? t('room.robot')]))}
+        prompt={prompt(false)}
+        who={Object.fromEntries(SEAT_ORDER.filter((s) => s !== mySeat).map((s) => [s, table.seats?.[s] ? (away(s) ? t('room.robotFor', { name: table.seats[s]!.name }) : table.seats[s]!.name) : t('room.robot')]))}
       />
     );
   }
@@ -280,7 +351,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   };
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
   // every seat says where it is and who is in it: West · Amy, North · Computer, You
-  const nameOf = (seat: Seat) => (seat === mySeat ? t('seat.you') : `${seatName(seat)} · ${seats?.[seat] ? seats[seat]!.name : t('room.robot')}`);
+  const nameOf = (seat: Seat) => (seat === mySeat ? t('seat.you') : `${seatName(seat)} · ${seats?.[seat] ? (away(seat) ? t('room.robotFor', { name: seats[seat]!.name }) : seats[seat]!.name) : t('room.robot')}`);
   const avatarOf = (seat: Seat) => seats?.[seat]?.avatar || (seats?.[seat] ? seats[seat]!.id : ROBOT_AVATAR[seat]);
   // your own hand, every hand you play from (as declarer you play dummy; if the computer declares and you are
   // dummy, you play both), and dummy for everyone once the opening lead is made
@@ -317,6 +388,11 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
           <View style={{ backgroundColor: c.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14, maxWidth: 360 }}>
             <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{notice}</Text>
           </View>
+        </View>
+      ) : null}
+      {!done && prompt(true) ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: notice ? 48 : 8, left: 12, right: 12, alignItems: 'center', zIndex: 50 }}>
+          {prompt(true)}
         </View>
       ) : null}
       {done ? (

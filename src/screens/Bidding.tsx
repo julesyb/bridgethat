@@ -71,6 +71,7 @@ export function Bidding({
   onCall,
   waiting,
   notice,
+  prompt,
   exitLabel,
   initial,
   onChange,
@@ -91,6 +92,8 @@ export function Bidding({
   waiting?: string;
   /** a line at the top, such as the connection state */
   notice?: string;
+  /** live room: something to answer above the auction (a friend who has kept the table waiting) */
+  prompt?: React.ReactNode;
   exitLabel?: string;
   /** an auction picked up part way (a saved hand) */
   initial?: Auction;
@@ -286,6 +289,7 @@ export function Bidding({
         <View style={{ gap: side ? 14 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'stretch' : side ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
+            {prompt}
             <AuctionView written={side ? 4 : 2} large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
             {!live && chosen && myTurn ? (
               // the call you have chosen but not yet placed: what it would tell the table

@@ -1,4 +1,4 @@
-import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../table';
+import { applyCall, applyPlay, comeBack, controllerOf, stepOut, markSlow, replaceWithRobot, waitingOn, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../table';
 import { toCall } from '../../engine/auction';
 import { legalCards } from '../../engine/play';
 import { dealHands, makeRng, type Seat } from '../../engine/cards';
@@ -132,5 +132,81 @@ describe('live table: guests keep the newest table', () => {
     expect(isNewer(a, { ...a, rev: 5 })).toBe(false);
     expect(isNewer(a, { ...a, rev: 4 })).toBe(false);
     expect(isNewer(a, { ...emptyTable('two'), rev: 1 })).toBe(true);
+  });
+});
+
+describe('live table: a friend who keeps the table waiting', () => {
+  // board 4: West deals, so amy is first to call
+  const t0 = dealTable(emptyTable('e1'), seats({ S: 'host', W: 'amy', E: 'bob' }), fresh(4));
+
+  it('knows who it is waiting for', () => {
+    expect(seatToAct(t0)).toBe('W');
+    expect(waitingOn(t0)).toBe('amy');
+    expect(waitingOn(applyCall(t0, 'W', 'P', 'amy')!)).toBeNull(); // North is the computer
+  });
+
+  it('offers the computer only once the clock has run out, and only to the others at the table', () => {
+    expect(replaceWithRobot(t0, 'amy', 'host')).toBeNull(); // not slow yet
+    expect(markSlow(t0, 'bob')).toBeNull(); // not bob's turn
+    const slow = markSlow(t0, 'amy')!;
+    expect(slow.slow).toBe('amy');
+    expect(markSlow(slow, 'amy')).toBeNull(); // already marked
+    expect(replaceWithRobot(slow, 'amy', 'amy')).toBeNull();
+    expect(replaceWithRobot(slow, 'amy', 'stranger')).toBeNull();
+    expect(replaceWithRobot(slow, 'bob', 'host')).toBeNull();
+  });
+
+  it('forgets the offer when they act after all', () => {
+    const acted = applyCall(markSlow(t0, 'amy')!, 'W', 'P', 'amy')!;
+    expect(acted.slow).toBeNull();
+    expect(replaceWithRobot(acted, 'amy', 'host')).toBeNull();
+  });
+
+  it('lets the computer play their seat until they take it back', () => {
+    const gone = replaceWithRobot(markSlow(t0, 'amy')!, 'amy', 'bob')!;
+    expect(gone.away).toEqual(['amy']);
+    expect(gone.seats!.W!.id).toBe('amy'); // the seat is still theirs
+    expect(controllerOf(gone, 'W')).toBe(ROBOT);
+    expect(applyCall(gone, 'W', 'P', 'amy')).toBeNull();
+    const moved = robotMove(gone)!;
+    expect(moved.auction!.calls).toHaveLength(1);
+    expect(comeBack(moved, 'bob')).toBeNull();
+    const back = comeBack(moved, 'amy')!;
+    expect(back.away).toEqual([]);
+    expect(controllerOf(back, 'W')).toBe('amy');
+  });
+
+  it('puts the computer in at once for a guest who leaves, but never for the host or a stranger', () => {
+    const left = stepOut(t0, 'amy')!;
+    expect(left.away).toEqual(['amy']);
+    expect(waitingOn(left)).toBeNull();
+    expect(robotMove(left)).not.toBeNull();
+    expect(stepOut(left, 'amy')).toBeNull(); // already out
+    expect(stepOut(t0, 'host')).toBeNull();
+    expect(stepOut(t0, 'stranger')).toBeNull();
+    expect(stepOut(emptyTable('e1'), 'amy')).toBeNull(); // nothing to step out of in the waiting room
+    expect(stepOut(markSlow(t0, 'amy')!, 'amy')!.slow).toBeNull();
+    expect(stepOut(markSlow(t0, 'amy')!, 'bob')!.slow).toBe('amy');
+    expect(comeBack(left, 'amy')!.away).toEqual([]);
+  });
+
+  it('keeps the computer in for the next hand while they sit there, and forgets them once they leave', () => {
+    const gone = replaceWithRobot(markSlow(t0, 'amy')!, 'amy', 'host')!;
+    expect(dealTable(gone, gone.seats!, fresh(5)).away).toEqual(['amy']);
+    expect(dealTable(gone, seats({ S: 'host', E: 'bob' }), fresh(5)).away).toEqual([]);
+  });
+
+  it('gives a replaced declarer\'s hands to their partner at the table, as when the computer declares', () => {
+    const all = { S: 'host', W: 'amy', N: 'cat', E: 'bob' } as Record<Seat, string>;
+    let cur = dealTable(emptyTable('e1'), seats(all), fresh(1));
+    cur = applyCall(cur, 'N', '1NT', 'cat')!;
+    cur = finishAuction(passItOut(cur, (s) => all[s]))!;
+    expect(cur.setup!.declarer).toBe('N');
+    expect(waitingOn(cur)).toBe('bob'); // East leads
+    cur = applyPlay(cur, 'E', legalCards(cur.play!.hands.E, cur.play!.trick)[0], 'bob')!;
+    expect(waitingOn(cur)).toBe('cat'); // declarer plays dummy
+    cur = replaceWithRobot(markSlow(cur, 'cat')!, 'cat', 'host')!;
+    expect(controllerOf(cur, 'S')).toBe('host');
+    expect(controllerOf(cur, 'N')).toBe('host');
   });
 });
