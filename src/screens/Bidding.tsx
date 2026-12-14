@@ -4,13 +4,13 @@
  *
  * The same screen serves live rooms (`auction`, `seat`, `onCall`: the host runs the auction and this device calls only for its own seat).
  */
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
 import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
-import { FadeIn } from '../ui/motion';
+import { dur, FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
@@ -210,8 +210,14 @@ export function Bidding({
         <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.yourTurn')}</Text>
       </View>
     ) : (
-      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.yourTurn')}</Text>
+      // a pulsing green light and the words in headline type; while the others bid, the same line names who is up
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <TurnLight color={c.brand} />
+        <Text style={{ fontFamily: font.display, fontSize: small ? size.body + 3 : size.title, color: c.ink }}>{t('bid.yourTurn')}</Text>
+      </View>
     );
+  const waitWords =
+    pv === 1 && !myTurn && !over ? <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkFaint }}>{t('bid.theirTurn', { seat: who?.[turn] ?? seatName(turn) })}</Text> : null;
   const turnLine = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: small ? 40 : 48, marginBottom: small ? 4 : 8 }}>
       <View style={{ flex: 1 }}>
@@ -219,7 +225,9 @@ export function Bidding({
           <FadeIn key={a.calls.length} rise={4}>
             {turnWords}
           </FadeIn>
-        ) : null}
+        ) : (
+          waitWords
+        )}
       </View>
       {humans.length ? (
         <Pressable
@@ -370,4 +378,21 @@ export function Bidding({
       </ScrollView>
     </View>
   );
+}
+
+/** A small green light that breathes while it is your turn (steady when the device asks for less motion). */
+function TurnLight({ color }: { color: string }) {
+  const v = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!dur(1)) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 0.3, duration: 700, useNativeDriver: true }),
+        Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return <Animated.View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color, opacity: v }} />;
 }

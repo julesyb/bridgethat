@@ -56,6 +56,7 @@ export const fr: Partial<Record<Key, string>> = {
   'bid.countSum': '{sum} = {n} points d’honneurs',
   'bid.countNone': 'Ni as, ni roi, ni dame, ni valet : 0 point d’honneurs',
   'bid.yourTurn': 'À vous',
+  'bid.theirTurn': 'À {seat} de parler',
   'bid.recommended': 'Recommandé : {call}',
   'bid.why': 'Pourquoi : {why}',
   'bid.points': '{n} points d’honneurs',

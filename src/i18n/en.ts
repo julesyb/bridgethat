@@ -57,6 +57,7 @@ export const en = {
   'bid.countSum': '{sum} = {n} high-card points',
   'bid.countNone': 'No aces, kings, queens or jacks: 0 high-card points',
   'bid.yourTurn': 'Your turn',
+  'bid.theirTurn': '{seat} to bid',
   'bid.recommended': 'Recommended: {call}',
   'bid.why': 'Why: {why}',
   'bid.points': '{n} high-card points',
