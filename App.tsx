@@ -155,14 +155,14 @@ function Main() {
     if (overlay?.type === 'results') return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
     if (overlay?.type === 'play')
       return (
-        <GameMode dark>
+        <GameMode dark={c.dark} light={!c.dark}>
           <PlayHand initial={overlay.setup} level={overlay.level} coached={overlay.coached} resume={overlay.resume} onExit={() => { setOverlay(null); setPage('home'); }} />
         </GameMode>
       );
     if (overlay?.type === 'room')
       return (
-        <GameMode dark>
-          <Suspense fallback={<View style={{ flex: 1, backgroundColor: dark.bg }} />}>
+        <GameMode dark={c.dark} light={!c.dark}>
+          <Suspense fallback={<View style={{ flex: 1, backgroundColor: c.bg }} />}>
             <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} appTheme={c} onExit={() => setOverlay(null)} />
           </Suspense>
         </GameMode>
@@ -175,7 +175,7 @@ function Main() {
   // every screen change fades in, so moving around never snaps or blinks
   if (screen)
     return (
-      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: overlay!.type === 'play' || overlay!.type === 'room' ? dark.bg : c.bg }}>
+      <FadeIn key={overlay!.type} style={{ flex: 1, backgroundColor: c.bg }}>
         {screen}
       </FadeIn>
     );
