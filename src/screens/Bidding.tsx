@@ -12,12 +12,11 @@ import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
 import { FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
-import { GameControls } from '../ui/GameControls';
+import { GameControls, RedealButton } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, onFill, onFillInk, radius, size, softFill, space, useTheme } from '../ui/theme';
 import { Felt } from '../ui/Felt';
-import { IconRepeat } from '../ui/icons';
 import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
 import { auctionOver, contractOf, meaningOf, robotCall, seatAt, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
@@ -185,17 +184,7 @@ export function Bidding({
           </View>
         </View>
         <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }}>
-          {onRedeal ? (
-            <Pressable
-              onPress={onRedeal}
-              accessibilityRole="button"
-              accessibilityLabel={t('bid.redeal')}
-              style={({ pressed }) => ({ height: 44, minWidth: 44, maxWidth: '100%', borderRadius: radius.chip, backgroundColor: softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: narrow ? 0 : 14, opacity: pressed ? 0.8 : 1 })}
-            >
-              <IconRepeat color={c.ink} size={20} />
-              {narrow ? null : <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('bid.redeal')}</Text>}
-            </Pressable>
-          ) : null}
+          {onRedeal ? <RedealButton onPress={onRedeal} label={!narrow} /> : null}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <GameControls />
@@ -300,7 +289,7 @@ export function Bidding({
               </View>
               <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
                 <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
-                  <BidBox large={!tight} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
+                  <BidBox confirmPass large={!tight} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} onBid={call} glow={showHint ? hint!.call : undefined} />
                 </View>
               </Brackets>
               </View>

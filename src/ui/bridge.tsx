@@ -1,5 +1,5 @@
 /** Bridge visuals: playing cards, hands, the auction and the bidding box. All styling from theme tokens. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import { font, onFill, onFillInk, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
@@ -170,7 +170,8 @@ function auctionState(a?: AuctionDisplay) {
 }
 
 /** Bidding box: pick a level, then a strain. `glow` marks the right call when guiding. */
-export function BidBox({ auction, onBid, result, glow, large }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean }) {
+/** `confirmPass`: at the table Pass takes two taps (the first arms it, the second passes), so a stray touch never throws a hand away. */
+export function BidBox({ auction, onBid, result, glow, large, confirmPass }: { auction?: AuctionDisplay; onBid: (call: string) => void; result?: { picked: string; answer: string }; glow?: string; large?: boolean; confirmPass?: boolean }) {
   const c = useTheme();
   const st = auctionState(auction);
   const minLevel = Math.max(1, Math.floor((st.last + 1) / 5) + 1);
@@ -178,6 +179,13 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
   const [picked, setLevel] = useState(Math.min(glowLevel ?? minLevel, 7));
   // once the bidding has gone past the chosen level, the next level up is chosen for you
   const level = Math.min(Math.max(picked, minLevel), 7);
+  // Pass waits for a second tap; it stands down by itself after a few seconds, or when anything else is touched
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(timer);
+  }, [armed]);
   const ringFor = (call: string) => (result ? (call === result.answer ? c.good : call === result.picked ? c.bad : undefined) : glow === call ? c.accent : undefined);
   const key = (call: string, label: React.ReactNode, enabled: boolean, extra?: object) => {
     const ring = ringFor(call);
@@ -186,9 +194,13 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
         key={call}
         testID={`call-${call}`}
         disabled={!enabled || !!result}
-        onPress={() => onBid(call)}
+        onPress={() => {
+          if (call === 'P' && confirmPass && !armed) return setArmed(true);
+          setArmed(false);
+          onBid(call);
+        }}
         accessibilityRole="button"
-        accessibilityLabel={call === 'P' ? t('call.pass') : call === 'X' ? t('call.doubleSpoken') : call === 'XX' ? t('call.redoubleSpoken') : callText(call)}
+        accessibilityLabel={call === 'P' ? (armed ? t('call.passAgain') : t('call.pass')) : call === 'X' ? t('call.doubleSpoken') : call === 'XX' ? t('call.redoubleSpoken') : callText(call)}
         style={[{ flex: 1, backgroundColor: c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? c.line }, extra]}
       >
         {label}
@@ -199,7 +211,7 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[1, 2, 3, 4, 5, 6, 7].map((l) => (
-          <Pressable key={l} testID={`bid-level-${l}`} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
+          <Pressable key={l} testID={`bid-level-${l}`} onPress={() => { setArmed(false); setLevel(l); }} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
             <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.small, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
           </Pressable>
         ))}
@@ -217,7 +229,7 @@ export function BidBox({ auction, onBid, result, glow, large }: { auction?: Auct
         )}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.pass')}</Text>, true, { flex: 2 })}
+        {key('P', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: armed ? c.onPrimary : c.ink }}>{armed ? t('call.passAgain') : t('call.pass')}</Text>, true, armed ? { flex: 2, backgroundColor: c.primary, borderColor: c.primary } : { flex: 2 })}
         {key('X', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.double')}</Text>, st.canDouble)}
         {key('XX', <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.body - 1, color: c.ink }}>{t('call.redouble')}</Text>, st.canRedouble)}
       </View>

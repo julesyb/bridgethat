@@ -20,7 +20,7 @@ export interface HeaderChip {
 }
 
 /** `column`: the details stacked in a panel beside the table (tablets, desktops, phones held sideways). */
-export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = t('common.home'), right, column, below }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode; column?: boolean; below?: ReactNode }) {
+export function TableHeader({ level, strain, doubled = 0, by, chips, score, onExit, exitLabel = t('common.home'), right, beside, column, below }: { level: number; strain: Strain; doubled?: 0 | 1 | 2; by: string; chips: HeaderChip[]; score?: { we: number; they: number }; onExit: () => void; exitLabel?: string; right?: ReactNode; /** a button that sits next to Home (Redeal), so the right side keeps its two */ beside?: ReactNode; column?: boolean; below?: ReactNode }) {
   // "by you", not "by You": the seat name for the player is a label, not a word inside a sentence
   const byText = by === t('seat.you') ? t('bid.byYou') : t('bid.by', { seat: by });
   const c = useTheme();
@@ -29,8 +29,14 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   const tight = height < 700;
   const contractSize = column ? Math.round(size.display * 1.9) : short ? 22 : tight ? 26 : big ? 40 : 30;
 
-  const close = (
-    <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420} />
+  const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420} />;
+  const close = beside ? (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {home}
+      {beside}
+    </View>
+  ) : (
+    home
   );
   const contractText = (
     <Text style={{ fontFamily: font.display, fontSize: contractSize, lineHeight: contractSize * 1.14, color: c.ink }}>
@@ -97,7 +103,8 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   return (
     <View style={{ paddingTop: insets.top + (tight ? 2 : 6), paddingHorizontal: 12, paddingBottom: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: 70, alignItems: 'flex-start' }}>{close}</View>
+        {/* the buttons run wider than this slot, so they sit above the centred contract and stay tappable */}
+        <View style={{ width: 70, alignItems: 'flex-start', zIndex: 1 }}>{close}</View>
         <View style={{ flex: 1, alignItems: 'center' }}>{contract}</View>
         <View style={{ width: 70, alignItems: 'flex-end' }}>{right}</View>
       </View>

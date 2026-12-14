@@ -10,7 +10,7 @@ import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
 import { TableFrame } from '../ui/Felt';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
-import { GameControls } from '../ui/GameControls';
+import { GameControls, RedealButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
 import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
@@ -107,6 +107,8 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const resumed = game.id === 0 ? resume : undefined;
   // leaving a game against the computer asks first: keep it for later, end it, or stay
   const [leaving, setLeaving] = useState(false);
+  // a redeal in the middle of the play asks first: there are tricks on the table to lose
+  const [redealing, setRedealing] = useState(false);
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
@@ -114,7 +116,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={exit} onRestart={restart} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal ? () => setRedealing(true) : undefined} />
     </FadeIn>
   );
   return (
@@ -128,6 +130,15 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
             onExit();
           }}
           onStay={() => setLeaving(false)}
+        />
+      ) : null}
+      {redealing ? (
+        <RedealCard
+          onRedeal={() => {
+            setRedealing(false);
+            redeal();
+          }}
+          onStay={() => setRedealing(false)}
         />
       ) : null}
     </View>
@@ -150,7 +161,22 @@ function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () =>
   );
 }
 
-function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, declarerTricks: number) => void; onExit: () => void; onRestart: () => void }) {
+/** Asked when you redeal in the middle of the play. */
+function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => void }) {
+  const c = useTheme();
+  return (
+    <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
+      <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
+        <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('play.redealTitle')}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4, marginBottom: 8 }}>{t('play.redealSub')}</Text>
+        <Btn title={t('bid.redeal')} onPress={onRedeal} />
+        <Btn title={t('play.keepPlaying')} kind="ghost" onPress={onStay} />
+      </View>
+    </FadeIn>
+  );
+}
+
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, onExit, onRestart, onRedeal }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, declarerTricks: number) => void; onExit: () => void; onRestart: () => void; onRedeal?: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
@@ -278,6 +304,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
           : []),
       ]}
       right={<GameControls />}
+      beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
       below={showCounts ? <CountStrip count={count} column={column} /> : null}
     />
   );

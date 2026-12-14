@@ -5,7 +5,7 @@
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useLayout } from './layout';
 import { font, onFill, onFillInk, radius, size, softFill, useTheme } from './theme';
-import { IconBulb, IconSound } from './icons';
+import { IconBulb, IconRepeat, IconSound } from './icons';
 import { useProgress } from '../progress';
 import { cue } from './feedback';
 import { t } from '../i18n';
@@ -44,5 +44,23 @@ export function GameControls() {
         <IconSound color={c.ink} off={!p.sounds} />
       </Pressable>
     </View>
+  );
+}
+
+/** Settings > Allow redeal: throw the hand in for a new one. `label` shows the word beside the icon where there is room. */
+export function RedealButton({ onPress, label }: { onPress: () => void; label?: boolean }) {
+  const c = useTheme();
+  const { big } = useLayout();
+  const d = big ? 52 : 44;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('bid.redeal')}
+      style={({ pressed }) => ({ height: d, minWidth: d, maxWidth: '100%', borderRadius: radius.chip, backgroundColor: softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: label ? 14 : 0, opacity: pressed ? 0.8 : 1 })}
+    >
+      <IconRepeat color={c.ink} size={20} />
+      {label ? <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('bid.redeal')}</Text> : null}
+    </Pressable>
   );
 }
