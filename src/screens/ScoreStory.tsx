@@ -16,6 +16,7 @@ import type { PlayState } from '../engine/play';
 import type { PlaySetup } from '../engine/setup';
 import { bestTotal, seatsOf, studyHand, type HandStudy, type ScoreChange } from '../engine/handStudy';
 import { bestContract, STRAINS, studyContracts, type ContractStudy } from '../engine/contracts';
+import { guideFor, tierOf, TIERS } from '../engine/guideline';
 import { signed } from '../ui/ScoreCard';
 import { cardText, seatName, strainText, t } from '../i18n';
 
@@ -119,7 +120,8 @@ export function ScoreStory({
   const doubledPts = !ours && typeof mineTricks === 'number' && mineTricks < need && !setup.doubled ? pointsFor(mineTricks, { doubled: 1 }) : null;
   const options = [top?.points, doubledPts].filter((x): x is number => typeof x === 'number');
   const bidCost = options.length && mineBest !== null ? Math.max(0, Math.max(...options) - mineBest) : 0;
-  const bidding = (() => {
+  // what seeing all four hands says about the contract
+  const seen = (() => {
     if (!contracts || !contracts.done) return t('pts.bidWorking');
     const yours = contractText(setup.level, setup.strain);
     const mine = mineBest === null ? '?' : signed(mineBest);
@@ -128,9 +130,24 @@ export function ScoreStory({
       if (sameContract || !bidCost) return t('pts.bidBest', { contract: yours });
       return t('pts.bidOther', { contract: contractText(top.level, top.strain), pts: signed(top.points), yours, mine });
     }
-    if (!bidCost) return t(top ? 'pts.bidDefend' : 'pts.bidTheirs', { theirs: yours, contract: top ? contractText(top.level, top.strain) : '' });
+    if (!bidCost) return t('pts.bidDefend', { theirs: yours });
     if (doubledPts !== null && doubledPts >= (top?.points ?? -Infinity)) return t('pts.bidDouble', { theirs: yours, pts: signed(doubledPts), mine });
-    return t('pts.bidOver', { contract: contractText(top!.level, top!.strain), pts: signed(top!.points), theirs: yours, mine });
+    return t('pts.bidOver', { contract: contractText(top!.level, top!.strain), pts: signed(top!.points), mine });
+  })();
+  // the taught guideline: your side's points and trump fit, what they call for, and how the contract compares
+  const guide = useMemo(() => guideFor(setup.deal, you), [setup, you]);
+  const bidRows: [string, string][] = (() => {
+    const yours = contractText(setup.level, setup.strain);
+    const side = guide.fit ? t('guide.sideFit', { points: guide.points, cards: guide.fit.cards, suit: SUIT_SYMBOL[guide.fit.suit] }) : t('guide.sideNoFit', { points: guide.points });
+    const rule = guide.contract ? t(`guide.${guide.tier}`, { contract: contractText(guide.contract.level, guide.contract.strain) }) : t('guide.none');
+    const gap = TIERS.indexOf(tierOf(setup.level, setup.strain)) - TIERS.indexOf(guide.tier);
+    const verdict = ours ? t(gap === 0 ? 'guide.right' : gap < 0 ? 'guide.low' : 'guide.high', { contract: yours }) : t(guide.tier === 'none' ? 'guide.passRight' : 'guide.shouldBid', { contract: yours });
+    return [
+      [t('guide.side'), side],
+      [t('guide.rule'), rule],
+      [t(ours ? 'guide.youBid' : 'guide.theyBid'), verdict],
+      [t('guide.seen'), seen],
+    ];
   })();
 
   const label = (text: string) => (
@@ -226,7 +243,18 @@ export function ScoreStory({
         {/* the hand in the order it happened: first the bidding, then the play */}
         {label(t('pts.bidding'))}
         {setup.auction ? <AuctionView written a={setup.auction} you={you} /> : null}
-        <View style={{ ...box, padding: 16, gap: 12 }}>
+        <View style={{ ...box, padding: 16, gap: 14 }}>
+          {/* the same four rows every time: what your side held, what the guideline says, what was bid, what the cards really make */}
+          <View style={{ gap: 10 }}>
+            {bidRows.map(([k, v], i) => (
+              <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
+                <Text style={{ width: 96, fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.4 }}>{k}</Text>
+                <View style={{ flex: 1 }}>
+                  <Rich text={v} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} />
+                </View>
+              </View>
+            ))}
+          </View>
             <View>
               <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginBottom: 8 }}>{t('pts.makes')}</Text>
               <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -243,7 +271,6 @@ export function ScoreStory({
                 })}
               </View>
             </View>
-          <Rich text={bidding} style={{ lineHeight: size.body * 1.4 }} />
           {bidCost ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.bad }}>{t('pts.bidCost', { n: bidCost })}</Text> : null}
         </View>
 
