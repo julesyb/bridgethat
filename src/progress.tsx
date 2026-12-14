@@ -62,6 +62,8 @@ export interface Progress {
   game?: 'chicago' | 'single';
   /** against the computer: a Redeal button during the bidding swaps the hand for a new one (off unless turned on) */
   redeal?: boolean;
+  /** TRIAL: which look the Your turn and Pass line has on the bidding screen (1 to 6) */
+  passTrial?: number;
   /** seed for your generated avatar ('' until you choose one) */
   avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */

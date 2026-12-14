@@ -128,6 +128,11 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           <Seg options={LANGS.map((l) => ({ label: l.label, value: l.id as Lang }))} value={p.lang ?? getLang()} onChange={(v) => set('lang', v)} />
         </Block>
         <Divider />
+        {/* TRIAL, English only: try each look, then the winner stays and this row goes */}
+        <Block label="Your turn and Pass (trial)" sub="1: as now. 2: bigger. 3: together in the middle. 4: Pass in the secondary colour. 5: inside the brackets with the bids. 6: Your turn in green, Pass as a small pill.">
+          <Seg options={[1, 2, 3, 4, 5, 6].map((v) => ({ label: String(v), value: v }))} value={p.passTrial ?? 1} onChange={(v) => set('passTrial', v)} />
+        </Block>
+        <Divider />
         <Toggle label={t('you.redeal')} sub={t('you.redealSub')} value={!!p.redeal} onChange={(v) => set('redeal', v)} />
         <Divider />
         <Block label={t('you.system')} sub={t('you.systemSub')}>
