@@ -98,7 +98,7 @@ export function Bidding({
   onChange?: (a: Auction) => void;
   /** live room: who sits in each seat (a friend's name, or Computer) */
   who?: Partial<Record<Seat, string>>;
-  /** against the computer, with Allow redeal on: throw this hand in and deal the same board again */
+  /** against the computer, with Allow redeal on: throw this hand in for a new one */
   onRedeal?: () => void;
   /** against the computer, with Allow undo on: a button takes back your last call (and the robots' calls after it) */
   allowUndo?: boolean;

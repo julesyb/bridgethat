@@ -115,7 +115,7 @@ export const en = {
   'you.undoSub': 'Against the computer, take back your last call or card.',
   'play.undo': 'Undo',
   'play.redealTitle': 'Redeal this hand?',
-  'play.redealSub': 'The cards go back and the same board is dealt again. Nothing is scored.',
+  'play.redealSub': 'The cards go back and you get a new hand. Nothing is scored.',
   'bid.redeal': 'Redeal',
   'score.title': 'Score sheet',
   'score.total': 'Total',

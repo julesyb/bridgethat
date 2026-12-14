@@ -113,7 +113,7 @@ export const fr: Partial<Record<Key, string>> = {
   'you.undoSub': 'Contre l’ordinateur, reprenez votre dernière enchère ou votre dernière carte.',
   'play.undo': 'Annuler',
   'play.redealTitle': 'Redonner cette main ?',
-  'play.redealSub': 'Les cartes sont reprises et la même donne est redistribuée. Rien n’est marqué.',
+  'play.redealSub': 'Les cartes sont reprises et vous recevez une nouvelle main. Rien n’est marqué.',
   'bid.redeal': 'Redonner',
   'score.title': 'Feuille de marque',
   'score.total': 'Total',

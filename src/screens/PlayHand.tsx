@@ -148,8 +148,18 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
   const keepPlay = (st: PlayState) => keep && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
   const restart = () => next();
-  /** Settings > Allow redeal: throw the hand in during the bidding and deal the same board again (same dealer and vulnerability, nothing scored) */
-  const redeal = () => setGame((g) => ({ id: g.id + 1, setup: null, fresh: { ...g.fresh!, deal: dealHands(Math.random) } }));
+  /**
+   * Settings > Allow redeal, against the computer only: throw the hand in and get a new one, nothing scored.
+   * One board: a whole new hand, so the board moves on and with it the dealer and who is vulnerable.
+   * Chicago: the deal keeps its place in the round (its dealer and vulnerability are fixed), with new cards.
+   */
+  const redeal = () => {
+    const old = game.fresh!;
+    const fresh = mode === 'chicago' ? { ...old, deal: dealHands(Math.random) } : freshDeal((old.board % 16) + 1);
+    setGame((g) => ({ id: g.id + 1, setup: null, fresh }));
+    // the hand kept for later is the new one, so coming back does not bring the old cards with it
+    if (keep) saveHand({ level, session: sessionNow.current, fresh });
+  };
   // the saved auction or play belongs to the first deal only
   const resumed = game.id === 0 ? resume : undefined;
   // leaving a game against the computer asks first: keep it for later, end it, or stay
