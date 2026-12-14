@@ -130,7 +130,7 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
         <Divider />
         <Toggle label={t('you.redeal')} sub={t('you.redealSub')} value={p.redeal !== false} onChange={(v) => set('redeal', v)} />
         <Divider />
-        <Toggle label={t('you.undo')} sub={t('you.undoSub')} value={!!p.undo} onChange={(v) => set('undo', v)} />
+        <Toggle label={t('you.undo')} sub={t('you.undoSub')} value={p.undo !== false} onChange={(v) => set('undo', v)} />
         <Divider />
         <Block label={t('you.system')} sub={t('you.systemSub')}>
           <Seg options={[{ label: t('you.standardAmerican'), value: 'standard' as Progress['system'] }, { label: 'Acol', value: 'acol' as Progress['system'] }]} value={p.system} onChange={(v) => set('system', v)} />

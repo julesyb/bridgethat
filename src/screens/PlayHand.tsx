@@ -155,7 +155,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
    */
   const redeal = () => {
     const old = game.fresh!;
-    const fresh = mode === 'chicago' ? { ...old, deal: dealHands(Math.random) } : freshDeal((old.board % 16) + 1);
+    const fresh = { ...old, deal: dealHands(Math.random) };
     setGame((g) => ({ id: g.id + 1, setup: null, fresh }));
     // the hand kept for later is the new one, so coming back does not bring the old cards with it
     if (keep) saveHand({ level, session: sessionNow.current, fresh });
@@ -169,11 +169,11 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
-      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal !== false ? redeal : undefined} allowUndo={!!p.undo} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal !== false ? redeal : undefined} allowUndo={p.undo !== false} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal !== false ? () => setRedealing(true) : undefined} allowUndo={bidFirst && !!p.undo} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal !== false ? () => setRedealing(true) : undefined} allowUndo={bidFirst && p.undo !== false} />
     </FadeIn>
   );
   return (
