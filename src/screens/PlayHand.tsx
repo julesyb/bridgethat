@@ -288,12 +288,17 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const myTurn = phase === 'play' && !pause && !!controller(st.turn) && !over;
   const legal = useMemo(() => (myTurn ? legalCards(st.hands[st.turn], st.trick) : []), [myTurn, st]);
   const isLegal = (cd: C) => legal.some((l) => sameCard(l, cd));
+  // one card per position: a second press landing before the screen has caught up is dropped
+  const pressedAt = useRef<PlayState | null>(null);
+  // cleared once the position moves on, so an undo back to the same position can be played again
+  useEffect(() => { pressedAt.current = null; }, [st]);
   const play = (seat: Seat, card: C) => {
-    if (!myTurn || seat !== st.turn || !isLegal(card)) return;
+    if (!myTurn || seat !== st.turn || !isLegal(card) || pressedAt.current === st) return;
+    pressedAt.current = st;
     cue('card', p);
     if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
     setUndoable((u) => [...u, st]);
-    setSt((s) => playCard(s, card));
+    setSt((s) => (s === st ? playCard(s, card) : s));
   };
 
   /** the table as it was before each card you played this sitting, newest last: Undo goes back one (and takes the robots' cards after it too) */
