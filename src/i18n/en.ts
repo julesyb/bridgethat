@@ -129,6 +129,8 @@ export const en = {
   'play.redealSub': 'The cards go back and you get a new hand. Nothing is scored.',
   'bid.redeal': 'Redeal',
   'score.title': 'Score sheet',
+  'score.honors': 'Honors',
+  'score.rubberBonus': 'Rubber bonus',
   'score.total': 'Total',
   'score.we': 'Us',
   'score.they': 'Them',

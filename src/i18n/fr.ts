@@ -127,6 +127,8 @@ export const fr: Partial<Record<Key, string>> = {
   'play.redealSub': 'Les cartes sont reprises et vous recevez une nouvelle main. Rien n’est marqué.',
   'bid.redeal': 'Redonner',
   'score.title': 'Feuille de marque',
+  'score.honors': 'Honneurs',
+  'score.rubberBonus': 'Prime de robre',
   'score.total': 'Total',
   'score.we': 'Nous',
   'score.they': 'Eux',

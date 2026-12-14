@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 /**
  * The deals of a sitting as a paper score pad, the kind kept by hand at the table: ruled lines, printed
  * Us and Them columns, and each deal written in by hand (3NT by you =, 4♠ by W −1: the others by their compass letter, as a pad has it) with its points
@@ -45,9 +46,16 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
         {rows.map((r, i) => {
           const k = r.contract;
           const red = !!k && k.strain !== 'NT' && isRed(k.strain);
+          // honors and the rubber bonus are written on lines of their own, as on a paper pad
+          const extras: { label: string; we: number; they: number }[] = [];
+          if (r.honors) extras.push({ label: t('score.honors'), we: r.honors.side === 'NS' ? r.honors.points : 0, they: r.honors.side === 'EW' ? r.honors.points : 0 });
+          if (r.bonus) { const ours = k?.declarer === 'N' || k?.declarer === 'S'; extras.push({ label: t('score.rubberBonus'), we: ours ? r.bonus : 0, they: ours ? 0 : r.bonus }); }
+          const we = r.we - extras.reduce((n, x) => n + x.we, 0);
+          const they = r.they - extras.reduce((n, x) => n + x.they, 0);
           const pts = r.we - r.they;
           return (
-            <View key={i} accessible accessibilityLabel={`${chicago ? i + 1 : r.board}. ${k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })} ${resultText(r.result)}` : t('bid.passedOut')}. ${signed(pts)}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: i ? 1 : 0, borderTopColor: RULE }}>
+            <Fragment key={i}>
+            <View accessible accessibilityLabel={`${chicago ? i + 1 : r.board}. ${k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })} ${resultText(r.result)}` : t('bid.passedOut')}. ${signed(pts)}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: i ? 1 : 0, borderTopColor: RULE }}>
               <Text style={[printed, { width: numW, textAlign: 'center', letterSpacing: 0 }]}>{chicago ? i + 1 : r.board}</Text>
               <Text numberOfLines={1} style={[written, lean(i), { flex: 1 }]}>
                 {k ? (
@@ -60,9 +68,18 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
                   t('bid.passedOut')
                 )}
               </Text>
-              <View style={col}>{points(r.we, i)}</View>
-              <View style={col}>{points(r.they, i + 2)}</View>
+              <View style={col}>{points(we, i)}</View>
+              <View style={col}>{points(they, i + 2)}</View>
             </View>
+            {extras.map((x, j) => (
+              <View key={j} accessible accessibilityLabel={`${x.label}: ${x.we || x.they}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: 1, borderTopColor: RULE }}>
+                <View style={{ width: numW }} />
+                <Text numberOfLines={1} style={[written, lean(i + j + 1), { flex: 1 }]}>{x.label}</Text>
+                <View style={col}>{points(x.we, i + j + 1)}</View>
+                <View style={col}>{points(x.they, i + j + 3)}</View>
+              </View>
+            ))}
+            </Fragment>
           );
         })}
         {/* deals still to play: the number and who is vulnerable, as the pad prints them */}

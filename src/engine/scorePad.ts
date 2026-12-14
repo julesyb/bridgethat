@@ -19,6 +19,8 @@ export interface ScoreRow {
   vul?: Vul;
   /** rubber: honors held on this deal, already inside we or they */
   honors?: Honors;
+  /** rubber: the bonus for winning the rubber on this deal, already inside we or they */
+  bonus?: number;
   /** points for your side (we minus they) had everyone played perfectly from trick 3, all four hands seen; set once solved */
   best?: number;
 }
@@ -63,6 +65,7 @@ export function addPlayed(s: Session, board: number, c: { level: number; strain:
     we: Math.max(0, ns) + (honors?.side === 'NS' ? honors.points : 0),
     they: Math.max(0, -ns) + (honors?.side === 'EW' ? honors.points : 0),
     ...(honors ? { honors } : {}),
+    ...(rubber?.bonus ? { bonus: rubber.bonus } : {}),
     ...(chicago ? { vul: chicagoDeal(k).vul } : rub ? { vul: rubberVul(rub.games) } : {}),
   };
   return { ...s, we: s.we + row.we, they: s.they + row.they, hands: s.hands + 1, rows: [...(s.rows ?? []), row], ...(chicago ? { parts: chicago.parts } : rubber ? rubber.state : {}) };
