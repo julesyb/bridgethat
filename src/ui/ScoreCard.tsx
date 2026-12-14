@@ -66,7 +66,7 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
               <View style={col}>{points(r.we, i)}</View>
               <View style={col}>{points(r.they, i + 2)}</View>
               {showBest ? (
-                <View style={col}>{r.best === undefined ? null : <Text style={[written, lean(i + 3), { fontSize: hand - 3, color: r.best !== pts ? PEN_RED : PRINT, fontVariant: ['tabular-nums'] }]}>{signed(r.best)}</Text>}</View>
+                <View style={col}>{r.best === undefined ? null : <Text style={[written, lean(i + 3), { fontSize: hand - 3, color: pts < r.best ? PEN_RED : PRINT, fontVariant: ['tabular-nums'] }]}>{signed(r.best)}</Text>}</View>
               ) : null}
             </View>
           );
@@ -91,6 +91,7 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
           {showBest ? <View style={col} /> : null}
         </View>
       ) : null}
+      {showBest ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: PRINT, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: RULE }}>{t('pts.parNote')}</Text> : null}
     </View>
   );
 }
