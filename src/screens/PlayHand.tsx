@@ -425,13 +425,15 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
                 <Text style={{ fontFamily: font.medium, fontSize: size.small, color: '#3A3F45', marginTop: 2 }}>{t('play.tricksOf', { n: st.declarerTricks, need })}</Text>
               </Pressable>
             ) : (
-            <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.tableInk, opacity: 0.9, textAlign: 'center', maxWidth: 300, paddingHorizontal: 16 }}>
-              {phase === 'play' && !dummyDown && dummy !== viewer
-                ? st.turn === viewer
-                  ? t('play.youLead', { dummy: nameOf(dummy) })
-                  : t('play.theyLead', { seat: nameOf(st.turn), dummy: nameOf(dummy) })
-                : ''}
-            </Text>
+            phase === 'play' && !dummyDown && dummy !== viewer ? (
+              // before the opening lead: who leads, in the display face, and a quiet line about dummy under it
+              <View style={{ alignItems: 'center', paddingHorizontal: 16 }}>
+                <Text style={{ fontFamily: font.display, fontSize: size.heading + 2, color: c.tableInk, textAlign: 'center' }}>
+                  {st.turn === viewer ? t('play.youLead') : t('play.theyLead', { seat: nameOf(st.turn) })}
+                </Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.tableInk, opacity: 0.75, textAlign: 'center', marginTop: 4 }}>{t('play.dummyNext', { dummy: nameOf(dummy) })}</Text>
+              </View>
+            ) : null
             )
           }
         />
