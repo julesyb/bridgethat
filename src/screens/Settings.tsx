@@ -129,8 +129,8 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
         </Block>
         <Divider />
         {/* TRIAL, English only: try each Pass button, then the winner stays and this row goes */}
-        <Block label="Pass button (trial)" sub="Wide: as before. Small: a third of the row. Right: small, at the far end. Top: above the bids, away from your cards. Hold: press and hold to pass. Apart: the bids in one group, Pass alone underneath.">
-          <Seg options={(['wide', 'small', 'right', 'top', 'hold', 'apart'] as const).map((v) => ({ label: v[0].toUpperCase() + v.slice(1), value: v as NonNullable<Progress['passStyle']> }))} value={p.passStyle ?? 'wide'} onChange={(v) => set('passStyle', v)} />
+        <Block label="Pass button (trial)" sub="Wide: as before. Small: a third of the row. Right: small, at the far end. Top: above the bids, away from your cards. Hold: press and hold to pass. Apart: the bids in one group, Pass alone underneath. Under: Pass sits under the auction, out of the bid box.">
+          <Seg options={(['wide', 'small', 'right', 'top', 'hold', 'apart', 'under'] as const).map((v) => ({ label: v[0].toUpperCase() + v.slice(1), value: v as NonNullable<Progress['passStyle']> }))} value={p.passStyle ?? 'wide'} onChange={(v) => set('passStyle', v)} />
         </Block>
         <Divider />
         <Toggle label={t('you.redeal')} sub={t('you.redealSub')} value={!!p.redeal} onChange={(v) => set('redeal', v)} />

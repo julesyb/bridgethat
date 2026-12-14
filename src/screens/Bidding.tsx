@@ -202,6 +202,19 @@ export function Bidding({
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             <AuctionView large dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+            {/* TRIAL 'under': Pass lives here, under the auction, well away from the bids */}
+            {p.passStyle === 'under' && !over && humans.length ? (
+              <Pressable
+                testID="call-P"
+                onPress={() => call('P')}
+                disabled={!myTurn}
+                accessibilityRole="button"
+                accessibilityLabel={t('call.pass')}
+                style={({ pressed }) => ({ alignSelf: 'center', width: '60%', paddingVertical: tight || compact ? 11 : 14, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1 })}
+              >
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body + 1, color: c.ink }}>{t('call.pass')}</Text>
+              </Pressable>
+            ) : null}
             {!live && picked !== null && picked < a.calls.length ? (
               <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
