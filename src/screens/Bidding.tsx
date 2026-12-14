@@ -12,7 +12,7 @@ import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
 import { FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
-import { GameControls, RedealButton } from '../ui/GameControls';
+import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, onFill, onFillInk, radius, size, softFill, space, useTheme } from '../ui/theme';
@@ -76,6 +76,7 @@ export function Bidding({
   onChange,
   who,
   onRedeal,
+  allowUndo,
 }: {
   fresh: FreshDeal;
   onExit: () => void;
@@ -99,6 +100,8 @@ export function Bidding({
   who?: Partial<Record<Seat, string>>;
   /** against the computer, with Allow redeal on: throw this hand in and deal the same board again */
   onRedeal?: () => void;
+  /** against the computer, with Allow undo on: a button takes back your last call (and the robots' calls after it) */
+  allowUndo?: boolean;
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -146,6 +149,15 @@ export function Bidding({
     cue('card', p);
     if (onCall) onCall(x);
     else setA((cur) => ({ ...cur, calls: [...cur.calls, x] }));
+  };
+
+  // undo: back to just before your last call, which also takes back whatever the robots called after it
+  const undoOn = !!allowUndo && !live;
+  const myLast = undoOn ? a.calls.reduce((last, _, i) => (seatAt(a, i) === 'S' ? i : last), -1) : -1;
+  const undo = () => {
+    if (myLast < 0) return;
+    setPicked(null);
+    setA((cur) => ({ ...cur, calls: cur.calls.slice(0, myLast) }));
   };
 
   const v = vulOf(fresh);
@@ -237,7 +249,11 @@ export function Bidding({
           </View>
         </View>
         <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }}>
-          {onRedeal ? <RedealButton onPress={onRedeal} label={!narrow} /> : null}
+          <View style={{ flexDirection: 'row', gap: 8, maxWidth: '100%' }}>
+            {/* with both buttons there is room for the words only on a wide screen */}
+            {onRedeal ? <RedealButton onPress={onRedeal} label={!narrow && !(undoOn && width < 520)} /> : null}
+            {undoOn ? <UndoButton onPress={undo} disabled={myLast < 0} label={!narrow && !(onRedeal && width < 520)} /> : null}
+          </View>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <GameControls />

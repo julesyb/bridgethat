@@ -10,7 +10,7 @@ import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
 import { TableFrame } from '../ui/Felt';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
-import { GameControls, RedealButton } from '../ui/GameControls';
+import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
 import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
@@ -159,11 +159,11 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
-      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal ? redeal : undefined} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal ? redeal : undefined} allowUndo={!!p.undo} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal ? () => setRedealing(true) : undefined} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal ? () => setRedealing(true) : undefined} allowUndo={bidFirst && !!p.undo} />
     </FadeIn>
   );
   return (
@@ -224,7 +224,7 @@ function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => 
   );
 }
 
-function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onRedeal }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; onRedeal?: () => void }) {
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onRedeal, allowUndo }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; onRedeal?: () => void; allowUndo?: boolean }) {
   const c = useTheme();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
@@ -301,7 +301,21 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     if (!myTurn || seat !== st.turn || !isLegal(card)) return;
     cue('card', p);
     if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
+    setUndoable((u) => [...u, st]);
     setSt((s) => playCard(s, card));
+  };
+
+  /** the table as it was before each card you played this sitting, newest last: Undo goes back one (and takes the robots' cards after it too) */
+  const [undoable, setUndoable] = useState<PlayState[]>([]);
+  const undo = () => {
+    const before = undoable[undoable.length - 1];
+    if (!before || phase !== 'play' || over) return;
+    // the review only studies cards that stood
+    const d = decisions.current;
+    if (d.length && d[d.length - 1].before === before) d.pop();
+    setUndoable((u) => u.slice(0, -1));
+    setTipClosedAt(null);
+    setSt(before);
   };
 
   const declarerTurn = !defending && sideOf(st.turn) === 'NS';
@@ -318,6 +332,8 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const viewer: Seat = 'S';
   const showCounts = hints && !defending;
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
+
+  const canUndo = !!allowUndo && phase === 'play' && !over && undoable.length > 0;
 
   // the review keeps the full green board it always had
   if (phase === 'debrief')
@@ -382,7 +398,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
           })}
           bottomInset={8}
           aboveHand={
-            tipShown || claimable ? (
+            tipShown || claimable || canUndo ? (
               <View style={{ width: '100%', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
                 {tipShown ? (
                   <TipBubble
@@ -393,6 +409,12 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
                   />
                 ) : null}
                 {claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: '#FFFFFF' }} /> : null}
+                {/* Undo keeps to the right edge, clear of your name in the middle */}
+                {canUndo ? (
+                  <View style={{ alignSelf: 'flex-end', marginRight: 6, marginTop: 6 }}>
+                    <UndoButton onPress={undo} onFelt />
+                  </View>
+                ) : null}
               </View>
             ) : null
           }

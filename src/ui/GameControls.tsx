@@ -5,7 +5,7 @@
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useLayout } from './layout';
 import { font, onFill, onFillInk, radius, size, softFill, useTheme } from './theme';
-import { IconBulb, IconRepeat, IconSound } from './icons';
+import { IconBulb, IconRepeat, IconSound, IconUndo } from './icons';
 import { useProgress } from '../progress';
 import { cue } from './feedback';
 import { t } from '../i18n';
@@ -61,6 +61,25 @@ export function RedealButton({ onPress, label }: { onPress: () => void; label?: 
     >
       <IconRepeat color={c.ink} size={20} />
       {label ? <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('bid.redeal')}</Text> : null}
+    </Pressable>
+  );
+}
+
+/** Settings > Allow undo: take back your last call or card. Dimmed while there is nothing of yours to take back. */
+export function UndoButton({ onPress, disabled, label, onFelt }: { onPress: () => void; disabled?: boolean; label?: boolean; /** on the green table: a white button, like Claim */ onFelt?: boolean }) {
+  const c = useTheme();
+  const { big } = useLayout();
+  const d = big ? 52 : 44;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={t('play.undo')}
+      style={({ pressed }) => ({ height: d, minWidth: d, maxWidth: '100%', borderRadius: radius.chip, backgroundColor: onFelt ? '#FFFFFF' : softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: label ? 14 : 0, opacity: disabled ? 0.35 : pressed ? 0.8 : 1 })}
+    >
+      <IconUndo color={onFelt ? '#111114' : c.ink} size={20} />
+      {label ? <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('play.undo')}</Text> : null}
     </Pressable>
   );
 }
