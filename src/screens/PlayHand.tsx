@@ -169,11 +169,11 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
-      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal ? redeal : undefined} allowUndo={!!p.undo} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal !== false ? redeal : undefined} allowUndo={!!p.undo} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal ? () => setRedealing(true) : undefined} allowUndo={bidFirst && !!p.undo} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal !== false ? () => setRedealing(true) : undefined} allowUndo={bidFirst && !!p.undo} />
     </FadeIn>
   );
   return (

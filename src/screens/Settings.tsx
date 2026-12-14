@@ -128,7 +128,7 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           <Seg options={LANGS.map((l) => ({ label: l.label, value: l.id as Lang }))} value={p.lang ?? getLang()} onChange={(v) => set('lang', v)} />
         </Block>
         <Divider />
-        <Toggle label={t('you.redeal')} sub={t('you.redealSub')} value={!!p.redeal} onChange={(v) => set('redeal', v)} />
+        <Toggle label={t('you.redeal')} sub={t('you.redealSub')} value={p.redeal !== false} onChange={(v) => set('redeal', v)} />
         <Divider />
         <Toggle label={t('you.undo')} sub={t('you.undoSub')} value={!!p.undo} onChange={(v) => set('undo', v)} />
         <Divider />
