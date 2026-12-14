@@ -27,7 +27,7 @@ export function Tile({ title, sub, chip, art, glow, height, onPress, action, chi
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label ?? (sub ? `${title}. ${sub}` : title)}
-      style={({ pressed }) => ({ borderRadius: TILE_RADIUS, overflow: 'hidden', minHeight: height, backgroundColor: glow ? glow[2] : c.surface, borderWidth: glow ? 0 : 1, borderColor: c.line, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] })}
+      style={({ pressed }) => ({ flexGrow: 1, borderRadius: TILE_RADIUS, overflow: 'hidden', minHeight: height, backgroundColor: glow ? glow[2] : c.surface, borderWidth: glow ? 0 : 1, borderColor: c.line, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] })}
     >
       {glow ? (
         <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">

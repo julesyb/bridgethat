@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Bridge That",
+    "name": "BridgeThat",
     "slug": "bridgethat",
     "scheme": "bridgethat",
     "version": "1.0.0",
@@ -15,7 +15,7 @@
         "applinks:bridgethat.app"
       ],
       "infoPlist": {
-        "CFBundleDisplayName": "Bridge That",
+        "CFBundleDisplayName": "BridgeThat",
         "ITSAppUsesNonExemptEncryption": false
       },
       "privacyManifests": {
@@ -78,8 +78,8 @@
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "name": "Bridge That",
-      "shortName": "Bridge That",
+      "name": "BridgeThat",
+      "shortName": "BridgeThat",
       "description": "Learn bridge one trick at a time. Free forever: no ads, no paywall.",
       "backgroundColor": "#F4EFE6"
     },

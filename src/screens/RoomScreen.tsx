@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
-import { font, radius, size, useTheme } from '../ui/theme';
+import { font, radius, size, useTheme, ThemeContext, type Palette } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { TableFrame } from '../ui/Felt';
@@ -16,11 +16,12 @@ import { shareOrCopy } from '../ui/share';
 import { SITE } from '../site';
 import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
-import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../net/table';
+import { applyCall, applyPlay, controllerOf, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type RoomSetup, type Table } from '../net/table';
+import { Debrief } from './Debrief';
 import { isRed, partnerOf, sideOf, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { t, seatName, strainText } from '../i18n';
 import { auctionOver, contractOf, type Call } from '../engine/auction';
-import { legalCards, isOver } from '../engine/play';
+import { legalCards, isOver, type PlayState } from '../engine/play';
 import { duplicateScore } from '../engine/scoring';
 import { Bidding } from './Bidding';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
@@ -34,8 +35,8 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const RESEND_MS = 4000;
 
 /** `resume`: this device's seat from before a reload or a dropped connection. */
-export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom }) {
-  const c = useTheme();
+export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume, appTheme }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom; appTheme?: Palette }) {
+  const game = useTheme();
   const { p, update } = useProgress();
   const back = resume?.code === code && resume.host === host ? resume : undefined;
   const me = useMemo<Player>(() => ({ id: back?.id ?? newId(), name: name || t(host ? 'room.host' : 'room.guest'), host, joinedAt: back?.joinedAt ?? Date.now(), avatar: p.avatar || undefined, seat: back?.seat }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -45,6 +46,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   // a host coming back carries on with the table it had (as a new session, so every guest takes it)
   const [table, setTable] = useState<Table>(() => (host && back?.table ? { ...back.table, epoch: newId() } : emptyTable(newId())));
   const tableRef = useRef(table);
+  // the waiting room keeps the app's own look; the game itself goes to the dark table
+  const c = table.phase === 'lobby' && appTheme ? appTheme : game;
   // leaving on purpose forgets the seat; a reload or a dropped connection keeps it
   const onExit = () => {
     clearRoom();
@@ -117,6 +120,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
   // a guest whose host has dropped out waits for them, and can see that's what is happening
   const hostHere = people.some((x) => x.host);
   const [hostAway, setHostAway] = useState(false);
+  /** the finished hand being reviewed: kept as it was, so syncs from the table do not restart the study */
+  const [review, setReview] = useState<{ hand: number; setup: RoomSetup; final: PlayState } | null>(null);
   useEffect(() => {
     if (host || hostHere || status !== 'live') return setHostAway(false);
     const id = setTimeout(() => setHostAway(true), 6000);
@@ -288,6 +293,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
       <GameTable
         vignette
         trump={setup.strain}
+        showTrump
         {...tableProps({
           st,
           viewer,
@@ -323,21 +329,27 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume 
           showScore={p.showScore}
           host={host}
           onDeal={start}
+          onReview={() => setReview({ hand: table.hand, setup, final: st })}
         />
+      ) : null}
+      {review && review.hand === table.hand ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 200 }}>
+          <Debrief setup={review.setup} final={review.final} decisions={[]} reviews={[]} you={viewer} onBack={() => setReview(null)} />
+        </View>
       ) : null}
     </RoomTable>
   );
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      {stage()}
-    </View>
+    <ThemeContext.Provider value={c}>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>{stage()}</View>
+    </ThemeContext.Provider>
   );
 }
 
 /** The end of a hand at a live table: a card in the middle of the screen, like the end of a hand against the computer. */
-function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2; vul: boolean }; declarer: Seat; by: string; tricks: number; ours: boolean; showScore: boolean; host: boolean; onDeal: () => void }) {
+function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal, onReview }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2; vul: boolean }; declarer: Seat; by: string; tricks: number; ours: boolean; showScore: boolean; host: boolean; onDeal: () => void; onReview: () => void }) {
   const c = useTheme();
   const need = setup.level + 6;
   const made = tricks >= need;
@@ -379,6 +391,7 @@ function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal
         ) : null}
         <View style={{ padding: 16, paddingTop: 4 }}>
           {host ? <Btn title={t('room.dealAnother')} onPress={onDeal} /> : <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', paddingVertical: 10 }}>{t('room.waitDeal')}</Text>}
+          <Btn kind="ghost" title={t('play.review')} onPress={onReview} style={{ marginTop: 10 }} />
         </View>
       </View>
     </View>

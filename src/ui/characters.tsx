@@ -1,5 +1,5 @@
 /**
- * Bridge That's avatars: 30 playing cards with a fun court character in the middle (kings, queens, jacks and
+ * BridgeThat's avatars: 30 playing cards with a fun court character in the middle (kings, queens, jacks and
  * jesters with personality), small suit pips in the corners, on a single-colour tile. No letters on the cards.
  * Drawn in code, with no outside artwork, so they belong to the app.
  */

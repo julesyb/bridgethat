@@ -44,8 +44,22 @@ class Solver {
   constructor(
     readonly trump: number,
     readonly declSide: number,
-    readonly limit: number,
+    public limit: number,
   ) {}
+
+  /** Put a position on the table. The transposition table is kept: its entries hold for any position with this trump suit and declaring side. */
+  load(pos: DDPosition) {
+    this.m.fill(0);
+    SEATS.forEach((seat, i) => {
+      for (const c of pos.hands[seat]) this.m[i * 4 + suitIndex(c.suit)] |= 1 << (c.rank - 2);
+    });
+    pos.trick.forEach((t, i) => {
+      this.tSeat[i] = SEATS.indexOf(t.seat);
+      this.tSuit[i] = suitIndex(t.card.suit);
+      this.tRank[i] = t.card.rank - 2;
+    });
+    this.tLen = pos.trick.length;
+  }
 
   cardsLeft(seat: number) {
     let n = 0;
@@ -349,15 +363,7 @@ function popcount(x: number) {
 
 function build(pos: DDPosition, limit: number): Solver {
   const s = new Solver(pos.trump ? suitIndex(pos.trump) : -1, sideOf(pos.declarer) === 'NS' ? 0 : 1, limit);
-  SEATS.forEach((seat, i) => {
-    for (const c of pos.hands[seat]) s.m[i * 4 + suitIndex(c.suit)] |= 1 << (c.rank - 2);
-  });
-  pos.trick.forEach((t, i) => {
-    s.tSeat[i] = SEATS.indexOf(t.seat);
-    s.tSuit[i] = suitIndex(t.card.suit);
-    s.tRank[i] = t.card.rank - 2;
-  });
-  s.tLen = pos.trick.length;
+  s.load(pos);
   return s;
 }
 
@@ -381,5 +387,78 @@ export function ddTricks(pos: DDPosition, limit = 3_000_000): number | null {
   } catch (e) {
     if (e instanceof OutOfBudget) return null;
     throw e;
+  }
+}
+
+/**
+ * A solver that can be stopped and picked up again, and that remembers what it learned.
+ *
+ * Work is done in slices of `nodes` positions. A slice that runs out leaves the transposition table holding
+ * everything it finished, so the next slice redoes little. The table is kept between questions too, so the
+ * positions of one hand (same trumps, same declarer) help each other: a whole hand solves far faster in one
+ * solver than position by position.
+ */
+export class DDSession {
+  static MAX_TABLE = 300_000;
+  private solver: Solver;
+  private q: { pos: DDPosition; turn: number; lo: number; hi: number; guess?: number } | null = null;
+
+  constructor(trump: DDPosition['trump'], declarer: DDPosition['declarer']) {
+    this.solver = new Solver(trump ? suitIndex(trump) : -1, sideOf(declarer) === 'NS' ? 0 : 1, 0);
+  }
+
+  /** positions searched so far */
+  get nodes() {
+    return this.solver.nodes;
+  }
+
+  /** shapes in the transposition table */
+  get tableSize() {
+    return this.solver.tt.size;
+  }
+
+  /**
+   * Tricks declarer's side will still take from `pos`, working at most `nodes` positions; undefined when not
+   * finished yet (call again with the same position). `guess`, usually right, is tried first.
+   */
+  tricks(pos: DDPosition, nodes: number, guess?: number): number | undefined {
+    const s = this.solver;
+    if (!this.q || this.q.pos !== pos) {
+      // keep memory in check on a phone: start the table afresh when it grows very large
+      if (s.tt.size > DDSession.MAX_TABLE) s.tt.clear();
+      s.load(pos);
+      const total = Math.max(...SEATS.map((_, i) => s.cardsLeft(i)));
+      this.q = { pos, turn: SEATS.indexOf(pos.turn), lo: 0, hi: total, guess };
+    }
+    const q = this.q;
+    s.limit = s.nodes + nodes;
+    try {
+      while (q.lo < q.hi) {
+        // a good guess first (usually the answer), then the step above it; else halve the range
+        let mid = Math.ceil((q.lo + q.hi) / 2);
+        if (q.guess !== undefined) {
+          if (q.guess > q.lo && q.guess <= q.hi) mid = q.guess;
+          else if (q.guess === q.lo) mid = q.lo + 1;
+          else if (q.guess > q.hi) mid = q.hi;
+        }
+        if (s.search(q.turn, mid - 1, mid) >= mid) q.lo = mid;
+        else q.hi = mid - 1;
+      }
+    } catch (e) {
+      if (!(e instanceof OutOfBudget)) throw e;
+      // the search was cut mid-trick: put the position back as it was
+      s.load(pos);
+      return undefined;
+    }
+    this.q = null;
+    return q.lo;
+  }
+
+  /** Solve to the end, however long it takes. */
+  solve(pos: DDPosition, guess?: number): number {
+    for (;;) {
+      const v = this.tricks(pos, 1e9, guess);
+      if (v !== undefined) return v;
+    }
   }
 }

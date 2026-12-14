@@ -7,7 +7,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Progress as Bar, Rich } from '../ui/kit';
-import { font, radius, size, useTheme } from '../ui/theme';
+import { dark, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
+import { duplicateScore } from '../engine/scoring';
+import { ScoreStory, type PointsFor } from './ScoreStory';
 import { GameTable } from '../ui/GameTable';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { FadeIn } from '../ui/motion';
@@ -25,7 +27,30 @@ export type Review = DecisionReview | null | undefined;
 /**
  * `cache` is owned by the caller, so the coach's work survives leaving and reopening the review.
  */
-export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void }) {
+/**
+ * Opens on the score story (what you scored, what best play would have, and the cards that moved it);
+ * "Step through the tricks" or a tap on a change opens the table, trick by trick.
+ * `pointsFor`: your side's points for a declarer trick total, scored as the score sheet scores it.
+ */
+export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; pointsFor?: PointsFor; you?: Seat; onBack: () => void }) {
+  const { setup, final } = props;
+  const you = props.you ?? 'S';
+  const [view, setView] = useState<{ tricks: boolean; at: number }>({ tricks: false, at: 0 });
+  const defending = sideOf(setup.declarer ?? 'S') !== sideOf(you);
+  // plain duplicate scoring when the caller has no score sheet; another level is scored undoubled
+  const pointsFor: PointsFor =
+    props.pointsFor ??
+    ((n, level) => (defending ? -1 : 1) * duplicateScore({ level: level ?? setup.level, strain: setup.strain, doubled: level === undefined || level === setup.level ? setup.doubled ?? 0 : 0 }, n, setup.vul));
+  if (!view.tricks)
+    return (
+      <ThemeContext.Provider value={dark}>
+        <ScoreStory setup={setup} final={final} you={you} pointsFor={pointsFor} onBack={props.onBack} onSteps={() => setView({ tricks: true, at: 0 })} onTrick={(k) => setView({ tricks: true, at: k })} />
+      </ThemeContext.Provider>
+    );
+  return <TrickByTrick {...props} you={you} start={view.at} onBack={() => setView({ tricks: false, at: 0 })} />;
+}
+
+function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, you }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void; start: number; you: Seat }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { big, landscape, width } = useLayout();
@@ -33,7 +58,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
   const side = landscape && width >= 900;
   const { p } = useProgress();
   const need = tricksNeeded(setup.level);
-  const [trick, setTrick] = useState(0);
+  const [trick, setTrick] = useState(start);
   const [reviews, setReviews] = useState<Review[]>(() => decisions.map((_, i) => cache[i]));
 
   // Study decisions from the end of the hand backwards (endings are quick), one at a time so the screen stays smooth.
@@ -63,7 +88,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
   const noted = [...flagged].sort((a, b) => a - b);
   const made = final.declarerTricks >= need;
   const declarer = setup.declarer ?? 'S';
-  const defending = sideOf(declarer) === 'EW';
+  const defending = sideOf(declarer) !== sideOf(you);
 
   // hands left after this trick, with the trick itself on the table
   const shown = final.tricks[trick];
@@ -74,12 +99,8 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
   }, [trick, final, setup]);
   const notes = mistakes.filter((m) => m.r.trickIndex === trick);
   const pending = reviews.some((r, i) => r === undefined && decisions[i].before.tricks.length === trick);
-  const seats = {
-    N: { name: seatName('N'), avatar: ROBOT_AVATAR.N },
-    E: { name: seatName('E'), avatar: ROBOT_AVATAR.E },
-    S: { name: t('seat.you'), avatar: p.avatar || ROBOT_AVATAR.S },
-    W: { name: seatName('W'), avatar: ROBOT_AVATAR.W },
-  };
+  const seat = (s: Seat) => (s === you ? { name: t('seat.you'), avatar: p.avatar || ROBOT_AVATAR[s] } : { name: seatName(s), avatar: ROBOT_AVATAR[s] });
+  const seats = { N: seat('N'), E: seat('E'), S: seat('S'), W: seat('W') };
   const go = (n: number) => setTrick(Math.max(0, Math.min(12, n)));
   const arrow = (dir: -1 | 1) => {
     const off = dir < 0 ? trick === 0 : trick === 12;
@@ -142,7 +163,7 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
                 </View>
               ))
             ) : (
-              <Rich text={pending ? t('debrief.studyingTrick') : trickSummary(shown)} style={{ lineHeight: size.body * 1.4 }} />
+              <Rich text={pending ? t('debrief.studyingTrick') : trickSummary(shown, you)} style={{ lineHeight: size.body * 1.4 }} />
             )}
           </FadeIn>
 
@@ -178,10 +199,10 @@ export function Debrief({ setup, final, decisions, reviews: cache, onBack }: { s
 /** the coach's notes use **bold** markers; the panel shows plain text */
 
 /** "West led ♦5. You won it with ♦A." */
-function trickSummary(tr: PlayState['tricks'][number]): string {
+function trickSummary(tr: PlayState['tricks'][number], you: Seat = 'S'): string {
   const lead = tr.cards[0];
   const win = tr.cards.find((x) => x.seat === tr.winner)!;
-  const led = lead.seat === 'S' ? t('debrief.youLed', { card: cardText(lead.card) }) : t('debrief.led', { seat: seatName(lead.seat), card: cardText(lead.card) });
-  const won = win.seat === 'S' ? t('debrief.youWonWith', { card: cardText(win.card) }) : t('debrief.wonWith', { seat: seatName(win.seat), card: cardText(win.card) });
+  const led = lead.seat === you ? t('debrief.youLed', { card: cardText(lead.card) }) : t('debrief.led', { seat: seatName(lead.seat), card: cardText(lead.card) });
+  const won = win.seat === you ? t('debrief.youWonWith', { card: cardText(win.card) }) : t('debrief.wonWith', { seat: seatName(win.seat), card: cardText(win.card) });
   return `${led} ${won}`;
 }

@@ -1,6 +1,6 @@
 /**
- * Bridge That style guide, in code. EVERYTHING visual comes from here.
- * Built on the That Apps family system (tokens.css), with dark green as Bridge That's main colour,
+ * BridgeThat style guide, in code. EVERYTHING visual comes from here.
+ * Built on the That Apps family system (tokens.css), with dark green as BridgeThat's main colour,
  * green and red only for right and wrong. The cards carry the colour.
  * Older key names (ink, inkSoft, primary...) are kept so components read the same tokens.
  */

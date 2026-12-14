@@ -24,7 +24,7 @@ function Label({ children }: { children: string }) {
 export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (level: Level) => void; onBack: () => void; saved?: SavedHand | null; onContinue?: () => void }) {
   const c = useTheme();
   const { p, update } = useProgress();
-  const game: Game = p.game ?? 'chicago';
+  const game: Game = p.game ?? 'single';
   const [level, setLevel] = useState<Level>(p.robots ?? 'intermediate');
   const meta = saved ? [t('bid.explainBoard', { n: saved.fresh.board }), saved.level ? t(`level.${saved.level}`) : null].filter(Boolean).join(' · ') : '';
   const deal = () => {
@@ -55,8 +55,8 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (
       <Label>{saved ? t('level.newGame') : t('game.label')}</Label>
       <Seg<Game>
         options={[
-          { label: t('game.chicago'), value: 'chicago' },
           { label: t('game.single'), value: 'single' },
+          { label: t('game.chicago'), value: 'chicago' },
         ]}
         value={game}
         onChange={(g) => update((x) => ({ ...x, game: g }))}
