@@ -134,9 +134,8 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     if (keep) saveHand({ level, session: sessionNow.current, fresh });
   };
   // the saved auction or play belongs to the first deal only
-  // every new hand starts plain: hints and Count points are help you ask for, hand by hand (a hand picked up again keeps what it had)
+  // every new hand starts plain: hints and Count points are help you ask for, hand by hand, and again when you come back to a hand you left
   useEffect(() => {
-    if (game.id === 0 && resume) return;
     update((x) => (x.tips || x.countPoints ? { ...x, tips: false, countPoints: false } : x));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.id]);
