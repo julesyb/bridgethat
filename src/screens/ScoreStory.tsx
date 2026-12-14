@@ -9,7 +9,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, size, useTheme } from '../ui/theme';
 import { AuctionView, CardFace } from '../ui/bridge';
-import { Progress as Bar } from '../ui/kit';
+import { Progress as Bar, Rich } from '../ui/kit';
 import { Pill } from '../ui/Tiles';
 import { isRed, sideOf, SUIT_SYMBOL, tricksNeeded, type Seat, type Strain } from '../engine/cards';
 import type { PlayState } from '../engine/play';
@@ -228,7 +228,7 @@ export function ScoreStory({
               </View>
             </View>
           ) : null}
-          <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.ink, lineHeight: size.body * 1.4 }}>{bidding}</Text>
+          <Rich text={bidding} style={{ lineHeight: size.body * 1.4 }} />
           {bidCost ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.bad }}>{t('pts.bidCost', { n: bidCost })}</Text> : null}
         </View>
 
@@ -296,7 +296,7 @@ export function ScoreStory({
                             </>
                           ) : null}
                         </View>
-                        <Text style={{ flex: 1, fontFamily: font.regular, fontSize: size.small, color: c.ink, lineHeight: size.small * 1.4 }}>{cardSentence(ch)}</Text>
+                        <View style={{ flex: 1 }}><Rich text={cardSentence(ch)} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} /></View>
                       </View>
                     ))}
                     <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, fontVariant: ['tabular-nums'] }}>
