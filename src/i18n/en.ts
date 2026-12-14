@@ -211,6 +211,8 @@ export const en = {
   'explain.bonusGame': 'Bonus, game',
   'explain.bonusSlam': 'Bonus, game and slam',
   'explain.bonus': 'Bonus',
+  'explain.honors': 'Honors held by {seat}',
+  'explain.honorsYou': 'you',
   'explain.total': 'Total',
   'explain.toYou': '{pts} to you',
   'explain.toThem': '{pts} to them',

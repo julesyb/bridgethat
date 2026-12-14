@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addPlayed, newSession, roundOver } from '../scorePad';
-import { newRubber, rubberScore } from '../rubber';
+import { honorsIn, newRubber, rubberScore } from '../rubber';
 
 describe('rubber', () => {
   it('puts a part-score below the line and gives no bonus for it', () => {
@@ -39,5 +39,26 @@ describe('rubber', () => {
     expect(s.they).toBe(200);
     s = addPlayed(s, 3, { level: 4, strain: 'S', doubled: 0, declarer: 'E', vul: false }, 8);
     expect(s.we).toBe(100 + 100);
+  });
+});
+
+describe('honors', () => {
+  const card = (suit: 'S' | 'H' | 'D' | 'C', rank: number) => ({ suit, rank });
+  const fill = (n: number) => Array.from({ length: n }, (_, i) => card('C', 2 + (i % 8)));
+  it('scores 100 for four top trumps, 150 for five, 150 for four aces at notrump', () => {
+    const four = { N: fill(13), E: [...[14, 13, 12, 10].map((r) => card('S', r)), ...fill(9)], S: [card('S', 11), ...fill(12)], W: fill(13) };
+    expect(honorsIn(four, 'S')).toEqual({ side: 'EW', seat: 'E', points: 100 });
+    expect(honorsIn(four, 'H')).toBeNull();
+    const five = { ...four, E: [...[14, 13, 12, 11, 10].map((r) => card('S', r)), ...fill(8)], S: fill(13) };
+    expect(honorsIn(five, 'S')?.points).toBe(150);
+    const aces = { ...four, S: [card('S', 14), card('H', 14), card('D', 14), card('C', 14), ...fill(9)], E: fill(13) };
+    expect(honorsIn(aces, 'NT')).toEqual({ side: 'NS', seat: 'S', points: 150 });
+  });
+  it('goes to the side that held them, even defending, and does not count towards game', () => {
+    const deal = { N: fill(13), E: [...[14, 13, 12, 10].map((r) => card('S', r)), ...fill(9)], S: fill(13), W: fill(13) };
+    const s = addPlayed(newSession('rubber'), 1, { level: 2, strain: 'S', declarer: 'S', vul: false, deal }, 8);
+    expect(s.rows![0]).toMatchObject({ we: 60, they: 100 });
+    expect(s.parts).toEqual({ NS: 60, EW: 0 });
+    expect(addPlayed(newSession('chicago'), 1, { level: 2, strain: 'S', declarer: 'S', vul: false, deal }, 8).rows![0].they).toBe(0);
   });
 });

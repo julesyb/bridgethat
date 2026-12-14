@@ -209,6 +209,8 @@ export const fr: Partial<Record<Key, string>> = {
   'explain.bonusGame': 'Prime, manche',
   'explain.bonusSlam': 'Prime, manche et chelem',
   'explain.bonus': 'Prime',
+  'explain.honors': 'Honneurs chez {seat}',
+  'explain.honorsYou': 'vous',
   'explain.total': 'Total',
   'explain.toYou': '{pts} pour vous',
   'explain.toThem': '{pts} pour eux',

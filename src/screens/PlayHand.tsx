@@ -578,7 +578,9 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
     if (pts === null) return [];
     const vul = !!setup.vul;
     const c0 = { level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 };
-    const total = Math.abs(pts);
+    const hon = row?.honors;
+    // the contract's own points, with any honors taken back out
+    const total = Math.abs(pts - (hon ? (hon.side === 'NS' ? hon.points : -hon.points) : 0));
     const by = (setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') });
     const k = Math.abs(result);
     const out: [string, string][] = [
@@ -594,7 +596,8 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
       if (m.insult) out.push([t('explain.madeInsult'), String(m.insult)]);
       if (m.bonus > 0) out.push([t(chicago || rubber ? 'explain.bonus' : setup.level >= 6 ? 'explain.bonusSlam' : m.tricks >= 100 ? 'explain.bonusGame' : 'explain.bonusPart'), String(m.bonus)]);
     }
-    if (total) out.push([t('explain.total'), t(pts > 0 ? 'explain.toYou' : 'explain.toThem', { pts: total })]);
+    if (hon) out.push([t('explain.honors', { seat: hon.seat === 'S' ? t('explain.honorsYou') : seatName(hon.seat) }), t(hon.side === 'NS' ? 'explain.toYou' : 'explain.toThem', { pts: hon.points })]);
+    if (pts) out.push([t('explain.total'), t(pts > 0 ? 'explain.toYou' : 'explain.toThem', { pts: Math.abs(pts) })]);
     return out;
   })();
   return (

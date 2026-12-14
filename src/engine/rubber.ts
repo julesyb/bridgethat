@@ -3,9 +3,11 @@
  * Trick points for a made contract go below the line and count towards game (100); a game by either side wipes
  * both part-scores. Everything else (overtricks, slam and doubling bonuses, penalties) goes above the line.
  * A side that has won a game is vulnerable. The rubber bonus is 700 when won two games to none, 500 at two to one.
- * The deal passes round the table from North. No honors.
+ * The deal passes round the table from North.
+ * Honors: 100 for four of the five top trumps (A K Q J 10) in one hand, 150 for all five, 150 for all four aces
+ * in one hand at notrump. They go above the line to the side that held them, declarer or defender, made or not.
  */
-import { sideOf, type Seat } from './cards';
+import { sideOf, type Deal, type Seat, type Strain } from './cards';
 import { duplicateScore, trickScore, type ContractSpec } from './scoring';
 import { noPartscores, type Partscores, type Vul } from './chicago';
 import { freshDeal, type FreshDeal } from './setup';
@@ -46,4 +48,19 @@ export function rubberScore(c: ContractSpec, tricks: number, declarer: Seat, r: 
   const games = { ...r.games, [side]: r.games[side] + 1 };
   const bonus = games[side] >= 2 ? (games[other(side)] === 0 ? 700 : 500) : 0;
   return { points: base + bonus, state: { games, parts: noPartscores() }, bonus };
+}
+
+export interface Honors {
+  side: 'NS' | 'EW';
+  seat: Seat;
+  points: 100 | 150;
+}
+/** Honors held in one hand on this deal, if any. `deal` is the thirteen cards each seat was dealt. */
+export function honorsIn(deal: Deal, strain: Strain): Honors | null {
+  for (const seat of DEALERS) {
+    const n = deal[seat].filter((c) => (strain === 'NT' ? c.rank === 14 : c.suit === strain && c.rank >= 10)).length;
+    if (strain === 'NT' ? n === 4 : n === 5) return { side: sideOf(seat), seat, points: 150 };
+    if (strain !== 'NT' && n === 4) return { side: sideOf(seat), seat, points: 100 };
+  }
+  return null;
 }

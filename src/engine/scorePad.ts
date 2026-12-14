@@ -2,10 +2,10 @@
  * The score pad for a sitting, the way a bridge score sheet is kept: one row per board with the contract,
  * the result, and the points in the We or They column, plus the running totals.
  */
-import { sideOf, tricksNeeded, type Seat, type Strain } from './cards';
+import { sideOf, tricksNeeded, type Deal, type Seat, type Strain } from './cards';
 import { duplicateScore } from './scoring';
 import { CHICAGO_DEALS, chicagoDeal, chicagoScore, noPartscores, type Partscores, type Vul } from './chicago';
-import { newRubber, rubberScore, rubberVul, rubberWon } from './rubber';
+import { honorsIn, newRubber, rubberScore, rubberVul, rubberWon, type Honors } from './rubber';
 
 export interface ScoreRow {
   board: number;
@@ -17,6 +17,8 @@ export interface ScoreRow {
   they: number;
   /** Chicago: who was vulnerable on this deal */
   vul?: Vul;
+  /** rubber: honors held on this deal, already inside we or they */
+  honors?: Honors;
   /** points for your side (we minus they) had everyone played perfectly from trick 3, all four hands seen; set once solved */
   best?: number;
 }
@@ -43,7 +45,7 @@ export const dealsPlayed = (s: Session) => (s.rows ?? []).length;
 export const roundOver = (s: Session) => (s.mode === 'chicago' ? dealsPlayed(s) >= CHICAGO_DEALS : s.mode === 'rubber' ? rubberWon(s.games ?? { NS: 0, EW: 0 }) : false);
 
 /** Add a played board to the pad. Points for North-South go to We, for East-West to They. */
-export function addPlayed(s: Session, board: number, c: { level: number; strain: Strain; doubled?: 0 | 1 | 2; declarer?: Seat; vul: boolean }, declarerTricks: number): Session {
+export function addPlayed(s: Session, board: number, c: { level: number; strain: Strain; doubled?: 0 | 1 | 2; declarer?: Seat; vul: boolean; deal?: Deal }, declarerTricks: number): Session {
   const declarer = c.declarer ?? 'S';
   const doubled = c.doubled ?? 0;
   const k = dealsPlayed(s);
@@ -52,12 +54,15 @@ export function addPlayed(s: Session, board: number, c: { level: number; strain:
   const rubber = rub ? rubberScore({ level: c.level, strain: c.strain, doubled }, declarerTricks, declarer, rub) : null;
   const pts = rubber ? rubber.points : chicago ? chicago.points : duplicateScore({ level: c.level, strain: c.strain, doubled }, declarerTricks, c.vul);
   const ns = sideOf(declarer) === 'NS' ? pts : -pts;
+  // honors only exist at rubber, and only when the dealt cards are known
+  const honors = rub && c.deal ? honorsIn(c.deal, c.strain) : null;
   const row: ScoreRow = {
     board,
     contract: { level: c.level, strain: c.strain, doubled, declarer },
     result: declarerTricks - tricksNeeded(c.level),
-    we: Math.max(0, ns),
-    they: Math.max(0, -ns),
+    we: Math.max(0, ns) + (honors?.side === 'NS' ? honors.points : 0),
+    they: Math.max(0, -ns) + (honors?.side === 'EW' ? honors.points : 0),
+    ...(honors ? { honors } : {}),
     ...(chicago ? { vul: chicagoDeal(k).vul } : rub ? { vul: rubberVul(rub.games) } : {}),
   };
   return { ...s, we: s.we + row.we, they: s.they + row.they, hands: s.hands + 1, rows: [...(s.rows ?? []), row], ...(chicago ? { parts: chicago.parts } : rubber ? rubber.state : {}) };
@@ -72,7 +77,7 @@ export function addPassedOut(s: Session, board: number): Session {
 }
 
 /** The points best play would have scored on a board already on the pad, scored exactly as the pad scored it. */
-export function bestPoints(before: Session, board: number, c: { level: number; strain: Strain; doubled?: 0 | 1 | 2; declarer?: Seat; vul: boolean }, declarerTricks: number): number {
+export function bestPoints(before: Session, board: number, c: { level: number; strain: Strain; doubled?: 0 | 1 | 2; declarer?: Seat; vul: boolean; deal?: Deal }, declarerTricks: number): number {
   const rows = addPlayed(before, board, c, declarerTricks).rows!;
   const r = rows[rows.length - 1];
   return r.we - r.they;
