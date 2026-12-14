@@ -13,7 +13,7 @@ import { TableHeader } from '../ui/TableHeader';
 import { GameControls } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
-import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, type Card as C, type Seat, sameCard } from '../engine/cards';
+import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore } from '../engine/scoring';
@@ -101,6 +101,8 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
   const keepPlay = (st: PlayState) => keep && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
   const restart = () => next();
+  /** Settings > Allow redeal: throw the hand in during the bidding and deal the same board again (same dealer and vulnerability, nothing scored) */
+  const redeal = () => setGame((g) => ({ id: g.id + 1, setup: null, fresh: { ...g.fresh!, deal: dealHands(Math.random) } }));
   // the saved auction or play belongs to the first deal only
   const resumed = game.id === 0 ? resume : undefined;
   // leaving a game against the computer asks first: keep it for later, end it, or stay
@@ -108,7 +110,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
-      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal ? redeal : undefined} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>

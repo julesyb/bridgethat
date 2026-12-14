@@ -5,7 +5,7 @@
  * The same screen serves live rooms (`auction`, `seat`, `onCall`: the host runs the auction and this device calls only for its own seat).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
 import { AuctionView, BidBox } from '../ui/bridge';
@@ -17,6 +17,7 @@ import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, onFill, onFillInk, radius, size, softFill, space, useTheme } from '../ui/theme';
 import { Felt } from '../ui/Felt';
+import { IconRepeat } from '../ui/icons';
 import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
 import { auctionOver, contractOf, meaningOf, robotCall, seatAt, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
@@ -75,6 +76,7 @@ export function Bidding({
   initial,
   onChange,
   who,
+  onRedeal,
 }: {
   fresh: FreshDeal;
   onExit: () => void;
@@ -96,10 +98,14 @@ export function Bidding({
   onChange?: (a: Auction) => void;
   /** live room: who sits in each seat (a friend's name, or Computer) */
   who?: Partial<Record<Seat, string>>;
+  /** against the computer, with Allow redeal on: throw this hand in and deal the same board again */
+  onRedeal?: () => void;
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { short, big, huge, height } = useLayout();
+  // a very narrow phone has room for the Redeal icon only, between Home and the hint and sound buttons
+  const narrow = useWindowDimensions().width < 360;
   const { p, update } = useProgress();
   const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerOf(fresh), calls: [] });
   useEffect(() => {
@@ -178,8 +184,18 @@ export function Bidding({
             </Pressable>
           </View>
         </View>
-        <View style={{ flex: 1, alignItems: 'center' }}>
-
+        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }}>
+          {onRedeal ? (
+            <Pressable
+              onPress={onRedeal}
+              accessibilityRole="button"
+              accessibilityLabel={t('bid.redeal')}
+              style={({ pressed }) => ({ height: 44, minWidth: 44, maxWidth: '100%', borderRadius: radius.chip, backgroundColor: softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: narrow ? 0 : 14, opacity: pressed ? 0.8 : 1 })}
+            >
+              <IconRepeat color={c.ink} size={20} />
+              {narrow ? null : <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('bid.redeal')}</Text>}
+            </Pressable>
+          ) : null}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <GameControls />

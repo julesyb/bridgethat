@@ -132,6 +132,8 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           <Seg options={[{ label: t('game.chicago'), value: 'chicago' as const }, { label: t('game.single'), value: 'single' as const }]} value={p.game ?? 'chicago'} onChange={(v) => set('game', v)} />
         </Block>
         <Divider />
+        <Toggle label={t('you.redeal')} sub={t('you.redealSub')} value={!!p.redeal} onChange={(v) => set('redeal', v)} />
+        <Divider />
         <Block label={t('you.system')} sub={t('you.systemSub')}>
           <Seg options={[{ label: t('you.standardAmerican'), value: 'standard' as Progress['system'] }, { label: 'Acol', value: 'acol' as Progress['system'] }]} value={p.system} onChange={(v) => set('system', v)} />
         </Block>

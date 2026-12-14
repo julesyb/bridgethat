@@ -50,6 +50,8 @@ export interface Progress {
   system: BiddingSystem;
   /** how a game against the computer is scored: Chicago rounds or single hands (undefined until chosen, the first time) */
   game?: 'chicago' | 'single';
+  /** against the computer: a Redeal button during the bidding swaps the hand for a new one (off unless turned on) */
+  redeal?: boolean;
   /** seed for your generated avatar ('' until you choose one) */
   avatar: string;
   /** 1 = standard, 1.15 = large, 1.3 = extra large */
