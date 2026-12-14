@@ -1,6 +1,6 @@
 /**
  * The deals of a sitting as a paper score pad, the kind kept by hand at the table: ruled lines, printed
- * We and They columns, and each deal written in by hand (3NT by you =, 4♠ by W −1: the others by their compass letter, as a pad has it) with its points
+ * Us and Them columns, and each deal written in by hand (3NT by you =, 4♠ by W −1: the others by their compass letter, as a pad has it) with its points
  * in the column of the side that scored them. The totals go under a heavy rule at the foot.
  * Chicago also lists the deals still to play, with who is vulnerable, as a pad prints them.
  */
