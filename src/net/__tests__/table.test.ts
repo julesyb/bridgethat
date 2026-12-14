@@ -1,4 +1,4 @@
-import { applyCall, applyPlay, comeBack, controllerOf, markSlow, replaceWithRobot, waitingOn, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../table';
+import { applyCall, applyPlay, comeBack, controllerOf, stepOut, markSlow, replaceWithRobot, waitingOn, dealTable, emptyTable, finishAuction, isNewer, robotMove, seatToAct, ROBOT, type Table } from '../table';
 import { toCall } from '../../engine/auction';
 import { legalCards } from '../../engine/play';
 import { dealHands, makeRng, type Seat } from '../../engine/cards';
@@ -174,6 +174,20 @@ describe('live table: a friend who keeps the table waiting', () => {
     const back = comeBack(moved, 'amy')!;
     expect(back.away).toEqual([]);
     expect(controllerOf(back, 'W')).toBe('amy');
+  });
+
+  it('puts the computer in at once for a guest who leaves, but never for the host or a stranger', () => {
+    const left = stepOut(t0, 'amy')!;
+    expect(left.away).toEqual(['amy']);
+    expect(waitingOn(left)).toBeNull();
+    expect(robotMove(left)).not.toBeNull();
+    expect(stepOut(left, 'amy')).toBeNull(); // already out
+    expect(stepOut(t0, 'host')).toBeNull();
+    expect(stepOut(t0, 'stranger')).toBeNull();
+    expect(stepOut(emptyTable('e1'), 'amy')).toBeNull(); // nothing to step out of in the waiting room
+    expect(stepOut(markSlow(t0, 'amy')!, 'amy')!.slow).toBeNull();
+    expect(stepOut(markSlow(t0, 'amy')!, 'bob')!.slow).toBe('amy');
+    expect(comeBack(left, 'amy')!.away).toEqual([]);
   });
 
   it('keeps the computer in for the next hand while they sit there, and forgets them once they leave', () => {

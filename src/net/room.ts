@@ -27,6 +27,8 @@ export type RoomMessage =
   | { t: 'replace'; id: string; from: string }
   /** a player the computer was playing for takes their seat back */
   | { t: 'back'; from: string }
+  /** a guest is leaving the table for good: the computer takes their seat at once */
+  | { t: 'leave'; from: string }
   | { t: 'end' };
 
 export type RoomStatus = 'connecting' | 'live' | 'error';

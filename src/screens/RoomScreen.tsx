@@ -16,7 +16,7 @@ import { shareOrCopy } from '../ui/share';
 import { SITE } from '../site';
 import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
-import { applyCall, applyPlay, comeBack, controllerOf, dealTable, emptyTable, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, waitingOn, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
+import { applyCall, applyPlay, comeBack, controllerOf, dealTable, emptyTable, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, waitingOn, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
 import { Debrief } from './Debrief';
 import { isRed, partnerOf, sideOf, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { t, seatName, strainText } from '../i18n';
@@ -50,6 +50,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   const c = table.phase === 'lobby' && appTheme ? appTheme : game;
   // leaving on purpose forgets the seat; a reload or a dropped connection keeps it
   const onExit = () => {
+    // a guest who leaves on purpose says so, and the computer takes their seat at once
+    if (!host) room.current?.send({ t: 'leave', from: me.id });
     clearRoom();
     exit();
   };
@@ -86,6 +88,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
         else if (host && m.t === 'play') commit(applyPlay(tableRef.current, m.seat, m.card, m.from));
         else if (host && m.t === 'replace') commit(replaceWithRobot(tableRef.current, m.id, m.from));
         else if (host && m.t === 'back') commit(comeBack(tableRef.current, m.from));
+        else if (host && m.t === 'leave') commit(stepOut(tableRef.current, m.from));
       },
     });
     return () => {
@@ -160,6 +163,38 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     const id = setTimeout(() => commit(markSlow(tableRef.current, who)), Math.max(0, SLOW_AFTER_MS - (Date.now() - turnClock.current.since)));
     return () => clearTimeout(id);
   }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a friend whose connection has gone gets a minute; if the table is still waiting on them then, the computer
+  // steps in, and hands the seat straight back when they reconnect
+  const goneSince = useRef<Record<string, number>>({});
+  const steppedIn = useRef(new Set<string>());
+  useEffect(() => {
+    if (!host) return;
+    // while the host itself is offline it cannot tell who is here
+    if (status !== 'live') return void (goneSince.current = {});
+    const here = new Set(people.map((x) => x.id));
+    const now = Date.now();
+    for (const s of SEAT_ORDER) {
+      const id = table.seats?.[s]?.id;
+      if (!id || id === me.id) continue;
+      if (here.has(id)) delete goneSince.current[id];
+      else goneSince.current[id] ??= now;
+    }
+    const back = [...steppedIn.current].find((id) => here.has(id));
+    if (back) {
+      steppedIn.current.delete(back);
+      return commit(comeBack(tableRef.current, back));
+    }
+    const who = waitingOn(table);
+    const since = who ? goneSince.current[who] : undefined;
+    if (!who || since === undefined) return;
+    const id = setTimeout(() => {
+      const next = stepOut(tableRef.current, who);
+      if (next) steppedIn.current.add(who);
+      commit(next);
+    }, Math.max(0, ABSENT_AFTER_MS - (now - since)));
+    return () => clearTimeout(id);
+  }, [table, people, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const replace = (id: string) => (host ? commit(replaceWithRobot(tableRef.current, id, me.id)) : send({ t: 'replace', id, from: me.id }));
   const takeBack = () => (host ? commit(comeBack(tableRef.current, me.id)) : send({ t: 'back', from: me.id }));

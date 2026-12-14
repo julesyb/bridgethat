@@ -17,6 +17,9 @@ export const ROBOT_LEVEL: Level = 'intermediate';
 /** How long a friend may sit on their turn before the others are offered the computer in their place. */
 export const SLOW_AFTER_MS = 5 * 60 * 1000;
 
+/** How long a friend whose connection has gone may keep the table waiting before the computer steps in for them. */
+export const ABSENT_AFTER_MS = 60 * 1000;
+
 export type RoomSetup = Omit<PlaySetup, 'challenge'>;
 
 export interface Table {
@@ -128,6 +131,12 @@ export function markSlow(t: Table, id: string): Table | null {
 export function replaceWithRobot(t: Table, id: string, from: string): Table | null {
   if (t.slow !== id || waitingOn(t) !== id || from === id || !seated(t, from) || t.away?.includes(from)) return null;
   return bump(t, { slow: null, away: [...(t.away ?? []), id] });
+}
+
+/** A guest has left the table (or their connection has been gone too long): the computer plays their seat from now on. */
+export function stepOut(t: Table, id: string): Table | null {
+  if (t.phase === 'lobby' || !seated(t, id) || t.seats?.S?.id === id || t.away?.includes(id)) return null;
+  return bump(t, { slow: t.slow === id ? null : t.slow, away: [...(t.away ?? []), id] });
 }
 
 /** A player the computer was playing for takes their seat back. */
