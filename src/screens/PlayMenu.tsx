@@ -119,7 +119,7 @@ export function PlayMenu({ go, onBack }: { go: (a: NavIntent) => void; onBack: (
                           marginTop: 2,
                         }}
                       >
-                        {s.mode === 'chicago' ? `${t('game.chicagoName')} · ` : ''}
+                        {s.mode === 'chicago' ? `${t('game.chicagoName')} · ` : s.mode === 'rubber' ? `${t('game.rubberName')} · ` : ''}
                         {deals === 1 ? t('sheets.oneDeal') : t('sheets.deals', { n: deals })}
                       </Text>
                     </View>

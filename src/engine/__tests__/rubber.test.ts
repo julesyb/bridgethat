@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { addPlayed, newSession, roundOver } from '../scorePad';
+import { newRubber, rubberScore } from '../rubber';
+
+describe('rubber', () => {
+  it('puts a part-score below the line and gives no bonus for it', () => {
+    const r = rubberScore({ level: 2, strain: 'H', doubled: 0 }, 9, 'S', newRubber());
+    expect(r.points).toBe(90); // 60 below, 30 above
+    expect(r.state.parts.NS).toBe(60);
+    expect(r.state.games.NS).toBe(0);
+  });
+  it('makes game from two part-scores and wipes both sides', () => {
+    let r = newRubber();
+    r = rubberScore({ level: 2, strain: 'H', doubled: 0 }, 8, 'S', r).state;
+    r = rubberScore({ level: 1, strain: 'NT', doubled: 0 }, 7, 'E', r).state;
+    const g = rubberScore({ level: 2, strain: 'C', doubled: 0 }, 8, 'N', r);
+    expect(g.points).toBe(40);
+    expect(g.state.games).toEqual({ NS: 1, EW: 0 });
+    expect(g.state.parts).toEqual({ NS: 0, EW: 0 });
+  });
+  it('pays 700 for two games to none and 500 for two to one', () => {
+    const game = { level: 3, strain: 'NT' as const, doubled: 0 as const };
+    let s = newSession('rubber');
+    s = addPlayed(s, 1, { ...game, declarer: 'S', vul: false }, 9);
+    expect(s.we).toBe(100);
+    expect(roundOver(s)).toBe(false);
+    const two = addPlayed(s, 2, { ...game, declarer: 'N', vul: true }, 9);
+    expect(two.we).toBe(100 + 100 + 700);
+    expect(roundOver(two)).toBe(true);
+    let t = addPlayed(s, 2, { ...game, declarer: 'E', vul: false }, 9);
+    t = addPlayed(t, 3, { ...game, declarer: 'W', vul: true }, 9);
+    expect(t.they).toBe(100 + 100 + 500);
+    expect(roundOver(t)).toBe(true);
+  });
+  it('scores undertricks by whether the declaring side has a game', () => {
+    let s = newSession('rubber');
+    s = addPlayed(s, 1, { level: 3, strain: 'NT', doubled: 0, declarer: 'S', vul: false }, 9);
+    s = addPlayed(s, 2, { level: 4, strain: 'S', doubled: 0, declarer: 'S', vul: true }, 8);
+    expect(s.they).toBe(200);
+    s = addPlayed(s, 3, { level: 4, strain: 'S', doubled: 0, declarer: 'E', vul: false }, 8);
+    expect(s.we).toBe(100 + 100);
+  });
+});
