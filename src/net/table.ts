@@ -14,6 +14,9 @@ import type { SeatMap } from './seating';
 export const ROBOT = 'robot';
 export const ROBOT_LEVEL: Level = 'intermediate';
 
+/** How long a friend may sit on their turn before the others are offered the computer in their place. */
+export const SLOW_AFTER_MS = 5 * 60 * 1000;
+
 export type RoomSetup = Omit<PlaySetup, 'challenge'>;
 
 export interface Table {
@@ -29,6 +32,10 @@ export interface Table {
   auction: Auction | null;
   setup: RoomSetup | null;
   play: PlayState | null;
+  /** the player who has not acted for SLOW_AFTER_MS on their turn: the others may put the computer in their place */
+  slow?: string | null;
+  /** players the computer is playing for, until they take their seat back */
+  away?: string[];
 }
 
 export const emptyTable = (epoch: string): Table => ({ epoch, rev: 0, hand: 0, phase: 'lobby', seats: null, fresh: null, auction: null, setup: null, play: null });
@@ -39,7 +46,9 @@ const bump = (t: Table, change: Partial<Table>): Table => ({ ...t, ...change, re
 
 /** Deal a new hand and open the auction. */
 export function dealTable(t: Table, seats: SeatMap, fresh: FreshDeal = freshDeal(t.fresh ? nextBoard(t.fresh.board) : undefined)): Table {
-  return bump(t, { phase: 'auction', hand: t.hand + 1, seats, fresh, auction: { dealer: dealerFor(fresh.board), calls: [] }, setup: null, play: null });
+  // anyone who has left the table is forgotten; someone the computer plays for stays that way until they say they're back
+  const here = (id: string) => (['N', 'E', 'S', 'W'] as Seat[]).some((s) => seats[s]?.id === id);
+  return bump(t, { phase: 'auction', hand: t.hand + 1, seats, fresh, auction: { dealer: dealerFor(fresh.board), calls: [] }, setup: null, play: null, slow: null, away: (t.away ?? []).filter(here) });
 }
 
 /**
@@ -48,7 +57,10 @@ export function dealTable(t: Table, seats: SeatMap, fresh: FreshDeal = freshDeal
  * an empty dummy seat is played by declarer's player, or by the robot when declarer is a robot.
  */
 export function controllerOf(t: Table, seat: Seat): string {
-  const at = (s: Seat) => t.seats?.[s]?.id ?? null;
+  const at = (s: Seat) => {
+    const id = t.seats?.[s]?.id;
+    return id && !t.away?.includes(id) ? id : null;
+  };
   if (t.phase === 'play' && t.setup?.declarer) {
     // as at a real table, declarer plays dummy. When the computer is declarer and dummy is a person,
     // that person plays both hands, the same as when your computer partner declares against the computer.
@@ -70,14 +82,14 @@ export function seatToAct(t: Table): Seat | null {
 export function applyCall(t: Table, seat: Seat, call: Call, from: string): Table | null {
   if (t.phase !== 'auction' || !t.auction || seatToAct(t) !== seat || controllerOf(t, seat) !== from) return null;
   if (!legalCalls(t.auction).includes(call)) return null;
-  return bump(t, { auction: { ...t.auction, calls: [...t.auction.calls, call] } });
+  return bump(t, { slow: null, auction: { ...t.auction, calls: [...t.auction.calls, call] } });
 }
 
 /** A card from `from` for `seat`; null if it isn't theirs to play, not their turn, or not legal. */
 export function applyPlay(t: Table, seat: Seat, card: Card, from: string): Table | null {
   if (t.phase !== 'play' || !t.play || seatToAct(t) !== seat || controllerOf(t, seat) !== from) return null;
   if (!legalCards(t.play.hands[seat], t.play.trick).some((c) => sameCard(c, card))) return null;
-  return bump(t, { play: playCard(t.play, card) });
+  return bump(t, { slow: null, play: playCard(t.play, card) });
 }
 
 /** After the last pass: play the contract, or deal the next board if all four passed. */
@@ -94,6 +106,34 @@ export function robotMove(t: Table, level: Level = ROBOT_LEVEL): Table | null {
   if (!seat || controllerOf(t, seat) !== ROBOT) return null;
   if (t.phase === 'auction') return applyCall(t, seat, robotCall(t.fresh!.deal[seat], t.auction!), ROBOT);
   return applyPlay(t, seat, robotCard(t.play!, level), ROBOT);
+}
+
+/** Whether `id` sits at this table. */
+const seated = (t: Table, id: string) => !!t.seats && (['N', 'E', 'S', 'W'] as Seat[]).some((s) => t.seats![s]?.id === id);
+
+/** The person the table is waiting for; null when it is the computer's turn or nobody's. */
+export function waitingOn(t: Table): string | null {
+  const seat = seatToAct(t);
+  const who = seat ? controllerOf(t, seat) : ROBOT;
+  return who === ROBOT ? null : who;
+}
+
+/** The host's clock ran out on `id`'s turn: everyone else is offered the computer in their place. */
+export function markSlow(t: Table, id: string): Table | null {
+  if (waitingOn(t) !== id || t.slow === id) return null;
+  return bump(t, { slow: id });
+}
+
+/** `from`, a player at the table, puts the computer in for the slow player `id`. Nobody replaces themselves this way. */
+export function replaceWithRobot(t: Table, id: string, from: string): Table | null {
+  if (t.slow !== id || waitingOn(t) !== id || from === id || !seated(t, from) || t.away?.includes(from)) return null;
+  return bump(t, { slow: null, away: [...(t.away ?? []), id] });
+}
+
+/** A player the computer was playing for takes their seat back. */
+export function comeBack(t: Table, id: string): Table | null {
+  if (!t.away?.includes(id)) return null;
+  return bump(t, { slow: null, away: t.away.filter((x) => x !== id) });
 }
 
 /** Whether a guest should take a Table the host sent over the one it has. */

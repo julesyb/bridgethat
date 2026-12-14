@@ -23,6 +23,10 @@ export type RoomMessage =
   | { t: 'call'; seat: Seat; call: Call; from: string }
   /** a guest's card, checked and applied by the host */
   | { t: 'play'; seat: Seat; card: Card; from: string }
+  /** a player asks the host to let the computer play for `id`, who has kept the table waiting too long */
+  | { t: 'replace'; id: string; from: string }
+  /** a player the computer was playing for takes their seat back */
+  | { t: 'back'; from: string }
   | { t: 'end' };
 
 export type RoomStatus = 'connecting' | 'live' | 'error';
