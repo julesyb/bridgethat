@@ -110,6 +110,8 @@ export function Bidding({
   const side = short || (width >= 900 && width > height && height < 900);
   // a single column in a window that isn't tall: smaller auction rows, bid box and cards, so the hand stays on screen
   const compact = !side && height < 860;
+  // two columns with height to spare: what you read (the auction, your cards) on the left, what you tap on the right, tops level
+  const split = side && !short;
   // a very narrow phone has room for the Redeal icon only, between Home and the hint and sound buttons
   const narrow = width < 360;
   const { p, update } = useProgress();
@@ -185,6 +187,13 @@ export function Bidding({
                   <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('bid.points', { n: hcp(fresh.deal[viewer]) })}</Text>
                 ) : null}
               </View>
+  ) : null;
+
+  // your hand lies on the felt, as at the table
+  const handBlock = viewer ? (
+    <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: short ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
+      <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(104, height * 0.12) : compact ? Math.max(56, height * 0.095) : 104} />
+    </Felt>
   ) : null;
 
   // TRIAL: six looks for the words that say it is your turn (Settings picks one); Pass is the same in all of them
@@ -271,7 +280,7 @@ export function Bidding({
       {/* the auction is the moment: everything sits together in one focused block in the middle.
           A phone held sideways splits it into two columns (auction left, bid box and hand right) so nothing falls below the fold. */}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page, paddingTop: side ? 2 : 8, paddingBottom: (side ? 4 : 16) + insets.bottom }}>
-        <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: side ? 24 : 12, flexDirection: side ? 'row' : 'column', alignItems: side ? 'center' : 'stretch' }}>
+        <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: side ? 24 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'flex-start' : side ? 'center' : 'stretch' }}>
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             <AuctionView large dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
@@ -291,9 +300,10 @@ export function Bidding({
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
               </FadeIn>
             ) : null}
+            {split ? handBlock : null}
             {side ? countBlock : null}
           </View>
-          <View style={{ gap: short ? 8 : 12, flex: side ? 1.2 : undefined }}>
+          <View style={{ gap: short ? 8 : 12, flex: split ? 1 : side ? 1.2 : undefined }}>
             {over ? (
               // the auction is over: the result takes the bid box's place, so nothing sits behind a sheet
               <FadeIn style={{ backgroundColor: c.surface, borderRadius: radius.xl, paddingTop: 22, paddingBottom: 20, paddingHorizontal: 20, alignItems: 'center' }}>
@@ -365,12 +375,7 @@ export function Bidding({
               </Brackets>
               </View>
             )}
-            {/* your hand lies on the felt, as at the table */}
-            {viewer ? (
-              <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: short ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
-                <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(104, height * 0.12) : compact ? Math.max(56, height * 0.095) : 104} />
-              </Felt>
-            ) : null}
+            {split ? null : handBlock}
             {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
             {side ? null : countBlock}
           </View>
