@@ -6,13 +6,14 @@
  * is short (a phone held sideways), so the cards keep the height.
  */
 import type { ReactNode } from 'react';
+import { SUIT_TEXT } from './glyph';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brackets } from './Brackets';
 import { HomeButton } from './HomeButton';
 import { useLayout } from './layout';
 import { font, radius, size, useTheme } from './theme';
-import { SUIT_SYMBOL, isRed, type Strain } from '../engine/cards';
+import { isRed, type Strain } from '../engine/cards';
 import { strainText, t } from '../i18n';
 
 export interface HeaderChip {
@@ -43,7 +44,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   const contractText = (
     <Text style={{ fontFamily: font.display, fontSize: contractSize, lineHeight: contractSize * 1.14, color: c.ink }}>
       {level}
-      <Text style={{ color: strain !== 'NT' && isRed(strain) ? c.heart : c.ink }}>{strain === 'NT' ? strainText(strain) : SUIT_SYMBOL[strain]}</Text>
+      <Text style={{ color: strain !== 'NT' && isRed(strain) ? c.heart : c.ink }}>{strain === 'NT' ? strainText(strain) : SUIT_TEXT[strain]}</Text>
       {doubled === 2 ? 'XX' : doubled === 1 ? 'X' : ''}
       {short && !column ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{`  ${byText}`}</Text> : null}
     </Text>

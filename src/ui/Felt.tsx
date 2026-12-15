@@ -2,7 +2,7 @@
  * The card table as a picture: green felt in a rounded panel on the dark game screen. Everything inside it takes
  * the board's colours; everything around it the dark screen's.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,11 +12,14 @@ import { useLayout } from './layout';
 export const FELT_RADIUS = 24;
 
 export function Felt({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  // the shading is drawn at the panel's measured size: on iOS a percentage size kept the first layout's
+  // size when the panel grew around its cards, leaving a lighter box in one corner
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   return (
     <ThemeContext.Provider value={board}>
-      <View style={[{ flex: 1, borderRadius: FELT_RADIUS, overflow: 'hidden', backgroundColor: board.table }, style]}>
+      <View onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setBox((b) => (b && b.w === w && b.h === h ? b : { w, h })); }} style={[{ flex: 1, borderRadius: FELT_RADIUS, overflow: 'hidden', backgroundColor: board.table }, style]}>
         {/* the felt: lighter in the middle, darker towards the edges */}
-        <Svg pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+        {box ? <Svg key={`${box.w}x${box.h}`} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0 }} width={box.w} height={box.h} preserveAspectRatio="none" viewBox="0 0 100 100">
           <Defs>
             <RadialGradient id="feltPanel" cx="50" cy="50" r="75" gradientUnits="userSpaceOnUse">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.14} />
@@ -25,7 +28,7 @@ export function Felt({ children, style }: { children: ReactNode; style?: StylePr
             </RadialGradient>
           </Defs>
           <Rect x="0" y="0" width="100" height="100" fill="url(#feltPanel)" />
-        </Svg>
+        </Svg> : null}
         {children}
       </View>
     </ThemeContext.Provider>

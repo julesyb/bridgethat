@@ -3,6 +3,7 @@
  * You sit South. The auction decides who declares; declarer plays dummy too. Robots take the seats nobody sits in.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SUIT_TEXT } from '../ui/glyph';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
@@ -13,7 +14,7 @@ import { TableHeader } from '../ui/TableHeader';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
-import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
+import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore, madeParts } from '../engine/scoring';
@@ -221,6 +222,7 @@ function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => 
 
 function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onRedeal, allowUndo }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; onRedeal?: () => void; allowUndo?: boolean }) {
   const c = useTheme();
+  const { short: layoutShort } = useLayout();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
   const declarer: Seat = setup.declarer ?? 'S';
@@ -303,6 +305,8 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
     setUndoable((u) => [...u, st]);
     setSt((s) => (s === st ? playCard(s, card) : s));
+    // a hint is for one turn: the bulb goes off once you've played, and you tap it again when you want another
+    if (p.tips) update((x) => ({ ...x, tips: false }));
   };
 
   /** the table as it was before each card you played this sitting, newest last: Undo goes back one (and takes the robots' cards after it too) */
@@ -351,6 +355,18 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
   const faceUp: Seat[] = [viewer, ...(declarer !== viewer && controller(declarer) === viewer ? [declarer] : []), ...(dummyDown ? [dummy] : [])];
 
+  // a phone held sideways has no room on the table for a tip, Claim or Undo: they go up into the header's row
+  const upTop = layoutShort;
+  const tipEl = tipShown ? (
+    <TipBubble
+      key={plan ? 'plan' : played}
+      text={tip!}
+      onClose={() => (plan ? setPlanSeen(true) : setTipClosedAt(played))}
+      onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
+    />
+  ) : null;
+  const claimEl = claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: '#FFFFFF' }} /> : null;
+  const undoEl = canUndo ? <UndoButton onPress={undo} onFelt /> : null;
   const header = (column: boolean) => (
     <TableHeader
       column={column}
@@ -367,11 +383,24 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       ]}
       right={<GameControls />}
       beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
-      inline={<GoalBar inline us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />}
+      inline={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+          {upTop && tipEl ? <View style={{ flexShrink: 1 }}>{tipEl}</View> : <GoalBar inline us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />}
+          {upTop ? claimEl : null}
+          {upTop ? undoEl : null}
+        </View>
+      }
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
           <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />
           {showCounts ? <CountStrip count={count} column={column} /> : null}
+          {upTop && (tipEl || claimEl || undoEl) ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              {tipEl}
+              {claimEl}
+              {undoEl}
+            </View>
+          ) : null}
         </View>
       }
     />
@@ -398,24 +427,16 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             onPlay: play,
           })}
           bottomInset={8}
+          keepAbove
           aboveHand={
-            tipShown || claimable || canUndo ? (
-              <View style={{ width: '100%', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
-                {tipShown ? (
-                  <TipBubble
-                    key={plan ? 'plan' : played}
-                    text={tip!}
-                    onClose={() => (plan ? setPlanSeen(true) : setTipClosedAt(played))}
-                    onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
-                  />
-                ) : null}
-                {claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: '#FFFFFF' }} /> : null}
-                {/* Undo keeps to the right edge, clear of your name in the middle */}
-                {canUndo ? (
-                  <View style={{ alignSelf: 'flex-end', marginRight: 6, marginTop: 6 }}>
-                    <UndoButton onPress={undo} onFelt />
-                  </View>
-                ) : null}
+            !upTop && (tipEl || claimEl || undoEl) ? (
+              // one row, in the strip the table keeps clear above your hand: the tip in the middle, Claim and Undo at the right
+              <View style={{ width: '100%', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }} pointerEvents="box-none">
+                <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }} pointerEvents="box-none">
+                  {tipEl}
+                </View>
+                {claimEl}
+                {undoEl}
               </View>
             ) : null
           }
@@ -475,12 +496,12 @@ function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff
       <View style={{ maxWidth: short ? 340 : 440, backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: 8, paddingLeft: 14, paddingRight: 2, flexDirection: 'row', alignItems: 'center', gap: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
         <View style={{ flexShrink: 1, paddingVertical: 2 }}>
           <Rich text={open ? text : head} style={{ fontSize: fs, lineHeight: fs * 1.35 }} />
-          {more && !open ? (
-            <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8}>
-              <Text style={{ fontFamily: font.semibold, fontSize: fs, color: c.primary, marginTop: 2 }}>{t('play.more')}</Text>
-            </Pressable>
-          ) : null}
         </View>
+        {more && !open ? (
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8} style={{ paddingLeft: 6 }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: fs, color: c.primary }}>{t('play.more')}</Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={onClose} accessibilityLabel={t('play.closeTip')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
           <IconClose color={c.inkSoft} size={16} />
         </Pressable>
@@ -518,7 +539,16 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
   // in the narrow side panel of a wide screen there is no room for the words beside the two counts: the words go above
   const [wide, setWide] = useState(0);
   const stack = wide > 0 && wide < 270;
-  const card = (n: number, label: string, upright: boolean, mine: boolean) => (
+  // a short phone (an iPhone SE, a mini): the counts sit small, their labels beside them, so the table keeps its height
+  const compact = useLayout().height < 760 && !stack;
+  const card = (n: number, label: string, upright: boolean, mine: boolean) => compact ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
+      <View style={{ width: upright ? 28 : 38, height: upright ? 38 : 28, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontFamily: font.display, fontSize: 19, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
+      </View>
+    </View>
+  ) : (
     <View style={{ alignItems: 'center', gap: 4 }}>
       <View style={{ height: 58, justifyContent: 'flex-end' }}>
         <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
@@ -545,7 +575,7 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
     );
   }
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: stack ? 'column' : 'row', alignItems: stack ? 'stretch' : 'center', gap: stack ? 10 : 14 }} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: compact ? 7 : 12, paddingHorizontal: 14, flexDirection: stack ? 'column' : 'row', alignItems: stack ? 'stretch' : 'center', gap: stack ? 10 : compact ? 12 : 14 }} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
       <View style={{ flex: stack ? undefined : 1 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
@@ -624,7 +654,8 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
     return out;
   })();
   return (
-    <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
+    // above everything on the table, the table's own buttons included, so they don't show through the sheet
+    <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg, zIndex: 100, elevation: 10 }}>
       <Header onBack={onExit} title={t('common.home')} soft />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 24 }}>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
@@ -642,7 +673,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               {/* what it was worth and how; the deal itself is written on the pad below, so it is only spelled out here when there is no pad */}
               {rows.length ? null : <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
                 {label} · <Text style={{ color: c.ink }}>{setup.level}</Text>
-                <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
+                <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_TEXT[setup.strain]}</Text>
                 <Text style={{ color: c.ink }}>{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}</Text> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} <Text style={{ color: c.ink }}>{resultText(result)}</Text>
               </Text>}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

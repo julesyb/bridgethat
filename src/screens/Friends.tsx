@@ -41,7 +41,8 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
       else setStep({ kind: 'pin' });
     };
     return (
-      <Screen title={t('home.friends')} onBack={() => setStep({ kind: 'pin' })}>
+      // the button stays pinned at the foot of the screen, so the avatar grid never pushes it out of reach
+      <Screen title={t('home.friends')} onBack={() => setStep({ kind: 'pin' })} footer={<Btn title={step.then ? t('common.continue') : t('common.save')} disabled={!name.trim()} onPress={done} />}>
         <FadeIn style={{ marginTop: 24, alignItems: 'center' }}>
           <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, textAlign: 'center' }}>{t('friends.name')}</Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 6, textAlign: 'center' }}>{t('friends.nameSub')}</Text>
@@ -58,7 +59,6 @@ export function Friends({ pin: linkPin, onBack, onRoom }: { pin?: string; onBack
             />
             <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center', marginTop: 8 }}>{t('friends.avatar')}</Text>
             <AvatarPicker value={p.avatar} onChange={(v) => update((x) => ({ ...x, avatar: v }))} />
-            <Btn title={step.then ? t('common.continue') : t('common.save')} disabled={!name.trim()} onPress={done} />
           </View>
         </FadeIn>
       </Screen>
