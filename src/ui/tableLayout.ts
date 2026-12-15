@@ -111,25 +111,20 @@ export function tableMetrics(o: TableOpts) {
     const avail = Math.max(48, handTop - top - noteRoom - aboveRoom);
     return { avail, w: Math.min(tFit.w, avail / 1.95 / 1.4), cy: top + avail / 2 };
   };
-  // with letters, North's chip tucks in just under the left end of North's row, above West's column, so it takes no
-  // row of its own and the trick has that height. It does so where West's column still has room under it and the
-  // trick's West card stays clear of it; otherwise North's chip keeps its row, centred
-  const northChipX = 12;
-  const northChipY = northRowBottom + 4;
-  const tucked = trickFor(northRowBottom);
-  const tuck =
-    letters &&
-    chipFloor - 14 - (northChipY + SEAT_CHIP_H + 8) >= backW + 12 &&
-    (W / 2 - 1.7 * tucked.w > northChipX + chipW + 4 || tucked.cy - 0.5 * tucked.w * 1.4 > northChipY + SEAT_CHIP_H + 4);
-  const chipH = tuck ? 0 : rowChipH;
+  // with letters, North's chip sits centred on the bottom edge of North's row, as your own sits over your hand: its
+  // top half lies over the blank lower part of the cards (their rank and suit are in the top corner), so the trick
+  // gives up only the bottom half of a chip, not a whole row
+  const northOver = letters ? Math.min(SEAT_CHIP_H / 2, (o.faceUpN ? dH : small.h * 0.8) * 0.3) : 0;
+  const northChipY = northRowBottom - northOver;
+  const chipH = letters ? SEAT_CHIP_H - northOver + 4 : rowChipH;
   const northBottom = northRowBottom + chipH;
   const { avail, w: trickW } = trickFor(northBottom);
   const trickCard = { w: trickW, h: trickW * 1.4 };
   const cy = northBottom + avail / 2;
 
   // West and East: a column of backs down each side, its seat chip under it. Both stop above your hand,
-  // however short the table, and start below North's row (and below North's chip where it's tucked in)
-  const sideStart = tuck ? northChipY + SEAT_CHIP_H + 8 : northRowBottom + 8;
+  // however short the table, and start below North's row
+  const sideStart = northRowBottom + 8;
   const colTop = short ? H * 0.24 : Math.max(H * 0.24, sideStart);
   const sideH = short ? H * 0.42 : Math.max(backW + 12, Math.min(H * 0.42, chipFloor - 14 - colTop));
   const sideChipTop = short ? colTop + sideH * 0.4 : Math.min(colTop + sideH + 14, chipFloor);
@@ -148,13 +143,13 @@ export function tableMetrics(o: TableOpts) {
         eastChip: { x: W - 12 - chipW, y: sideChipTop, w: chipW, h: SEAT_CHIP_H },
         southChip: { x: W / 2 - SEAT_CHIP_W / 2, y: southChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         southHand: { x: 12, y: fanTop, w: W - 24, h: sFanH },
-        northChip: tuck ? { x: northChipX, y: northChipY, w: chipW, h: SEAT_CHIP_H } : { x: W / 2 - SEAT_CHIP_W / 2, y: northRowBottom + 6, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
+        northChip: letters ? { x: W / 2 - chipW / 2, y: northChipY, w: chipW, h: SEAT_CHIP_H } : { x: W / 2 - SEAT_CHIP_W / 2, y: northRowBottom + 6, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         // the trumps pill above dummy's row (when dummy is down)
         ...(pill ? { trumpPill: { x: 14, y: pillTop, w: TRUMP_PILL_W, h: TRUMP_PILL_H } } : {}),
         ...(aboveRoom ? { aboveHand: { x: 12, y: handTop - aboveRoom, w: W - 24, h: aboveRoom } } : {}),
       };
 
-  const base = { W, short, letters, tuck, chipW, northChipX, northChipY, big, small, bottom, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideTop, sideMaxH };
+  const base = { W, short, letters, chipW, northChipY, big, small, bottom, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideTop, sideMaxH };
   // with backs down both sides, as the layout test checks it
   const trick = trickPlace(base, small.h * 0.75 + 24, W - (small.h * 0.75 + 24));
   const card = (s: 'N' | 'E' | 'S' | 'W'): Rect => ({ ...trick.pos[s], w: trick.tw, h: trick.th });
