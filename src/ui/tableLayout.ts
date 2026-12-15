@@ -28,6 +28,8 @@ export type TableOpts = {
 
 /** a seat chip: avatar, name and trick count */
 export const SEAT_CHIP_H = 36;
+/** the narrowest a trick card gets before dummy's cards give up height instead */
+const MIN_TRICK_W = 30;
 /** room kept for a chip across: most names are short, and a long one is cut to fit by the chip itself */
 export const SEAT_CHIP_W = 112;
 /** room kept for a chip that shows a single letter: avatar, letter and trick count */
@@ -95,6 +97,12 @@ export function tableMetrics(o: TableOpts) {
     const lack = want - roomUnder(nTop, dW * 1.4);
     if (lack > 0) dW = Math.max(36, dW - lack / 1.18 / 1.4);
   }
+  // the trick needs room for cards at least MIN_TRICK_W wide under dummy's row and North's chip; on the smallest
+  // tables dummy's cards give up the height, so the trick never runs up into North's chip
+  if (o.faceUpN && !short) {
+    const lack = (MIN_TRICK_W * 1.4 * 1.95) - roomUnder(nTop, dW * 1.4);
+    if (lack > 0) dW = Math.max(30, dW - lack / 1.18 / 1.4);
+  }
   const dH = dW * 1.4;
   const northRowBottom = nTop + (o.faceUpN ? dH * 1.18 : small.h * 0.8);
   // the lowest a side chip may start: just above your hand, or above your own chip too where a narrow table
@@ -111,12 +119,10 @@ export function tableMetrics(o: TableOpts) {
     const avail = Math.max(48, handTop - top - noteRoom - aboveRoom);
     return { avail, w: Math.min(tFit.w, avail / 1.95 / 1.4), cy: top + avail / 2 };
   };
-  // with letters, North's chip sits centred on the bottom edge of North's row, as your own sits over your hand: its
-  // top half lies over the blank lower part of the cards (their rank and suit are in the top corner), so the trick
-  // gives up only the bottom half of a chip, not a whole row
-  const northOver = letters ? Math.min(SEAT_CHIP_H / 2, (o.faceUpN ? dH : small.h * 0.8) * 0.3) : 0;
-  const northChipY = northRowBottom - northOver;
-  const chipH = letters ? SEAT_CHIP_H - northOver + 4 : rowChipH;
+  // North's chip sits centred just under North's cards, clear of them, the way West's and East's sit under their
+  // columns and yours over your hand: every chip lies between its own cards and the middle of the table
+  const northChipY = northRowBottom + 6;
+  const chipH = letters ? SEAT_CHIP_H + 10 : rowChipH;
   const northBottom = northRowBottom + chipH;
   const { avail, w: trickW } = trickFor(northBottom);
   const trickCard = { w: trickW, h: trickW * 1.4 };
@@ -143,7 +149,7 @@ export function tableMetrics(o: TableOpts) {
         eastChip: { x: W - 12 - chipW, y: sideChipTop, w: chipW, h: SEAT_CHIP_H },
         southChip: { x: W / 2 - SEAT_CHIP_W / 2, y: southChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         southHand: { x: 12, y: fanTop, w: W - 24, h: sFanH },
-        northChip: letters ? { x: W / 2 - chipW / 2, y: northChipY, w: chipW, h: SEAT_CHIP_H } : { x: W / 2 - SEAT_CHIP_W / 2, y: northRowBottom + 6, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
+        northChip: { x: W / 2 - chipW / 2, y: northChipY, w: chipW, h: SEAT_CHIP_H },
         // the trumps pill above dummy's row (when dummy is down)
         ...(pill ? { trumpPill: { x: 14, y: pillTop, w: TRUMP_PILL_W, h: TRUMP_PILL_H } } : {}),
         ...(aboveRoom ? { aboveHand: { x: 12, y: handTop - aboveRoom, w: W - 24, h: aboveRoom } } : {}),
