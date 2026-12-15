@@ -119,8 +119,10 @@ export function Bidding({
   const split = side && !short;
   // the wide layout with height to spare; under this the auction and the calls give up room so your hand keeps the full width
   const roomy = split && height >= 760;
-  // a very narrow phone has room for the Redeal icon only, between Home and the hint and sound buttons
-  const narrow = width < 360;
+  // Redeal and Undo show their words only where the gap between Home and the hint and sound buttons has room for them,
+  // measured, so a longer word in another language or a narrow phone falls back to the icons instead of touching its neighbours
+  const [gap, setGap] = useState(0);
+  const wordRoom = (word: string) => 54 + word.length * 10;
   const { p, update } = useProgress();
   const [own, setA] = useState<Auction>(() => initial ?? { dealer: dealerOf(fresh), calls: [] });
   useEffect(() => {
@@ -304,23 +306,24 @@ export function Bidding({
   const pinned = noted && usedRows <= fullLines - 2;
   // a longer auction has no empty lines to sit on: the pad shows its latest two rounds and the note takes the room that frees
   const padLines = noted && !pinned ? 2 : petite && (over || !!(meaningBlock ?? hintBlock)) ? (over ? 2 : 1) : !side && !!(meaningBlock ?? hintBlock) ? fullLines - 1 : fullLines;
+  const words = gap >= 28 + (onRedeal ? wordRoom(t('bid.redeal')) : 0) + (undoOn ? wordRoom(t('play.undo')) : 0) + (onRedeal && undoOn ? 8 : 0);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
         <View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <HomeButton onPress={onExit} label={exitLabel} />
+            {/* on a phone Home is its arrow alone, so Redeal and Undo have room between it and the hint and sound buttons */}
+            <HomeButton onPress={onExit} label={exitLabel} compact={width < 460} />
             {/* a phone has no hover: tap for what Dealer and the red lines mean */}
             <Pressable onPress={() => setExplain((x) => !x)} accessibilityRole="button" accessibilityLabel={explain ? t('bid.hideExplain') : t('bid.marks')} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: radius.chip, backgroundColor: explain ? onFill(c) : softFill(c), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
               <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: explain ? onFillInk(c) : c.ink }}>i</Text>
             </Pressable>
           </View>
         </View>
-        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }}>
+        <View onLayout={(e) => setGap(e.nativeEvent.layout.width)} style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 6 }}>
           <View style={{ flexDirection: 'row', gap: 8, maxWidth: '100%' }}>
-            {/* with both buttons there is room for the words only on a wide screen */}
-            {onRedeal ? <RedealButton onPress={onRedeal} label={!narrow && !(undoOn && width < 520)} /> : null}
-            {undoOn ? <UndoButton onPress={undo} disabled={myLast < 0} label={!narrow && !(onRedeal && width < 520)} /> : null}
+            {onRedeal ? <RedealButton onPress={onRedeal} label={words} /> : null}
+            {undoOn ? <UndoButton onPress={undo} disabled={myLast < 0} label={words} /> : null}
           </View>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
