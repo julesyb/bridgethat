@@ -202,7 +202,12 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
   // keyed on where it sweeps to, not the object, so a re-render mid-sweep doesn't start it again
   const sweeping = sweep ? `${sweep.x},${sweep.y}` : null;
   useEffect(() => {
-    if (!sweeping) return;
+    // no sweep (or an Undo took the trick back mid-sweep): the card is on the table, fully shown
+    if (!sweeping) {
+      gone.stopAnimation();
+      gone.setValue(0);
+      return;
+    }
     const a = Animated.sequence([Animated.delay(520), Animated.timing(gone, { toValue: 1, duration: dur(260), easing: Easing.in(Easing.cubic), useNativeDriver: native })]);
     a.start();
     return () => a.stop();
