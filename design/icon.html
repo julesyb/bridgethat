@@ -2,8 +2,8 @@
 <html><head><meta charset="utf-8">
 <!--
   Bridge That app icon: "the Hand", the That family construction.
-  Tile #1D6B43 (dark green), white cards. Three cards: two behind at -22 and +22 degrees,
-  one upright on top with a thin gap around it, a frame line inside it, and a spade. No text, gradients or shadows.
+  Tile: the app's green as a top-to-bottom gradient (#2A8A58 to #124A2D, the same as the store screenshots), white cards. Three cards: two behind at -22 and +22 degrees,
+  one upright on top with a thin gap around it, a frame line inside it, and a spade. No text or shadows; the glyph itself is flat.
   Gap, frame and spade are cut out with a mask, so the same drawing works on a tile, transparent, or in one colour.
   Render modes (?mode=): icon (full tile), fg (glyph only, transparent, for Android adaptive foreground),
   bg (tile colour only), mono (white glyph for Android themed icons). ?scale= shrinks the glyph for safe zones.
@@ -14,7 +14,8 @@ html,body{margin:0;padding:0;background:transparent}
 </style></head>
 <body>
 <svg id="s" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <rect id="tile" width="1024" height="1024" fill="#1D6B43"/>
+  <defs><linearGradient id="tileFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A8A58"/><stop offset="1" stop-color="#124A2D"/></linearGradient></defs>
+  <rect id="tile" width="1024" height="1024" fill="url(#tileFill)"/>
   <g id="glyph"></g>
 </svg>
 <script>
