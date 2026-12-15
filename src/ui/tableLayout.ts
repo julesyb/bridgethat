@@ -92,7 +92,8 @@ export function tableMetrics(o: TableOpts) {
   // the trick takes the room between North and your hand, never more: on a short table its cards get smaller
   const avail = Math.max(48, handTop - northBottom - noteRoom - aboveRoom);
   const tFit = fit(6.5, 5, bigScreen ? 128 : 100);
-  const trickW = Math.min(tFit.w, avail / 2.3 / 1.4);
+  // North's and South's cards overlap a little, as on a real table, so the trick stands 1.84 cards tall
+  const trickW = Math.min(tFit.w, avail / 1.95 / 1.4);
   const trickCard = { w: trickW, h: trickW * 1.4 };
   const cy = northBottom + avail / 2;
 
@@ -146,7 +147,7 @@ export function tableMetrics(o: TableOpts) {
 export function trickPlace(m: { W: number; short: boolean; trickCard: { w: number; h: number }; cy: number; sideChipTop: number }, leftEdge: number, rightEdge: number) {
   const { W, cy } = m;
   let tw = m.trickCard.w;
-  const band = (th: number) => !m.short && m.sideChipTop < cy + th * 1.08 + 4 && m.sideChipTop + SEAT_CHIP_H + 4 > cy - th * 1.08;
+  const band = (th: number) => !m.short && m.sideChipTop < cy + th * 0.92 + 4 && m.sideChipTop + SEAT_CHIP_H + 4 > cy - th * 0.92;
   if (band(tw * 1.4)) {
     leftEdge = Math.max(leftEdge, 12 + SEAT_CHIP_W + 6);
     rightEdge = Math.min(rightEdge, W - 12 - SEAT_CHIP_W - 6);
@@ -158,8 +159,8 @@ export function trickPlace(m: { W: number; short: boolean; trickCard: { w: numbe
   const tcx = Math.min(Math.max(W / 2, leftEdge + minHalf), rightEdge - minHalf);
   const spread = Math.max(1.15, Math.min(1.7, Math.min(tcx - leftEdge, rightEdge - tcx) / tw));
   const pos = {
-    N: { x: tcx - tw / 2, y: cy - th * 1.08 },
-    S: { x: tcx - tw / 2, y: cy + th * 0.08 },
+    N: { x: tcx - tw / 2, y: cy - th * 0.92 },
+    S: { x: tcx - tw / 2, y: cy - th * 0.08 },
     W: { x: tcx - tw * spread, y: cy - th * 0.5 },
     E: { x: tcx + tw * (spread - 1), y: cy - th * 0.5 },
   };
