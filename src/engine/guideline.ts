@@ -57,3 +57,16 @@ export function tierOf(level: number, strain: Strain): Tier {
   const game = strain === 'NT' ? 3 : strain === 'S' || strain === 'H' ? 4 : 5;
   return level >= game ? 'game' : 'part';
 }
+
+/**
+ * How a contract your side bid compares with the guideline: the right size, too low or too high.
+ * A different tier settles it. Inside the same tier, more tricks than needed is still too high:
+ * 3 clubs when the guideline says a part-score at the two level, or five of a major when four is game.
+ */
+export function compare(guide: Guide, level: number, strain: Strain): 'right' | 'low' | 'high' {
+  const gap = TIERS.indexOf(tierOf(level, strain)) - TIERS.indexOf(guide.tier);
+  if (gap) return gap < 0 ? 'low' : 'high';
+  if (guide.tier === 'part') return guide.contract && level > guide.contract.level ? 'high' : 'right';
+  if (guide.tier === 'game') return level > (strain === 'NT' ? 3 : strain === 'S' || strain === 'H' ? 4 : 5) ? 'high' : 'right';
+  return 'right';
+}

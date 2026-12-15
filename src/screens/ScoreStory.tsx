@@ -16,7 +16,7 @@ import type { PlayState } from '../engine/play';
 import type { PlaySetup } from '../engine/setup';
 import { bestTotal, seatsOf, studyHand, type HandStudy, type ScoreChange } from '../engine/handStudy';
 import { bestContract, STRAINS, studyContracts, type ContractStudy } from '../engine/contracts';
-import { guideFor, tierOf, TIERS } from '../engine/guideline';
+import { compare, guideFor } from '../engine/guideline';
 import { signed } from '../ui/ScoreCard';
 import { cardText, seatName, strainText, t } from '../i18n';
 
@@ -142,8 +142,7 @@ export function ScoreStory({
     const yours = contractText(setup.level, setup.strain);
     const side = guide.fit ? t('guide.sideFit', { points: guide.points, cards: guide.fit.cards, suit: SUIT_SYMBOL[guide.fit.suit] }) : t('guide.sideNoFit', { points: guide.points });
     const rule = guide.contract ? t(`guide.${guide.tier}`, { contract: contractText(guide.contract.level, guide.contract.strain) }) : t('guide.none');
-    const gap = TIERS.indexOf(tierOf(setup.level, setup.strain)) - TIERS.indexOf(guide.tier);
-    const verdict = ours ? t(gap === 0 ? 'guide.right' : gap < 0 ? 'guide.low' : 'guide.high', { contract: yours }) : t(guide.tier === 'none' ? 'guide.passRight' : 'guide.shouldBid', { contract: yours });
+    const verdict = ours ? t(`guide.${compare(guide, setup.level, setup.strain)}`, { contract: yours }) : t(guide.tier === 'none' ? 'guide.passRight' : 'guide.shouldBid', { contract: yours });
     return [
       [t('guide.side'), side],
       [t('guide.rule'), rule],

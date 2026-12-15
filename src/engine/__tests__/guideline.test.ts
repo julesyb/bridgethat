@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guideFor, tierOf } from '../guideline';
+import { compare, guideFor, tierOf, type Guide } from '../guideline';
 import type { Card, Deal, Suit } from '../cards';
 
 const hand = (spec: Partial<Record<Suit, number[]>>): Card[] => (Object.entries(spec) as [Suit, number[]][]).flatMap(([suit, ranks]) => ranks.map((rank) => ({ suit, rank })));
@@ -29,5 +29,17 @@ describe('guideFor', () => {
     expect(tierOf(4, 'D')).toBe('part');
     expect(tierOf(5, 'C')).toBe('game');
     expect(tierOf(6, 'H')).toBe('slam');
+  });
+  it('calls a contract too high when it is above the guideline level', () => {
+    const part: Guide = { points: 21, fit: { suit: 'C', cards: 9 }, tier: 'part', contract: { level: 2, strain: 'C' } };
+    expect(compare(part, 2, 'C')).toBe('right');
+    expect(compare(part, 1, 'NT')).toBe('right');
+    expect(compare(part, 3, 'C')).toBe('high');
+    expect(compare(part, 3, 'NT')).toBe('high');
+    const game: Guide = { points: 27, fit: { suit: 'H', cards: 8 }, tier: 'game', contract: { level: 4, strain: 'H' } };
+    expect(compare(game, 4, 'H')).toBe('right');
+    expect(compare(game, 3, 'NT')).toBe('right');
+    expect(compare(game, 5, 'H')).toBe('high');
+    expect(compare(game, 2, 'H')).toBe('low');
   });
 });
