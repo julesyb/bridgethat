@@ -118,7 +118,7 @@ export function Bidding({
   // a wide screen with height to spare: the auction and the calls side by side, tops level, and your hand across the full width under them
   const split = side && !short;
   // the wide layout with height to spare; under this the auction and the calls give up room so your hand keeps the full width
-  const roomy = split && height >= 700;
+  const roomy = split && height >= 760;
   // a very narrow phone has room for the Redeal icon only, between Home and the hint and sound buttons
   const narrow = width < 360;
   const { p, update } = useProgress();
@@ -185,7 +185,8 @@ export function Bidding({
   const tight = short && height < 400;
   // count the high-card points for you: the switch, then the sum (or just the total with hints on)
   const countBlock = viewer ? (
-              <View style={{ alignItems: 'center', gap: 6 }}>
+              // the sum sits beside the button where there is room, so it costs no height
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 12, rowGap: 6 }}>
                 {/* count the high-card points for you: a mark on each honour and the sum */}
                 <Pressable
                   onPress={() => update((x) => ({ ...x, countPoints: !x.countPoints }))}
@@ -337,9 +338,9 @@ export function Bidding({
             {prompt}
             <View>
               <AuctionView maxLines={padLines} written={side ? Math.min(4, padLines) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
-              {pinned ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, borderRadius: radius.card, borderWidth: 1, borderColor: c.lineControl }}>{meaningBlock ?? hintBlock}</View> : null}
+              {pinned ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, borderRadius: radius.card, borderWidth: 1, borderColor: c.lineControl }}>{hintBlock ?? meaningBlock}</View> : null}
             </View>
-            {roomy ? null : meaningBlock && !pinned ? (
+            {roomy ? null : meaningBlock && !pinned && !hintBlock ? (
               meaningBlock
             ) : tapHint && !split ? (
               <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: split ? 2 : -6 }}>{t('bid.tapCall')}</Text>
@@ -420,8 +421,7 @@ export function Bidding({
               </Brackets>
               </View>
             )}
-            {roomy ? meaningBlock : null}
-            {roomy ? hintBlock : null}
+            {roomy ? (hintBlock ?? meaningBlock) : null}
             {split ? null : handBlock}
             {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
             {side ? null : countBlock}

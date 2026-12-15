@@ -619,13 +619,14 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
           <View style={{ backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
             {/* what this deal was worth to you, then the contract and result as a scorecard writes them */}
             {over ? (
-              // the round is over: who won, then the sheet (it already holds this deal and best play)
+              // the round is over: who won, then this deal, then the sheet
               <View style={{ padding: 18 }}>
                 <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t(rubber ? 'rubber.over' : 'chicago.roundOver')}</Text>
                 <Text style={{ fontFamily: font.display, fontSize: size.heading + 4, color: diff > 0 ? c.good : diff < 0 ? c.bad : c.ink, marginTop: 4 }}>{lead}</Text>
               </View>
-            ) : (
-            <View style={{ padding: 18 }}>
+            ) : null}
+            {/* this deal's own score and its Explain button: shown on the round's last deal too, under who won */}
+            <View style={{ padding: 18, borderTopWidth: over ? 1 : 0, borderTopColor: c.line }}>
               {/* what it was worth and how; the deal itself is written on the pad below, so it is only spelled out here when there is no pad */}
               {rows.length ? null : <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
                 {label} · <Text style={{ color: c.ink }}>{setup.level}</Text>
@@ -653,7 +654,6 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
                 </View>
               ) : null}
             </View>
-            )}
             {/* the score pad after every hand, with this deal written in and the totals at the foot */}
             {rows.length ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
