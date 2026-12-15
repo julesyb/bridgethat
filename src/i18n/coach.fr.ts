@@ -112,6 +112,11 @@ export const coachFr: Partial<Record<keyof typeof coachEn, string>> = {
   'coach.hint.hold': 'Vous avez {p} points d’honneurs{shape}.',
   'coach.hint.balanced': ' et une main régulière',
   'coach.hint.suit': ' et {n} {suit}',
+  'coach.hint.void': ' et pas de {suit}',
+  'coach.jacoby.short': "Le 2SA du partenaire montre au moins quatre {major} et de quoi jouer la manche. Montrez d'abord votre courte : {call} annonce un singleton ou une chicane à {suit}.",
+  'coach.jacoby.strong': "Le 2SA du partenaire montre au moins quatre {major} et de quoi jouer la manche. Sans courte et avec 18 points ou plus, {call} montre du supplément et une idée de chelem.",
+  'coach.jacoby.medium': "Le 2SA du partenaire montre au moins quatre {major} et de quoi jouer la manche. Sans courte et avec 15 à 17 points, {call} montre un petit supplément.",
+  'coach.jacoby.min': "Le 2SA du partenaire montre au moins quatre {major} et de quoi jouer la manche. Sans courte et avec une ouverture minimum, dites la manche : {call}.",
 
   'coach.tip.drawOne': 'La défense a encore {n} atout. En le faisant tomber maintenant, vous l’empêchez de couper vos levées plus tard.',
   'coach.tip.drawMany': 'La défense a encore {n} atouts. En les faisant tomber maintenant, vous l’empêchez de couper vos levées plus tard.',

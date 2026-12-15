@@ -8,7 +8,7 @@ import { openingBid, respondTo1NT, respondToMajor, directAction, acolNotrumpRebi
 import { newPlay, playCard, type PlayState } from './play';
 import type { Decision } from './coach';
 import type { PlaySetup } from './setup';
-import { t, suitWord, type Key } from '../i18n';
+import { t, suitWord, callText, type Key } from '../i18n';
 
 /** The coach's suggestion for your call, with the reason when it's a standard situation, in the given system. */
 export function hintFor(hand: Card[], a: Auction, system: BiddingSystem = 'standard'): { call: string; why: string } {
@@ -32,6 +32,17 @@ export function hintFor(hand: Card[], a: Auction, system: BiddingSystem = 'stand
       const adv = acolNotrumpRebid(hand, r.strain);
       if (adv) why = reasonIf(adv);
     }
+  } else if (system === 'standard' && bids.length === 2 && bids[0].seat === 'S' && bids[1].seat === 'N' && bids[1].c === '2NT' && mine.length === 1) {
+    // I opened a major, partner answered Jacoby 2NT: shortness first, then strength
+    const o = parseBid(bids[0].c)!;
+    const c = parseBid(call);
+    if (o.level === 1 && (o.strain === 'H' || o.strain === 'S') && c) {
+      const major = suitWord(o.strain);
+      if (c.level === 3 && c.strain !== 'NT' && c.strain !== o.strain) why = t('coach.jacoby.short', { major, suit: suitWord(c.strain as 'S' | 'H' | 'D' | 'C', true), call: callText(call) });
+      else if (c.level === 3 && c.strain === o.strain) why = t('coach.jacoby.strong', { major, call: callText(call) });
+      else if (c.level === 3 && c.strain === 'NT') why = t('coach.jacoby.medium', { major, call: callText(call) });
+      else if (c.level === 4 && c.strain === o.strain) why = t('coach.jacoby.min', { major, call: callText(call) });
+    }
   } else if (sideOf(bids[0].seat) === 'EW' && !ours.length && bids.length === 1) {
     const o = parseBid(bids[0].c)!;
     if (o.level === 1 && o.strain !== 'NT') why = reasonIf(directAction(hand, o.strain));
@@ -43,7 +54,10 @@ export function hintFor(hand: Card[], a: Auction, system: BiddingSystem = 'stand
     const bid = parseBid(call);
     // name the suit the call is about; for notrump, double or pass, the longest suit
     const suit = bid && bid.strain !== 'NT' ? (bid.strain as 'S' | 'H' | 'D' | 'C') : (['S', 'H', 'D', 'C'] as const).slice().sort((x, y) => len(y) - len(x))[0];
-    const shape = bid && bid.strain === 'NT' ? (isBalanced(hand) ? t('coach.hint.balanced') : '') : t('coach.hint.suit', { n: word(len(suit)), suit: suitWord(suit, len(suit) === 1) });
+    const n = len(suit);
+    const shape = bid && bid.strain === 'NT' ? (isBalanced(hand) ? t('coach.hint.balanced') : '')
+      : n === 0 ? t('coach.hint.void', { suit: suitWord(suit) })
+      : t('coach.hint.suit', { n: word(n), suit: n === 1 ? t(`coach.suitSg.${suit}` as Key) : suitWord(suit) });
     why = t('coach.hint.hold', { p: hcp(hand), shape });
   }
   // full words, not abbreviations
