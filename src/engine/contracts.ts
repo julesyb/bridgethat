@@ -97,11 +97,13 @@ export function studyContracts(deal: Deal, declarer: Seat, known: Partial<Record
  * The contract worth most to declarer's side: for each denomination every level that makes, scored by `points`.
  * On equal points the lower contract wins (4♥ rather than 5♥). Null when nothing makes or nothing is known.
  * `over`: only contracts that outbid this one count (the other side's contract, when they won the auction).
+ * `prefer`: a contract that wins a tie for the most points (the one the bidding guideline points to).
  */
 export function bestContract(
   tricks: Partial<Record<Strain, number | null>>,
   points: (tricks: number, level: number, strain: Strain) => number,
   over?: { level: number; strain: Strain },
+  prefer?: { level: number; strain: Strain } | null,
 ): { level: number; strain: Strain; tricks: number; points: number } | null {
   let best: { level: number; strain: Strain; tricks: number; points: number } | null = null;
   for (const strain of STRAINS) {
@@ -110,7 +112,8 @@ export function bestContract(
     const from = over ? (STRAINS.indexOf(strain) > STRAINS.indexOf(over.strain) ? over.level : over.level + 1) : 1;
     for (let level = from; level <= Math.min(7, n - 6); level++) {
       const pts = points(n, level, strain);
-      if (!best || pts > best.points) best = { level, strain, tricks: n, points: pts };
+      const preferred = !!prefer && prefer.level === level && prefer.strain === strain;
+      if (!best || pts > best.points || (pts === best.points && preferred)) best = { level, strain, tricks: n, points: pts };
     }
   }
   return best;

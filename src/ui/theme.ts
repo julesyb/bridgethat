@@ -7,15 +7,15 @@
 import { createContext, useContext } from 'react';
 
 const darkColors = {
-  bg: '#08090A', //          near-black, very slightly cool (Linear's base)
-  surface: '#111214',
-  surfaceAlt: '#17181B', //  surface-2
+  bg: '#0E1013', //          a soft near-black: pure black glares against bright text
+  surface: '#1A1D21', //     cards stand clearly off the page
+  surfaceAlt: '#24282D', //  surface-2
   ink: '#F7F8F8', //         text-1
-  inkSoft: '#8A8F98', //     text-2
-  inkFaint: '#7E8086', //    text-3
-  line: 'rgba(255,255,255,0.07)', // 1px borders do the separating; no shadows on the page
-  lineControl: '#626267', // borders on anything you can tap
-  track: '#5D5D62',
+  inkSoft: '#B9BEC7', //     text-2, light enough to read at small sizes (about 9:1 on the page)
+  inkFaint: '#9DA3AD', //    text-3 (about 7:1)
+  line: 'rgba(255,255,255,0.18)', // 1px borders do the separating; no shadows on the page
+  lineControl: '#9499A2', // borders on anything you can tap
+  track: '#737780',
   primary: '#3FB37A', //     green, lifted so it reads as text on black too: the main button, the Learn card, whose turn it is
   onPrimary: '#0B0B0D',
   primarySoft: '#0F2A1D', // quiet green fill behind icons
@@ -27,10 +27,10 @@ const darkColors = {
   good: '#4ADE80', //        ok-text
   goodMark: '#22C55E',
   goodSoft: '#0F2A19',
-  bad: '#F87171', //         no-text
+  bad: '#FF8F8F', //         no-text
   badMark: '#EF4444',
   badSoft: '#2C1214',
-  heart: '#FF7A8A', //       red suits in text on the page
+  heart: '#FF8C99', //       red suits in text on the page
   spade: '#F2F3F5',
   table: '#3FA36F', //       the game board is felt green, the same in light and dark
   tableRim: 'rgba(11,11,13,0.12)',

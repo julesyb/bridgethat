@@ -31,4 +31,11 @@ describe('ContractStudy', () => {
     expect(s.tricks.S).toBe(ddTricks(newPlay(deal, 'S', 'S'), 1e9));
     expect(Object.keys(s.tricks)).toHaveLength(5);
   }, 120000);
+  it('takes the preferred contract on a tie', () => {
+    const pts = (n: number, level: number) => (n - 6) * 20 + (level >= 5 ? 300 : 0);
+    expect(bestContract({ C: 8 }, pts)).toMatchObject({ level: 1, strain: 'C' });
+    expect(bestContract({ C: 8 }, pts, undefined, { level: 2, strain: 'C' })).toMatchObject({ level: 2, strain: 'C', points: 40 });
+    // a preference never beats more points
+    expect(bestContract({ C: 11 }, pts, undefined, { level: 2, strain: 'C' })).toMatchObject({ level: 5, strain: 'C' });
+  });
 });

@@ -16,7 +16,7 @@ import type { PlayState } from '../engine/play';
 import type { PlaySetup } from '../engine/setup';
 import { bestTotal, seatsOf, studyHand, type HandStudy, type ScoreChange } from '../engine/handStudy';
 import { bestContract, STRAINS, studyContracts, type ContractStudy } from '../engine/contracts';
-import { guideFor, tierOf, TIERS } from '../engine/guideline';
+import { compare, guideFor } from '../engine/guideline';
 import { signed } from '../ui/ScoreCard';
 import { cardText, seatName, strainText, t } from '../i18n';
 
@@ -113,7 +113,9 @@ export function ScoreStory({
   const bidder = ours ? declarer : you;
   const contracts = useContracts(setup, done, bidder, ours && earlyKnown ? (best[0] as number) : null);
   const makes = contracts?.tricks ?? {};
-  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }) : null;
+  // the taught guideline: your side's points and trump fit, what they call for, and how the contract compares
+  const guide = useMemo(() => guideFor(setup.deal, you), [setup, you]);
+  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }, guide.contract) : null;
   // the contract that was played, at its best for your side, to set beside the best contract
   const mineTricks = earlyKnown ? (best[0] as number) : ours ? makes[setup.strain] : null;
   const mineBest = typeof mineTricks === 'number' ? pointsFor(mineTricks) : null;
@@ -136,14 +138,11 @@ export function ScoreStory({
     if (doubledPts !== null && doubledPts >= (top?.points ?? -Infinity)) return t('pts.bidDouble', { theirs: yours, pts: signed(doubledPts), mine });
     return t('pts.bidOver', { contract: contractText(top!.level, top!.strain), pts: signed(top!.points), mine });
   })();
-  // the taught guideline: your side's points and trump fit, what they call for, and how the contract compares
-  const guide = useMemo(() => guideFor(setup.deal, you), [setup, you]);
   const bidRows: [string, string][] = (() => {
     const yours = contractText(setup.level, setup.strain);
     const side = guide.fit ? t('guide.sideFit', { points: guide.points, cards: guide.fit.cards, suit: SUIT_SYMBOL[guide.fit.suit] }) : t('guide.sideNoFit', { points: guide.points });
     const rule = guide.contract ? t(`guide.${guide.tier}`, { contract: contractText(guide.contract.level, guide.contract.strain) }) : t('guide.none');
-    const gap = TIERS.indexOf(tierOf(setup.level, setup.strain)) - TIERS.indexOf(guide.tier);
-    const verdict = ours ? t(gap === 0 ? 'guide.right' : gap < 0 ? 'guide.low' : 'guide.high', { contract: yours }) : t(guide.tier === 'none' ? 'guide.passRight' : 'guide.shouldBid', { contract: yours });
+    const verdict = ours ? t(`guide.${compare(guide, setup.level, setup.strain)}`, { contract: yours }) : t(guide.tier === 'none' ? 'guide.passRight' : 'guide.shouldBid', { contract: yours });
     return [
       [t('guide.side'), side],
       [t('guide.rule'), rule],
@@ -252,13 +251,11 @@ export function ScoreStory({
         {setup.auction ? <AuctionView written a={setup.auction} you={you} /> : null}
         <View style={{ ...box, padding: 16, gap: 14 }}>
           {/* the same four rows every time: what your side held, what the guideline says, what was bid, what the cards really make */}
-          <View style={{ gap: 10 }}>
+          <View>
             {bidRows.map(([k, v], i) => (
-              <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
-                <Text style={{ width: 96, fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.4 }}>{k}</Text>
-                <View style={{ flex: 1 }}>
-                  <Rich text={v} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} />
-                </View>
+              <View key={i} style={{ paddingTop: i ? 10 : 0, paddingBottom: i === bidRows.length - 1 ? 0 : 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginBottom: 2 }}>{k}</Text>
+                <Rich text={v} style={{ fontSize: size.body, lineHeight: size.body * 1.35 }} />
               </View>
             ))}
           </View>
@@ -270,9 +267,9 @@ export function ScoreStory({
                   const isTop = !!top && top.strain === st;
                   const redSuit = st !== 'NT' && isRed(st);
                   return (
-                    <View key={st} accessible accessibilityLabel={`${strainText(st)}: ${typeof n === 'number' ? n : ''}`} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, borderWidth: isTop ? 2 : 1, borderColor: isTop ? c.good : c.line }}>
-                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: redSuit ? c.heart : c.ink }}>{st === 'NT' ? strainText('NT') : SUIT_SYMBOL[st]}</Text>
-                      <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink, fontVariant: ['tabular-nums'] }}>{typeof n === 'number' ? n : n === null ? '?' : '\u00b7'}</Text>
+                    <View key={st} accessible accessibilityLabel={`${strainText(st)}: ${typeof n === 'number' ? n : ''}`} style={{ flex: 1, alignItems: 'center', paddingVertical: isTop ? 7 : 8, borderRadius: 10, borderWidth: isTop ? 2 : 1, borderColor: isTop ? c.good : c.line }}>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: 24, height: 24, textAlign: 'center', color: redSuit ? c.heart : c.ink }}>{st === 'NT' ? strainText('NT') : SUIT_SYMBOL[st]}</Text>
+                      <Text style={{ fontFamily: font.display, fontSize: size.heading, lineHeight: 30, height: 30, textAlign: 'center', color: c.ink, fontVariant: ['tabular-nums'] }}>{typeof n === 'number' ? n : n === null ? '?' : '\u00b7'}</Text>
                     </View>
                   );
                 })}
