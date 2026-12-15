@@ -113,7 +113,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
             sub={line.replace(/\*\*/g, '')}
             chip={cur && curIdx !== null ? t('learn.moduleOf', { n: curIdx + 1, total: units.length }) : undefined}
             onPress={() => next()}
-            action={cur ? <Pill title={Object.keys(p.lessons).length ? t('common.continue') : t('common.start')} onPress={next} /> : undefined}
+            action={cur ? <Pill title={Object.keys(p.lessons).length || p.lessonSpot ? t('common.continue') : t('common.start')} onPress={next} /> : undefined}
           >
             <View style={{ marginTop: 14, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
               <BridgeMap total={units.length} done={curIdx ?? units.length} part={part} current={curIdx} onPick={pick} labels={units.map((u, i) => `${i + 1}. ${u.unit.title}`)} />
