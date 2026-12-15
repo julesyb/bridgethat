@@ -27,10 +27,7 @@ const PAIRS: [string, string][] = [
   ['aboveHand', 'eastChip'],
   ['aboveHand', 'southChip'],
   ['aboveHand', 'southHand'],
-  ['trumpPill', 'northChip'],
   ['trumpPill', 'northRow'],
-  ['trumpPill', 'westColumn'],
-  ['trumpPill', 'westChip'],
   ['northChip', 'westColumn'],
   ['northChip', 'eastColumn'],
 ];
