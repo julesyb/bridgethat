@@ -153,32 +153,37 @@ If the relay is ever changed to store games, or analytics are added, these answe
 
 ## Screenshots
 
-Marketing frames: royal blue (#5B8CFF) background, navy (#0F1B47) headline, the app screenshot below with rounded corners and corner brackets. Upload in this order.
+Marketing frames: the app's green as a top-to-bottom gradient (#2A8A58 to #0F3D25), a white headline with a line below, and the screen in a dark bezel running off the bottom edge. Upload in this order.
 
 | # | File | Headline | Line below |
 | --- | --- | --- | --- |
-| 1 | `01-home.png` | Learn bridge. Play bridge. | No account, no ads, no subscription. |
-| 2 | `02-learn.png` | Learn at the table | 14 modules, each with a short test. |
-| 3 | `03-hints.png` | Hints when you want them | The recommended call, your point count and play tips. |
-| 4 | `04-play.png` | A real auction and play, every hand | Chicago or rubber. Easy, Medium, Hard or Expert. |
-| 5 | `05-review.png` | Every hand reviewed | Your bidding against the guideline, then the play trick by trick. |
-| 6 | `06-friends.png` | Play with friends by Game PIN | 1 to 3 friends. The computer fills empty seats. |
+| 1 | `01-home.png` | From beginner to expert | The only bridge app you'll need. |
+| 2 | `02-learn.png` | Learn at the table | 14 modules, from your first trick to slam bidding. |
+| 3 | `03-hints.png` | Stuck on a bid? Ask for a hint | The recommended call, and the reason for it. |
+| 4 | `04-play.png` | Play real hands, any time | Chicago or rubber against the computer, at four levels. |
+| 5 | `05-review.png` | See what you could have done better | Every hand reviewed, from the bidding to the last trick. |
+| 6 | `06-friends.png` | Play with friends | Send a link or a PIN. The computer fills empty seats. |
 
-Folders:
+Folders, one per App Store Connect screenshot slot:
 
-- `docs/store/iphone-6.7/` 1290 x 2796 (App Store, iPhone 6.9" slot, which accepts this size)
-- `docs/store/ipad-12.9/` 2048 x 2732 (App Store, iPad 13" slot, which accepts this size)
-- `docs/store/google-play-phone/` 1080 x 1920 (Google Play, phone; not retaken on December 15, still the older screens)
+| Folder | Size | Slot |
+| --- | --- | --- |
+| `docs/store/iphone-6.9/` | 1320 x 2868 | iPhone 6.9" (the one Apple requires; smaller iPhones scale from it) |
+| `docs/store/iphone-6.7/` | 1290 x 2796 | iPhone 6.7" (also accepted in the 6.9" slot) |
+| `docs/store/iphone-6.5/` | 1284 x 2778 | iPhone 6.5" |
+| `docs/store/ipad-13/` | 2064 x 2752 | iPad 13" (the one Apple requires for iPad) |
+| `docs/store/ipad-12.9/` | 2048 x 2732 | iPad 12.9" |
+| `docs/store/google-play-phone/` | 1080 x 1920 | Google Play, phone. Not rebuilt: still the older blue frames and older screens. |
 
 ### Regenerating
 
-The screenshots come from the web build. The deals are random, so each run shows different hands.
+The screens come from the web build. The deals are random, so each run shows different hands. One iPhone capture and one iPad capture serve every frame size of their kind.
 
 ```
 npx expo export -p web --output-dir <build>
 npx serve -s <build> -l 4190                                  # leave running
-node docs/store/capture.js http://localhost:4190 <raw> [play,iphone67,ipad129]
-python3 docs/store/compose.py <raw> docs/store <fontDir>      # fontDir: InterTight_700Bold.ttf, Inter_500Medium.ttf
+node docs/store/capture.js http://localhost:4190 <raw> iphone67,ipad129
+node docs/store/compose.js <raw> docs/store <fontDir>         # fontDir: InterTight_700Bold.ttf, Inter_500Medium.ttf
 ```
 
 The fonts are in `node_modules/@expo-google-fonts/inter-tight/700Bold/` and `node_modules/@expo-google-fonts/inter/500Medium/`.
