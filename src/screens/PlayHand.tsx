@@ -304,6 +304,8 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     if (defending ? seat === 'S' : sideOf(seat) === 'NS') decisions.current.push({ before: st, card });
     setUndoable((u) => [...u, st]);
     setSt((s) => (s === st ? playCard(s, card) : s));
+    // a hint is for one turn: the bulb goes off once you've played, and you tap it again when you want another
+    if (p.tips) update((x) => ({ ...x, tips: false }));
   };
 
   /** the table as it was before each card you played this sitting, newest last: Undo goes back one (and takes the robots' cards after it too) */

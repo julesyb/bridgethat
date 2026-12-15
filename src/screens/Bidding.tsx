@@ -180,6 +180,8 @@ export function Bidding({
     if (!myTurn) return;
     setChosen(null);
     cue('card', p);
+    // a hint is for one turn: the bulb goes off once you've called, and you tap it again when you want another
+    if (p.tips) update((x) => ({ ...x, tips: false }));
     if (onCall) onCall(x);
     else setA((cur) => ({ ...cur, calls: [...cur.calls, x] }));
   };
