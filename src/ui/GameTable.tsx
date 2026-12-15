@@ -13,7 +13,7 @@ import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
-import { ABOVE_ROOM, SEAT_CHIP_W, tableMetrics, trickPlace } from './tableLayout';
+import { ABOVE_ROOM, SEAT_CHIP_W, TRUMP_LABEL_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
@@ -668,7 +668,7 @@ function TrumpBadge({ strain, size: n, right, bare }: { strain: Strain; size: nu
         <Text style={{ fontFamily: nt ? font.display : undefined, fontSize: nt ? n * 0.4 : n * 0.66, lineHeight: nt ? n * 0.5 : n * 0.8, color: nt ? c.cardInk : isRed(strain) ? c.cardRed : c.cardInk }}>{nt ? 'NT' : SUIT_TEXT[strain]}</Text>
       </View>
       {/* on a short screen the word would lie over North's cards, so the tile stands alone */}
-      {bare ? null : <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: '#FFFFFF', opacity: 0.92 }}>{nt ? t('table.noTrumps') : t('table.trumps')}</Text>}
+      {bare ? null : <Text numberOfLines={1} adjustsFontSizeToFit style={{ maxWidth: TRUMP_LABEL_W, fontFamily: font.semibold, fontSize: size.tiny, color: '#FFFFFF', opacity: 0.92, textAlign: 'center' }}>{nt ? t('table.noTrumps') : t('table.trumps')}</Text>}
     </View>
   );
 }

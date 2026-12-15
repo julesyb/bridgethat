@@ -222,6 +222,7 @@ function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => 
 
 function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onRedeal, allowUndo }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; onRedeal?: () => void; allowUndo?: boolean }) {
   const c = useTheme();
+  const { short: layoutShort } = useLayout();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
   const declarer: Seat = setup.declarer ?? 'S';
@@ -354,6 +355,18 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
   const faceUp: Seat[] = [viewer, ...(declarer !== viewer && controller(declarer) === viewer ? [declarer] : []), ...(dummyDown ? [dummy] : [])];
 
+  // a phone held sideways has no room on the table for a tip, Claim or Undo: they go up into the header's row
+  const upTop = layoutShort;
+  const tipEl = tipShown ? (
+    <TipBubble
+      key={plan ? 'plan' : played}
+      text={tip!}
+      onClose={() => (plan ? setPlanSeen(true) : setTipClosedAt(played))}
+      onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
+    />
+  ) : null;
+  const claimEl = claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: '#FFFFFF' }} /> : null;
+  const undoEl = canUndo ? <UndoButton onPress={undo} onFelt /> : null;
   const header = (column: boolean) => (
     <TableHeader
       column={column}
@@ -370,11 +383,24 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       ]}
       right={<GameControls />}
       beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
-      inline={<GoalBar inline us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />}
+      inline={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+          {upTop && tipEl ? <View style={{ flexShrink: 1 }}>{tipEl}</View> : <GoalBar inline us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />}
+          {upTop ? claimEl : null}
+          {upTop ? undoEl : null}
+        </View>
+      }
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
           <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />
           {showCounts ? <CountStrip count={count} column={column} /> : null}
+          {upTop && (tipEl || claimEl || undoEl) ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              {tipEl}
+              {claimEl}
+              {undoEl}
+            </View>
+          ) : null}
         </View>
       }
     />
@@ -403,21 +429,14 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
           bottomInset={8}
           keepAbove
           aboveHand={
-            tipShown || claimable || canUndo ? (
+            !upTop && (tipEl || claimEl || undoEl) ? (
               // one row, in the strip the table keeps clear above your hand: the tip in the middle, Claim and Undo at the right
               <View style={{ width: '100%', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }} pointerEvents="box-none">
                 <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }} pointerEvents="box-none">
-                  {tipShown ? (
-                    <TipBubble
-                      key={plan ? 'plan' : played}
-                      text={tip!}
-                      onClose={() => (plan ? setPlanSeen(true) : setTipClosedAt(played))}
-                      onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
-                    />
-                  ) : null}
+                  {tipEl}
                 </View>
-                {claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: '#FFFFFF' }} /> : null}
-                {canUndo ? <UndoButton onPress={undo} onFelt /> : null}
+                {claimEl}
+                {undoEl}
               </View>
             ) : null
           }

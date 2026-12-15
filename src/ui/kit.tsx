@@ -90,7 +90,7 @@ export function Seg<V extends string | number>({ options, value, onChange }: { o
         const on = o.value === value;
         return (
           <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
-            <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.bg : c.inkSoft }}>{o.label}</Text>
+            <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.bg : c.inkSoft, textAlign: 'center' }}>{o.label}</Text>
           </Pressable>
         );
       })}

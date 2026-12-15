@@ -29,6 +29,8 @@ export const SEAT_CHIP_H = 36;
 export const SEAT_CHIP_W = 112;
 /** the play screen's strip above your hand: one row holding a short tip, Claim and Undo */
 export const ABOVE_ROOM = 56;
+/** the most the word under the trumps tile may take across */
+export const TRUMP_LABEL_W = 68;
 /** below this table height the strip would squeeze the trick to nothing, so it is not kept (the screen makes the
  * header smaller first, so on a phone held upright the table is always taller than this) */
 export const ABOVE_MIN_H = 440;
@@ -42,7 +44,7 @@ export function tableMetrics(o: TableOpts) {
     return { w, h: w * 1.4 };
   };
   // a phone held sideways gives the hands more of the height; tablets and desktops let cards grow larger
-  const big = fit(6.2, short ? 3.3 : 5.4, bigScreen ? 140 : 110);
+  const big = fit(6.2, short ? 3.8 : 5.4, bigScreen ? 140 : 110);
   const small = fit(9.5, short ? 5 : 7.5, bigScreen ? 92 : 72);
   const bottom = 12 + (o.bottomInset ?? 0);
 
@@ -53,10 +55,11 @@ export function tableMetrics(o: TableOpts) {
   // dummy's size comes first (a share of the height), then the trick fits in the space left.
   // On a tall screen the trumps tile shares the top corner with dummy's row, and trumps sort to the left,
   // so the row steps aside from the tile instead of running under it
-  const tileRoom = !short && o.trumpTile && o.faceUpN ? trumpSize + 10 : 0;
+  // the tile's word (Trumps, No trumps) is wider than the tile itself, so the room is kept for the wider of the two
+  const tileRoom = !short && o.trumpTile && o.faceUpN ? Math.max(trumpSize, TRUMP_LABEL_W) + 10 : 0;
   const dummyMaxW = short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24 - tileRoom;
   // 13 cards with three suit gaps, each showing a third of its width (rank and suit clear), need about 5.8 card widths
-  const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.24 : 0.18)) / 1.4, short ? Infinity : dummyMaxW / 5.8));
+  const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.21 : 0.18)) / 1.4, short ? Infinity : dummyMaxW / 5.8));
   const dH = dW * 1.4;
   // sideways, the seat chips sit beside the hands instead of under or over them
   const chipH = short ? 0 : 44;
@@ -101,6 +104,10 @@ export function tableMetrics(o: TableOpts) {
         eastChip: { x: W - 12 - SEAT_CHIP_W, y: sideChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         southChip: { x: W / 2 - SEAT_CHIP_W / 2, y: southChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         southHand: { x: 12, y: fanTop, w: W - 24, h: sFanH },
+        // the trumps tile with its word under it, and dummy's row beside it (when both are on the table)
+        ...(o.trumpTile && o.faceUpN
+          ? { trumpTile: { x: 14, y: 14, w: Math.max(trumpSize, TRUMP_LABEL_W), h: trumpSize + 22 }, dummyRow: { x: 12 + tileRoom, y: nTop, w: W - 24 - tileRoom, h: dH } }
+          : {}),
         ...(aboveRoom ? { aboveHand: { x: 12, y: handTop - aboveRoom, w: W - 24, h: aboveRoom } } : {}),
       };
 
