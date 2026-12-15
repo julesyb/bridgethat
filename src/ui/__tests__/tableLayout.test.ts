@@ -56,9 +56,9 @@ describe('table layout', () => {
         const r = m.regions as Record<string, Rect>;
         for (const [a, b] of PAIRS) {
           if (!r[a] || !r[b]) continue;
-          // the trick against North's chip is checked where the chip is tucked in beside West's column (letters); the centred chip
+          // the trick against North's chip is checked where the chip sits on the edge of North's row (letters); the chip
           // under its row is older and a lesson note on the smallest phone already lets the trick reach it
-          if (b === 'northChip' && a.startsWith('trick') && !m.tuck) continue;
+          if (b === 'northChip' && a.startsWith('trick') && !m.letters) continue;
           expect.soft(overlaps(r[a], r[b]), `${a} overlaps ${b} (${JSON.stringify(st)})`).toBe(false);
         }
       }

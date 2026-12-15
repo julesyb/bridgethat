@@ -494,12 +494,12 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       {/* North: dummy face up once it's down, otherwise backs. On a short screen the fan stops short of the corner, where the trumps tile and North's name sit */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
         {p.faceUp.N ? fan('N', p.hands.N, dW, dH, dummyMaxW, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
-        {short || m.tuck ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
+        {short || m.letters ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
         {midMode ? bidPill('N') : null}
       </View>
-      {m.tuck ? (
-        // North's letter sits just under the left end of its row, above West's column
-        <View pointerEvents={p.onSeat ? 'box-none' : 'none'} style={{ position: 'absolute', left: m.northChipX, top: m.northChipY, zIndex: 30 }}>
+      {m.letters ? (
+        // North's letter sits centred on the bottom edge of its row, over the blank lower part of the cards
+        <View pointerEvents={p.onSeat ? 'box-none' : 'none'} style={{ position: 'absolute', left: 0, right: 0, top: m.northChipY, alignItems: 'center', zIndex: 30 }}>
           <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
         </View>
       ) : null}
