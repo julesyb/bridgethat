@@ -3,7 +3,7 @@
  * so the play can be studied again. Pure functions, no UI.
  */
 import { hcp, isBalanced, sideOf, type Card } from './cards';
-import { parseBid, robotCall, seatAt, type Auction } from './auction';
+import { parseBid, robotCall, seatAt, meaningOf, type Auction } from './auction';
 import { openingBid, respondTo1NT, respondToMajor, directAction, acolNotrumpRebid, type BiddingSystem } from './bidding';
 import { newPlay, playCard, type PlayState } from './play';
 import type { Decision } from './coach';
@@ -58,7 +58,22 @@ export function hintFor(hand: Card[], a: Auction, system: BiddingSystem = 'stand
     const shape = bid && bid.strain === 'NT' ? (isBalanced(hand) ? t('coach.hint.balanced') : '')
       : n === 0 ? t('coach.hint.void', { suit: suitWord(suit) })
       : t('coach.hint.suit', { n: word(n), suit: n === 1 ? t(`coach.suitSg.${suit}` as Key) : suitWord(suit) });
-    why = t('coach.hint.hold', { p: hcp(hand), shape });
+    const hold = t('coach.hint.hold', { p: hcp(hand), shape });
+    // lead with what the call itself says, read the way the robots read it
+    if (call === 'P') {
+      // say why by who bid last: partner placed it, they bid and we have nothing to add, or we've said our piece
+      const last = bids[bids.length - 1];
+      if (!last) why = `${hold} ${t('coach.hint.passEnd')}`;
+      else if (last.seat === 'N') why = t('coach.hint.passPartner', { call: callText(last.c), hold });
+      else if (sideOf(last.seat) === 'EW' && !mine.length) why = t('coach.hint.passThem', { call: callText(last.c), hold });
+      else if (sideOf(last.seat) === 'EW') why = t('coach.hint.passSaid', { call: callText(last.c), hold });
+      else why = `${hold} ${t('coach.hint.passEnd')}`;
+    }
+    else {
+      let m = meaningOf({ dealer: a.dealer, calls: [...a.calls, call] }, a.calls.length, system);
+      if (m === t('mean.natural')) m = t('coach.hint.natural');
+      why = bid ? `${t('coach.hint.bid', { call: callText(call) })} ${m} ${hold}` : `${m} ${hold}`;
+    }
   }
   // full words, not abbreviations
   return { call, why: why.replace(/\bHCP\b/g, 'high-card points') };

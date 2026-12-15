@@ -23,3 +23,17 @@ describe('hint after Jacoby 2NT', () => {
     if (/clubs?\./.test(h.why)) expect(h.why).not.toContain('one clubs');
   });
 });
+
+describe('hint fallback', () => {
+  it('a bid says what it shows', () => {
+    // 1♦ X P: answering partner's takeout double
+    const h = hintFor(parseHand('QJ932.K4.874.Q32'), A('E', '1D', 'X', 'P'));
+    expect(h.why.startsWith(`Bid `)).toBe(true);
+    expect(h.why).not.toMatch(/^You hold/);
+  });
+  it('a pass after partner places the contract says so', () => {
+    const h = hintFor(parseHand('QJ932.K4.874.Q32'), A('N', '1NT', 'P', '2NT', 'P', '3NT', 'P'));
+    expect(h.call).toBe('P');
+    expect(h.why).toContain("partner's 3NT");
+  });
+});
