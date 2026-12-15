@@ -35,7 +35,7 @@ import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
 import { seatInfo, tableProps, useTrickPause, TRICK_PAUSE_MS } from './useTable';
 import { clearHand, saveHand, type SavedHand } from '../savedHand';
-import type { Auction } from '../engine/auction';
+import { seatAt, type Auction } from '../engine/auction';
 import { seatName, strainText, t } from '../i18n';
 
 /** Holds the deal; each new or replayed deal remounts a fresh Game, so no state needs resetting by hand. */
@@ -60,7 +60,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const rubberDeal = (s: Session) => rubberFresh(s.hands, (s.rows ?? []).length + 1, s.games ?? { NS: 0, EW: 0 });
   /** the deal after this sitting's last: Chicago follows its round (a new round after deal 4), single hands the board cycle */
   const freshAfter = (s: Session, board: number) => (mode === 'chicago' ? chicagoFresh(roundOver(s) ? 0 : dealsPlayed(s)) : mode === 'rubber' ? rubberDeal(roundOver(s) ? newSession('rubber') : s) : freshDeal((board % 16) + 1));
-  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null }>(() =>
+  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null; /** the bidding to pick up at, after Undo takes the play back into it */ auction?: Auction }>(() =>
     resume
       ? { id: 0, setup: resume.setup ?? null, fresh: resume.fresh }
       : {
@@ -127,7 +127,23 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     keepSitting(s);
     next();
   };
-  const keepAuction = (a: Auction) => keep && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
+  /** the bidding as it last stood, so Undo can take the play back into it */
+  const lastAuction = useRef<Auction | null>(null);
+  const keepAuction = (a: Auction) => {
+    lastAuction.current = a;
+    if (keep) saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
+  };
+  /**
+   * Undo past the first card: back into the bidding, to just before your last call (and the robots' calls after it),
+   * so you can bid again. Any cards on the table go back into the hands.
+   */
+  const rebid = () => {
+    const a = lastAuction.current;
+    if (!a) return;
+    const mine = a.calls.reduce((last, _, i) => (seatAt(a, i) === 'S' ? i : last), -1);
+    if (mine < 0) return;
+    setGame((g) => ({ id: g.id + 1, setup: null, fresh: g.fresh, auction: { ...a, calls: a.calls.slice(0, mine) } }));
+  };
   const keepPlay = (st: PlayState) => keep && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
   const restart = () => next();
   /**
@@ -155,11 +171,11 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
-      <Bidding fresh={game.fresh!} initial={resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal !== false ? redeal : undefined} allowUndo={p.undo !== false} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+      <Bidding fresh={game.fresh!} initial={game.auction ?? resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal !== false ? redeal : undefined} allowUndo={p.undo !== false} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal !== false ? () => setRedealing(true) : undefined} allowUndo={bidFirst && p.undo !== false} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal !== false ? () => setRedealing(true) : undefined} allowUndo={bidFirst && p.undo !== false} onRebid={bidFirst && p.undo !== false && lastAuction.current ? rebid : undefined} />
     </FadeIn>
   );
   return (
@@ -220,7 +236,7 @@ function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => 
   );
 }
 
-function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onRedeal, allowUndo }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; onRedeal?: () => void; allowUndo?: boolean }) {
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onRedeal, allowUndo, onRebid }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; onRedeal?: () => void; allowUndo?: boolean; /** Undo with no card of yours left to take back: back into the bidding */ onRebid?: () => void }) {
   const c = useTheme();
   const { short: layoutShort } = useLayout();
   const { p, update } = useProgress();
@@ -313,7 +329,9 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const [undoable, setUndoable] = useState<PlayState[]>([]);
   const undo = () => {
     const before = undoable[undoable.length - 1];
-    if (!before || phase !== 'play' || over) return;
+    if (phase !== 'play' || over) return;
+    // nothing of yours left to take back in the play: Undo goes on into the bidding
+    if (!before) return onRebid?.();
     // the review only studies cards that stood
     const d = decisions.current;
     if (d.length && d[d.length - 1].before === before) d.pop();
@@ -337,7 +355,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const showCounts = hints && !defending;
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
-  const canUndo = !!allowUndo && phase === 'play' && !over && undoable.length > 0;
+  const canUndo = !!allowUndo && phase === 'play' && !over && (undoable.length > 0 || !!onRebid);
 
   // the review keeps the full green board it always had
   if (phase === 'debrief')
