@@ -32,7 +32,8 @@ export function ScoreCard({ rows, maxRows = 6, chicago, total }: { rows: ScoreRo
   const colW = 64;
   const hand = size.body + 8; // the handwriting face runs small
   const printed = { fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.2, color: PRINT } as const;
-  const written = { fontFamily: font.hand, fontSize: hand, lineHeight: hand + 4, color: PEN } as const;
+  // the handwriting runs past its own box on the right, and iOS clips it there, so the text gets room to finish its stroke
+  const written = { fontFamily: font.hand, fontSize: hand, lineHeight: hand + 4, color: PEN, paddingHorizontal: 4 } as const;
   const col = { width: colW, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: RULE } as const;
   const points = (n: number, i: number) => (n ? <Text style={[written, lean(i + 1), { fontVariant: ['tabular-nums'] }, n > 999 ? { fontSize: hand - 3 } : null]}>{n}</Text> : null);
   return (

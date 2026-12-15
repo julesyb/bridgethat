@@ -624,7 +624,8 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
     return out;
   })();
   return (
-    <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg }}>
+    // above everything on the table, the table's own buttons included, so they don't show through the sheet
+    <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg, zIndex: 100, elevation: 10 }}>
       <Header onBack={onExit} title={t('common.home')} soft />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 24 }}>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
