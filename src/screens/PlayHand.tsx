@@ -555,7 +555,8 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
     </View>
   ) : (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      <View style={{ height: 58, justifyContent: 'flex-end' }}>
+      {/* an upright card and a sideways one, centred on the same line so the two counts sit level */}
+      <View style={{ height: 58, justifyContent: 'center' }}>
         <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: font.display, fontSize: 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
         </View>
