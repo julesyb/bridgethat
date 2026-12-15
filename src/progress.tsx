@@ -46,6 +46,8 @@ export interface Progress {
   /** Count points: marks each honour with its points and shows the sum on the bidding screen */
   countPoints?: boolean;
   theme: ThemePref;
+  /** set once light became the starting look: anyone still on the old automatic default moves to light, and can pick Auto again */
+  lightDefault?: boolean;
   haptics: boolean;
   sounds: boolean;
   /** first name shown on challenge links (optional, stays on device) */
@@ -103,7 +105,8 @@ export const freshProgress = (): Progress => ({
   path: 'deep',
   dailyGoal: 50,
   unlockAll: true,
-  theme: 'system',
+  theme: 'light',
+  lightDefault: true,
   haptics: true,
   sounds: true,
   tips: false,
@@ -202,7 +205,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           const moved = saved.controlsV2 ? {} : { tips: false, controlsV2: true };
           // text sizes moved down a step (Standard is now a normal size): keep anyone who chose Large or Largest at the size they had
           const scale = saved.textScale === 1.15 ? TEXT_SCALES[2] : saved.textScale === 1.3 ? TEXT_SCALES[3] : saved.textScale;
-          setP({ ...freshProgress(), ...saved, ...moved, ...(scale !== undefined ? { textScale: scale } : null), unlockAll: true, path: 'deep' });
+          const look = saved.lightDefault ? {} : { lightDefault: true, ...(saved.theme === 'system' || !saved.theme ? { theme: 'light' as ThemePref } : null) };
+          setP({ ...freshProgress(), ...saved, ...moved, ...look, ...(scale !== undefined ? { textScale: scale } : null), unlockAll: true, path: 'deep' });
         }
         // everyone gets a character to start with; change it in Settings
         setP((x) => (x.avatar ? x : { ...x, avatar: newAvatarSeed() }));

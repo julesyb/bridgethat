@@ -252,13 +252,11 @@ export function ScoreStory({
         {setup.auction ? <AuctionView written a={setup.auction} you={you} /> : null}
         <View style={{ ...box, padding: 16, gap: 14 }}>
           {/* the same four rows every time: what your side held, what the guideline says, what was bid, what the cards really make */}
-          <View style={{ gap: 10 }}>
+          <View>
             {bidRows.map(([k, v], i) => (
-              <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
-                <Text style={{ width: 96, fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.4 }}>{k}</Text>
-                <View style={{ flex: 1 }}>
-                  <Rich text={v} style={{ fontSize: size.small, lineHeight: size.small * 1.4 }} />
-                </View>
+              <View key={i} style={{ paddingTop: i ? 10 : 0, paddingBottom: i === bidRows.length - 1 ? 0 : 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginBottom: 2 }}>{k}</Text>
+                <Rich text={v} style={{ fontSize: size.body, lineHeight: size.body * 1.35 }} />
               </View>
             ))}
           </View>
@@ -270,9 +268,9 @@ export function ScoreStory({
                   const isTop = !!top && top.strain === st;
                   const redSuit = st !== 'NT' && isRed(st);
                   return (
-                    <View key={st} accessible accessibilityLabel={`${strainText(st)}: ${typeof n === 'number' ? n : ''}`} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, borderWidth: isTop ? 2 : 1, borderColor: isTop ? c.good : c.line }}>
-                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: redSuit ? c.heart : c.ink }}>{st === 'NT' ? strainText('NT') : SUIT_SYMBOL[st]}</Text>
-                      <Text style={{ fontFamily: font.display, fontSize: size.heading, color: c.ink, fontVariant: ['tabular-nums'] }}>{typeof n === 'number' ? n : n === null ? '?' : '\u00b7'}</Text>
+                    <View key={st} accessible accessibilityLabel={`${strainText(st)}: ${typeof n === 'number' ? n : ''}`} style={{ flex: 1, alignItems: 'center', paddingVertical: isTop ? 7 : 8, borderRadius: 10, borderWidth: isTop ? 2 : 1, borderColor: isTop ? c.good : c.line }}>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: 24, height: 24, textAlign: 'center', color: redSuit ? c.heart : c.ink }}>{st === 'NT' ? strainText('NT') : SUIT_SYMBOL[st]}</Text>
+                      <Text style={{ fontFamily: font.display, fontSize: size.heading, lineHeight: 30, height: 30, textAlign: 'center', color: c.ink, fontVariant: ['tabular-nums'] }}>{typeof n === 'number' ? n : n === null ? '?' : '\u00b7'}</Text>
                     </View>
                   );
                 })}
