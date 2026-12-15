@@ -28,8 +28,9 @@ const PAIRS: [string, string][] = [
   ['aboveHand', 'southChip'],
   ['aboveHand', 'southHand'],
   ['trumpPill', 'northRow'],
+  ['northChip', 'northRow'],
   ['northChip', 'westColumn'],
-  // and with letters, North's chip lies over its row's corner: nothing else may touch it
+  // North's chip, under its row: no trick card may reach it
   ...(['trickN', 'trickE', 'trickS', 'trickW'] as const).map((c): [string, string] => [c, 'northChip']),
   ['northChip', 'westChip'],
   ['northChip', 'eastColumn'],
@@ -56,9 +57,6 @@ describe('table layout', () => {
         const r = m.regions as Record<string, Rect>;
         for (const [a, b] of PAIRS) {
           if (!r[a] || !r[b]) continue;
-          // the trick against North's chip is checked where the chip sits on the edge of North's row (letters); the chip
-          // under its row is older and a lesson note on the smallest phone already lets the trick reach it
-          if (b === 'northChip' && a.startsWith('trick') && !m.letters) continue;
           expect.soft(overlaps(r[a], r[b]), `${a} overlaps ${b} (${JSON.stringify(st)})`).toBe(false);
         }
       }
