@@ -74,7 +74,13 @@
           ]
         }
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -101,7 +107,10 @@
       "expo-audio"
     ],
     "extra": {
-      "eas": {}
-    }
+      "eas": {
+        "projectId": "069abce0-b5f1-4d3d-b28c-4ded15f517e1"
+      }
+    },
+    "owner": "jube"
   }
 }
