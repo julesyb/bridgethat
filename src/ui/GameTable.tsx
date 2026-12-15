@@ -12,6 +12,7 @@ import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
+import { SEAT_CHIP_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
@@ -259,10 +260,12 @@ function SeatChip({ info, turn, glow, onPress, label, testID }: { info: SeatInfo
         paddingVertical: 2,
         paddingLeft: info.avatar ? 2 : 12,
         paddingRight: 12,
+        // the table keeps this much room for a chip, so a long name is cut short rather than run into a hand
+        maxWidth: SEAT_CHIP_W,
       }}
     >
       {info.avatar ? <Avatar seed={info.avatar} size={26} /> : null}
-      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk }} numberOfLines={1}>
+      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk, flexShrink: 1 }} numberOfLines={1}>
         {info.name}
       </Text>
       {info.tricks !== undefined ? (
@@ -299,44 +302,11 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   });
   const pick = useCallback((seat: Seat, cd: Card) => onCard.current?.(seat, cd), []);
 
-  // card sizes follow the screen: width limits how many fit across, height limits how tall they can be,
-  // so the same table works on a small phone, a phone held sideways, a foldable, an iPad and a desktop
-  const fit = (perWidth: number, perHeight: number, max: number) => {
-    const w = Math.min(max, W / perWidth, H / perHeight / 1.4);
-    return { w, h: w * 1.4 };
-  };
-  // a phone held sideways gives the hands more of the height; tablets and desktops let cards grow larger
-  const big = fit(6.2, short ? 3.3 : 5.4, bigScreen ? 140 : 110);
-  const small = fit(9.5, short ? 5 : 7.5, bigScreen ? 92 : 72);
-  const bottom0 = 12 + (p.bottomInset ?? 0);
-
-  const nTop = 14;
-  const trumpSize = Math.round(Math.max(44, Math.min(64, W * 0.06)));
-  const sFanH = big.h * 1.26;
-
-  // dummy's size comes first (a share of the height), then the trick fits in the space left
-  // dummy is a row like your own hand, the same size where the height allows
-  // on a tall screen the trumps tile shares the top corner with dummy's row, and trumps sort to the left,
-  // so the row steps aside from the tile instead of running under it
-  const tileRoom = !short && p.showTrump && p.trump && p.faceUp.N ? trumpSize + 10 : 0;
+  // every position on the table comes from tableLayout, which a test checks at every screen size for overlaps
+  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0 });
+  const { big, small, nTop, trumpSize, sFanH, tileRoom, dummyMaxW, dW, dH, northBottom, handTop, noteRoom, cy, bottom } = m;
+  const bottom0 = bottom;
   const tileRight = !!p.faceUp.W && !p.faceUp.E;
-  const dummyMaxW = short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24 - tileRoom;
-  // 13 cards with three suit gaps, each showing a third of its width (rank and suit clear), need about 5.8 card widths
-  const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.24 : 0.18)) / 1.4, short ? Infinity : dummyMaxW / 5.8));
-  const dH = dW * 1.4;
-  // sideways, the seat chips sit beside the hands instead of under or over them
-  const chipH = short ? 0 : 44;
-  const northBottom = nTop + (p.faceUp.N ? dH * 1.18 : small.h * 0.8) + chipH;
-  const handTop = H - bottom0 - sFanH - (short ? 0 : 40);
-  // a lesson note shown with a trick out sits between the trick and your hand, so the trick gives it room
-  const NOTE_ROOM = 130;
-  const noteRoom = p.middle && p.trick.length > 0 && !short ? NOTE_ROOM : 0;
-  const avail = Math.max(120, handTop - northBottom - noteRoom);
-  const tFit = fit(6.5, 5, bigScreen ? 128 : 100);
-  const trickW = Math.min(tFit.w, avail / 2.3 / 1.4);
-  const trickCard = { w: trickW, h: trickW * 1.4 };
-  const cy = northBottom + avail / 2;
-  const bottom = bottom0;
 
   const order = (p.trump && TRUMP_ORDER[p.trump]) || FAN_ORDER;
   const sorted = (cs: Card[]) => order.flatMap((s) => suitCards(cs, s));
@@ -455,12 +425,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     );
   };
 
-  const sideH = H * 0.42;
-  // a face-up side hand starts below North's cards, so the two never overlap
-  const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (p.faceUp.N ? dH : small.h * 0.8) + 8);
-  const tw = trickCard.w;
-  const th = trickCard.h;
-  const sideMaxH = H * 0.24 + sideH + 4 - sideTop;
+  const { sideH, sideTop, sideMaxH, colTop } = m;
   const sideWidth = (seat: Seat) => {
     if (!p.faceUp[seat]) return small.h * 0.75 + 24;
     return sideLayout(p.hands[seat], sideMaxH).width + 24;
@@ -469,7 +434,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const rightEdge = W - sideWidth('E');
   // a seat with no cards shown sits at the side of the table, level with the middle, as at a real table
   const bare = (seat: Seat) => !p.faceUp[seat] && p.hands[seat].length === 0;
-  const sideChipTop = (seat: Seat) => (bare(seat) && !short ? cy - 18 : short ? H * 0.24 + sideH * 0.4 : H * 0.24 + sideH + 14);
+  const sideChipTop = (seat: Seat) => (bare(seat) && !short ? cy - 18 : m.sideChipTop);
   const MID_CLEAR = 160; // room each side for a seat chip and its call
   const bidOf = (seat: Seat) => (p.bids && p.bids[seat] && p.bids[seat] !== '?' && p.trick.length === 0 ? p.bids[seat]! : null);
   const bidPill = (seat: Seat) => {
@@ -481,17 +446,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     ) : null;
   };
   const midMode = !!p.middle;
-  // the trick sits in the middle of the screen; only when a side hand would touch it (a narrow phone with dummy
-  // at the side) does it move over, and only as far as it must
-  const minHalf = tw * 1.15;
-  const tcx = Math.min(Math.max(W / 2, leftEdge + minHalf), rightEdge - minHalf);
-  const spread = Math.max(1.15, Math.min(1.7, Math.min(tcx - leftEdge, rightEdge - tcx) / tw));
-  const pos: Record<Seat, { x: number; y: number }> = {
-    N: { x: tcx - tw / 2, y: cy - th * 1.08 },
-    S: { x: tcx - tw / 2, y: cy + th * 0.08 },
-    W: { x: tcx - tw * spread, y: cy - th * 0.5 },
-    E: { x: tcx + tw * (spread - 1), y: cy - th * 0.5 },
-  };
+  const { tw, th, pos } = trickPlace(m, leftEdge, rightEdge);
+
   /** where a card comes from when it wasn't in a visible fan: the seat's edge of the table */
   const edge: Record<Seat, Box> = {
     N: { x: W / 2 - tw / 2, y: -th * 0.6, w: tw * 0.8 },
@@ -540,14 +496,14 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       {/* a side dummy uses the full height beside the table, from under the header to just above the seat chip */}
       {p.faceUp.W ? sideFan('W', p.hands.W, 12, sideTop, sideMaxH) : null}
       {p.faceUp.E ? sideFan('E', p.hands.E, W - 12, sideTop, sideMaxH) : null}
-      <View style={{ position: 'absolute', left: 12, top: H * 0.24, alignItems: 'flex-start', gap: 8 }}>
+      <View style={{ position: 'absolute', left: 12, top: colTop, alignItems: 'flex-start', gap: 8 }}>
         {p.faceUp.W ? null : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
       <View style={{ position: 'absolute', left: short ? sideWidth('W') - 4 : 12, top: sideChipTop('W'), zIndex: 30, alignItems: 'flex-start', gap: 6 }}>
         <SeatChip info={p.seats.W} turn={p.turn === 'W'} {...chip('W')} />
         {midMode ? bidPill('W') : null}
       </View>
-      <View style={{ position: 'absolute', right: 12, top: H * 0.24, alignItems: 'flex-end' }}>
+      <View style={{ position: 'absolute', right: 12, top: colTop, alignItems: 'flex-end' }}>
         {p.faceUp.E ? null : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
       <View style={{ position: 'absolute', right: short ? sideWidth('E') - 4 : 12, top: sideChipTop('E'), zIndex: 30, alignItems: 'flex-end', gap: 6 }}>
