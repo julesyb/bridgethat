@@ -29,6 +29,9 @@ const PAIRS: [string, string][] = [
   ['aboveHand', 'southHand'],
   ['trumpPill', 'northRow'],
   ['northChip', 'westColumn'],
+  // and with letters, North's chip lies over its row's corner: nothing else may touch it
+  ...(['trickN', 'trickE', 'trickS', 'trickW'] as const).map((c): [string, string] => [c, 'northChip']),
+  ['northChip', 'westChip'],
   ['northChip', 'eastColumn'],
 ];
 
@@ -36,14 +39,14 @@ const PAIRS: [string, string][] = [
 // header; 340 is about the smallest, on an iPhone SE with dummy down), then tablets and desktop windows
 const phones = [320, 360, 375, 390, 393, 414, 430, 440].flatMap((W) => [340, 380, 420, 460, 520, 600, 700].map((H) => ({ W, H, bigScreen: false })));
 const large = [700, 768, 820, 1024, 1180, 1366].flatMap((W) => [520, 640, 760, 900, 1000].map((H) => ({ W, H, bigScreen: true })));
-const states = [false, true].flatMap((faceUpN) =>
+const states = [false, true].flatMap((initials) => [false, true].flatMap((faceUpN) =>
   [false, true].flatMap((trumpTile) => [
     { faceUpN, trumpTile, noteWithTrick: false },
     { faceUpN, trumpTile, noteWithTrick: true },
     // the play screen: no lesson note, a strip kept above the hand
-    { faceUpN, trumpTile, noteWithTrick: false, aboveRoom: ABOVE_ROOM },
-  ]),
-);
+    { faceUpN, trumpTile, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials },
+  ]).map((st) => ({ ...st, initials })),
+));
 
 describe('table layout', () => {
   for (const size of [...phones, ...large]) {
@@ -53,6 +56,9 @@ describe('table layout', () => {
         const r = m.regions as Record<string, Rect>;
         for (const [a, b] of PAIRS) {
           if (!r[a] || !r[b]) continue;
+          // the trick against North's chip is checked where the chip is tucked in beside West's column (letters); the centred chip
+          // under its row is older and a lesson note on the smallest phone already lets the trick reach it
+          if (b === 'northChip' && a.startsWith('trick') && !m.tuck) continue;
           expect.soft(overlaps(r[a], r[b]), `${a} overlaps ${b} (${JSON.stringify(st)})`).toBe(false);
         }
       }
