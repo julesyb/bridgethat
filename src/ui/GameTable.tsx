@@ -13,7 +13,7 @@ import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
-import { ABOVE_ROOM, SEAT_CHIP_W, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
+import { ABOVE_ROOM, LETTER_CHIP_W, SEAT_CHIP_W, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
@@ -50,6 +50,8 @@ export interface GameTableProps {
   aboveHand?: ReactNode;
   /** keep a strip clear above your hand for `aboveHand`, so the side seats and the trick never sit under it */
   keepAbove?: boolean;
+  /** on a phone held upright, West, North and East go by their first letter so the cards can be bigger (the play screen against the computer) */
+  initials?: boolean;
   /** keep a finished trick on the table (the review steps through tricks; nothing sweeps away) */
   keepTrick?: boolean;
   /** lessons: seats that glow */
@@ -243,12 +245,13 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
   (a.sweep && b.sweep ? a.sweep.x === b.sweep.x && a.sweep.y === b.sweep.y : !a.sweep === !b.sweep));
 
 /** What a lesson adds to a seat chip: a glow and a tap. */
-type ChipExtra = { glow?: boolean; onPress?: () => void; label?: string; testID?: string };
+type ChipExtra = { glow?: boolean; onPress?: () => void; label?: string; testID?: string; /** just the name's first letter, in a narrow chip */ letter?: boolean };
 
-function SeatChip({ info, turn, glow, onPress, label, testID }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
+function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
   const c = useTheme();
   const chip = (
     <View
+      accessibilityLabel={letter ? info.name : undefined}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -269,12 +272,12 @@ function SeatChip({ info, turn, glow, onPress, label, testID }: { info: SeatInfo
         paddingLeft: info.avatar ? 2 : 12,
         paddingRight: 12,
         // the table keeps this much room for a chip, so a long name is cut short rather than run into a hand
-        maxWidth: SEAT_CHIP_W,
+        maxWidth: letter ? LETTER_CHIP_W : SEAT_CHIP_W,
       }}
     >
       {info.avatar ? <Avatar seed={info.avatar} size={26} /> : null}
       <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk, flexShrink: 1 }} numberOfLines={1}>
-        {info.name}
+        {letter ? info.name.slice(0, 1) : info.name}
       </Text>
       {info.tricks !== undefined ? (
         <Text style={{ fontFamily: font.number, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk, opacity: 0.75 }}>{info.tricks}</Text>
@@ -311,7 +314,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const pick = useCallback((seat: Seat, cd: Card) => onCard.current?.(seat, cd), []);
 
   // every position on the table comes from tableLayout, which a test checks at every screen size for overlaps
-  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0, aboveRoom: p.keepAbove ? ABOVE_ROOM : 0 });
+  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0, aboveRoom: p.keepAbove ? ABOVE_ROOM : 0, initials: p.initials });
   const { big, small, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, northBottom, handTop, noteRoom, aboveRoom, cy, bottom } = m;
   const bottom0 = bottom;
   const tileRight = !!p.faceUp.W && !p.faceUp.E;
@@ -319,6 +322,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const order = (p.trump && TRUMP_ORDER[p.trump]) || FAN_ORDER;
   const sorted = (cs: Card[]) => order.flatMap((s) => suitCards(cs, s));
   const chip = (seat: Seat): ChipExtra => ({
+    letter: m.letters && seat !== 'S',
     glow: !!p.highlight?.includes(seat),
     onPress: p.onSeat ? () => p.onSeat!(seat) : undefined,
     label: p.seats[seat].name,
@@ -490,9 +494,15 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       {/* North: dummy face up once it's down, otherwise backs. On a short screen the fan stops short of the corner, where the trumps tile and North's name sit */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
         {p.faceUp.N ? fan('N', p.hands.N, dW, dH, dummyMaxW, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
-        {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
+        {short || m.tuck ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
         {midMode ? bidPill('N') : null}
       </View>
+      {m.tuck ? (
+        // North's letter sits just under the left end of its row, above West's column
+        <View pointerEvents={p.onSeat ? 'box-none' : 'none'} style={{ position: 'absolute', left: m.northChipX, top: m.northChipY, zIndex: 30 }}>
+          <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
+        </View>
+      ) : null}
       {short ? (
         // the trumps tile sits in the same corner, so North's name goes beside it, not on top of it
         <View style={{ position: 'absolute', [p.faceUp.W ? 'right' : 'left']: p.showTrump && p.trump && !!p.faceUp.W === (!!p.faceUp.W && !p.faceUp.E) ? 14 + trumpSize + 8 : 12, top: p.showTrump && p.trump ? 14 + (trumpSize - 36) / 2 : nTop + 4, zIndex: 30 }}>

@@ -427,6 +427,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
           })}
           bottomInset={8}
           keepAbove
+          initials
           aboveHand={
             !upTop && (tipEl || claimEl || undoEl) ? (
               // one row, in the strip the table keeps clear above your hand: the tip and Claim centred over your hand,
