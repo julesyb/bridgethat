@@ -13,7 +13,7 @@ import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
-import { ABOVE_ROOM, SEAT_CHIP_W, TRUMP_LABEL_W, tableMetrics, trickPlace } from './tableLayout';
+import { ABOVE_ROOM, SEAT_CHIP_W, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
@@ -312,7 +312,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
 
   // every position on the table comes from tableLayout, which a test checks at every screen size for overlaps
   const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0, aboveRoom: p.keepAbove ? ABOVE_ROOM : 0 });
-  const { big, small, nTop, trumpSize, sFanH, tileRoom, dummyMaxW, dW, dH, northBottom, handTop, noteRoom, aboveRoom, cy, bottom } = m;
+  const { big, small, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, northBottom, handTop, noteRoom, aboveRoom, cy, bottom } = m;
   const bottom0 = bottom;
   const tileRight = !!p.faceUp.W && !p.faceUp.E;
 
@@ -484,12 +484,12 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         {p.vignette ? <SvgRect x="0" y="0" width="100" height="100" fill="url(#edge)" /> : null}
       </Svg>
       {/* trumps, on the table itself where you look while you play */}
-      {p.showTrump && p.trump ? <TrumpBadge strain={p.trump} right={tileRight} size={trumpSize} bare={short} /> : null}
+      {p.showTrump && p.trump && cornerTile ? <TrumpBadge strain={p.trump} right={tileRight} size={trumpSize} bare={short} /> : null}
       {measured ? (
         <>
       {/* North: dummy face up once it's down, otherwise backs. On a short screen the fan stops short of the corner, where the trumps tile and North's name sit */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
-        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, dummyMaxW, nTop, false, tileRight ? -tileRoom / 2 : tileRoom / 2) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
+        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, dummyMaxW, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
         {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
         {midMode ? bidPill('N') : null}
       </View>
@@ -499,6 +499,9 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
           <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
         </View>
       ) : null}
+
+      {/* with dummy down, trumps sit in a slim pill along the top, so dummy's row keeps the full width */}
+      {pill && p.trump ? <TrumpPill strain={p.trump} top={pillTop} right={tileRight} /> : null}
 
       {/* West and East: card backs down the sides */}
       {/* a side dummy uses the full height beside the table, from under the header to just above the seat chip */}
@@ -519,7 +522,23 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         {midMode ? bidPill('E') : null}
       </View>
 
-      {p.trick.length === 0 && p.center && !midMode ? <View style={{ position: 'absolute', left: 0, right: 0, top: H / 2 - 40, alignItems: 'center' }}>{p.center}</View> : null}
+      {p.trick.length === 0 && p.center && !midMode ? (
+        // the open table between the side hands and their chips, under North and above the strip over your hand
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: leftEdge + 8,
+            right: W - rightEdge + 8,
+            top: northBottom + 8,
+            bottom: H - Math.min(handTop - aboveRoom, short ? Infinity : m.sideChipTop) + 8,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {p.center}
+        </View>
+      ) : null}
 
       {/* lessons: the note in the middle of the table, clear of all four seats */}
       {midMode && p.trick.length === 0 ? (
@@ -655,6 +674,29 @@ function sameTable(a: GameTableProps, b: GameTableProps) {
         a.seats[s].tricks === b.seats[s].tricks &&
         a.seats[s].avatar === b.seats[s].avatar,
     )
+  );
+}
+
+/** The trump suit along the top of the felt once dummy is down: a small suit tile and the word. It sits on the side away from a face-up West. */
+function TrumpPill({ strain, top, right }: { strain: Strain; top: number; right?: boolean }) {
+  const c = useTheme();
+  const nt = strain === 'NT';
+  const n = TRUMP_PILL_H - 6;
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityLabel={nt ? t('table.noTrumps') : t('table.trumpsAre', { suit: SUIT_TEXT[strain] })}
+      style={{ position: 'absolute', top, [right ? 'right' : 'left']: 14, maxWidth: TRUMP_PILL_W, height: TRUMP_PILL_H, borderRadius: radius.chip, backgroundColor: 'rgba(0,0,0,0.18)', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 3, paddingRight: 10, zIndex: 5 }}
+    >
+      <View style={{ width: n, height: n, borderRadius: 6, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontFamily: nt ? font.display : undefined, fontSize: nt ? 10 : 16, lineHeight: nt ? 13 : 19, color: nt ? c.cardInk : isRed(strain) ? c.cardRed : c.cardInk }}>{nt ? 'NT' : SUIT_TEXT[strain]}</Text>
+      </View>
+      {(
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>
+          {nt ? t('table.noTrumps') : t('table.trumps')}
+        </Text>
+      )}
+    </View>
   );
 }
 

@@ -430,13 +430,15 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
           keepAbove
           aboveHand={
             !upTop && (tipEl || claimEl || undoEl) ? (
-              // one row, in the strip the table keeps clear above your hand: the tip in the middle, Claim and Undo at the right
+              // one row, in the strip the table keeps clear above your hand: the tip and Claim centred over your hand,
+              // Undo at the right. An equal slot on the left keeps the middle truly in the middle
               <View style={{ width: '100%', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }} pointerEvents="box-none">
-                <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }} pointerEvents="box-none">
-                  {tipEl}
+                {undoEl ? <View style={{ width: UNDO_SLOT }} /> : null}
+                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 8 }} pointerEvents="box-none">
+                  {tipEl ? <View style={{ flex: 1, minWidth: 0 }}>{tipEl}</View> : null}
+                  {claimEl}
                 </View>
-                {claimEl}
-                {undoEl}
+                {undoEl ? <View style={{ width: UNDO_SLOT, alignItems: 'flex-end' }}>{undoEl}</View> : null}
               </View>
             ) : null
           }
@@ -477,6 +479,9 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     </View>
   );
 }
+
+/** the room kept for Undo at the right of the strip over your hand (its button is 44 across, 52 on a big screen) */
+const UNDO_SLOT = 52;
 
 /** A small tip that floats above your hand. Close it for this turn, or turn hints off. */
 function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff?: () => void }) {
