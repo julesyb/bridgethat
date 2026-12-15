@@ -187,7 +187,7 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
         if (!capped) return sheet;
         const row = (written ? hand * 1.75 : callSize * 1.7 + 12) + 1;
         return (
-          <ScrollView ref={scroller} style={{ maxHeight: maxLines! * row }} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
+          <ScrollView ref={scroller} style={{ maxHeight: maxLines! * row }} onLayout={() => scroller.current?.scrollToEnd({ animated: false })} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
             {sheet}
           </ScrollView>
         );

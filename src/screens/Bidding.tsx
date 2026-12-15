@@ -288,10 +288,17 @@ export function Bidding({
   const fixedTop = side && !roomy;
   const noted = fixedTop && !!(meaningBlock ?? hintBlock);
   // how many lines of the pad fit above a full-width hand
-  const fullLines = !fixedTop ? undefined : !split ? 4 : Math.max(2, Math.min(4, Math.floor((height - 56 - Math.min(110, height * 0.15) - 32 - 78 - 76) / 46)));
-  const pinned = noted && usedRows <= (fullLines ?? 4) - 2;
+  const cardRoom = Math.min(110, height * 0.15) + 32 + 78;
+  const fullLines = !side
+    ? height < 700 ? 3 : 4 // a phone held upright: a long auction keeps its latest rounds in view, the earlier ones scroll inside the pad
+    : !split
+      ? 4
+      : roomy
+        ? Math.max(3, Math.floor((height - 56 - cardRoom - 156) / 52))
+        : Math.max(2, Math.min(4, Math.floor((height - 56 - cardRoom - 76) / 46)));
+  const pinned = noted && usedRows <= fullLines - 2;
   // a longer auction has no empty lines to sit on: the pad shows its latest two rounds and the note takes the room that frees
-  const padLines = !fixedTop ? undefined : noted && !pinned ? 2 : fullLines;
+  const padLines = noted && !pinned ? 2 : fullLines;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
@@ -325,7 +332,7 @@ export function Bidding({
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             {prompt}
             <View>
-              <AuctionView maxLines={padLines} written={side ? (padLines ?? 4) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+              <AuctionView maxLines={padLines} written={side ? Math.min(4, padLines) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
               {pinned ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, borderRadius: radius.card, borderWidth: 1, borderColor: c.lineControl }}>{meaningBlock ?? hintBlock}</View> : null}
             </View>
             {roomy ? null : meaningBlock && !pinned ? (
