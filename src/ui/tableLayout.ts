@@ -33,7 +33,7 @@ const MIN_TRICK_W = 30;
 /** room kept for a chip across: most names are short, and a long one is cut to fit by the chip itself */
 export const SEAT_CHIP_W = 112;
 /** room kept for a chip that shows a single letter: avatar, letter and trick count */
-export const LETTER_CHIP_W = 76;
+export const LETTER_CHIP_W = 100;
 /** the play screen's strip above your hand: one row holding a short tip, Claim and Undo */
 export const ABOVE_ROOM = 56;
 /** the most the word under the trumps tile may take across */

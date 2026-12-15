@@ -21,8 +21,10 @@ import Svg, { Defs, RadialGradient, Rect as SvgRect, Stop } from 'react-native-s
 
 export interface SeatInfo {
   name: string;
-  /** tricks won; leave out to hide the count (Settings > Show score) */
+  /** tricks won by this seat's side; leave out to hide the count */
   tricks?: number;
+  /** the seat is on your side: its tricks card stands up, the other side's lies sideways */
+  ours?: boolean;
   /** seed for the seat's generated avatar */
   avatar?: string;
 }
@@ -247,11 +249,14 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
 /** What a lesson adds to a seat chip: a glow and a tap. */
 type ChipExtra = { glow?: boolean; onPress?: () => void; label?: string; testID?: string; /** just the name's first letter, in a narrow chip */ letter?: boolean };
 
+/** the extra width a full-name chip may take for its tricks card: full names only show on tablets and sideways phones, where there is room */
+const TALLY_ROOM = 44;
+
 function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
   const c = useTheme();
   const chip = (
     <View
-      accessibilityLabel={letter ? info.name : undefined}
+      accessibilityLabel={letter || info.tricks !== undefined ? `${info.name}${info.tricks !== undefined ? `, ${t('table.sideTricks', { n: info.tricks })}` : ''}` : undefined}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -272,7 +277,7 @@ function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: 
         paddingLeft: info.avatar ? 2 : 12,
         paddingRight: 12,
         // the table keeps this much room for a chip, so a long name is cut short rather than run into a hand
-        maxWidth: letter ? LETTER_CHIP_W : SEAT_CHIP_W,
+        maxWidth: letter ? LETTER_CHIP_W : SEAT_CHIP_W + (info.tricks !== undefined ? TALLY_ROOM : 0),
       }}
     >
       {info.avatar ? <Avatar seed={info.avatar} size={26} /> : null}
@@ -280,7 +285,11 @@ function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: 
         {letter ? info.name.slice(0, 1) : info.name}
       </Text>
       {info.tricks !== undefined ? (
-        <Text style={{ fontFamily: font.number, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk, opacity: 0.75 }}>{info.tricks}</Text>
+        // the side's tricks as a card on the table: standing up for your side, lying sideways for theirs, the way
+        // players turn their tricks toward the side that won them
+        <View style={{ width: info.ours ? 18 : 24, height: info.ours ? 24 : 18, borderRadius: 3, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(20,22,26,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 16, color: '#14161A', fontVariant: ['tabular-nums'] }}>{info.tricks}</Text>
+        </View>
       ) : null}
     </View>
   );
@@ -682,6 +691,7 @@ function sameTable(a: GameTableProps, b: GameTableProps) {
         sameCards(a.hands[s], b.hands[s]) &&
         a.seats[s].name === b.seats[s].name &&
         a.seats[s].tricks === b.seats[s].tricks &&
+        a.seats[s].ours === b.seats[s].ours &&
         a.seats[s].avatar === b.seats[s].avatar,
     )
   );

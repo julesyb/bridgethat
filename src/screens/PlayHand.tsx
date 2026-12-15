@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
 import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
 import { TableFrame } from '../ui/Felt';
-import { GameTable } from '../ui/GameTable';
+import { GameTable, type SeatInfo } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
@@ -435,7 +435,8 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             st,
             viewer,
             faceUp,
-            seats: seatInfo(nameOf, avatarFor),
+            // each seat carries its side's tricks, shown on the table beside the pair that won them
+            seats: withTricks(seatInfo(nameOf, avatarFor), st, declarer),
             trick: showTrick,
             winner: lastWinner,
             turn: phase === 'play' && !over && !pause ? st.turn : null,
@@ -556,7 +557,7 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
  * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
  * lying sideways, each with its count.
  */
-function GoalBar({ us, them, goal, beat, inline, strain }: { us: number; them: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean; /** the contract's strain: trumps are named here, so the table keeps its room for the cards */ strain: Strain }) {
+function GoalBar({ us, goal, beat, inline, strain }: { us: number; them?: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean; /** the contract's strain: trumps are named here, so the table keeps its room for the cards */ strain: Strain }) {
   const c = useTheme();
   const nt = strain === 'NT';
   // the trump suit, small, after what's left to do: "♠ trumps", or "No trumps"
@@ -566,68 +567,34 @@ function GoalBar({ us, them, goal, beat, inline, strain }: { us: number; them: n
     </Text>
   );
   const won = us >= goal;
-  // in the narrow side panel of a wide screen there is no room for the words beside the two counts: the words go above
-  const [wide, setWide] = useState(0);
-  const stack = wide > 0 && wide < 270;
-  // a short phone (an iPhone SE, a mini): the counts sit small, their labels beside them, so the table keeps its height
-  const compact = useLayout().height < 760 && !stack;
-  const card = (n: number, label: string, upright: boolean, mine: boolean) => compact ? (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
-      <View style={{ width: upright ? 28 : 38, height: upright ? 38 : 28, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontFamily: font.display, fontSize: 19, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
-      </View>
-    </View>
-  ) : (
-    <View style={{ alignItems: 'center', gap: 4 }}>
-      {/* an upright card and a sideways one, centred on the same line so the two counts sit level */}
-      <View style={{ height: 58, justifyContent: 'center' }}>
-        <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.display, fontSize: 26, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
-        </View>
-      </View>
-      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
-    </View>
-  );
-  // a short screen: what is left to do, then the two counts, all in one row and all in one size of type
+  const label = `${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}`;
+  // a short screen: what is left to do and the trumps, in one row
   if (inline) {
     const type = { fontSize: size.small, lineHeight: size.small * 1.3 } as const;
-    const count = (label: string, n: number) => (
-      <Text style={[type, { fontFamily: font.medium, color: c.inkSoft }]}>
-        {label} <Text style={{ fontFamily: font.semibold, color: c.ink, fontVariant: ['tabular-nums'] }}>{n}</Text>
-      </Text>
-    );
     return (
-      <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Text numberOfLines={1} style={[type, { fontFamily: font.semibold, color: won ? c.good : c.ink }]}>{won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}</Text>
         {trumps(size.small)}
-        {count(t('play.tricksUs'), us)}
-        {count(t('play.tricksThem'), them)}
       </View>
     );
   }
+  // the goal, what is left, and trumps; the tricks themselves are on the table, beside each side's players
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: compact ? 7 : 12, paddingHorizontal: 14, flexDirection: stack ? 'column' : 'row', alignItems: stack ? 'stretch' : 'center', gap: stack ? 10 : compact ? 12 : 14 }} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
-      <View style={{ flex: stack ? undefined : 1 }}>
-        <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
-        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>
-          {won ? null : <>{t('play.toGo', { n: goal - us })} · </>}
-          {trumps(size.tiny)}
-        </Text>
-      </View>
-      {stack ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'space-evenly' }}>
-          {card(us, t('play.tricksUs'), true, true)}
-          {card(them, t('play.tricksThem'), false, false)}
-        </View>
-      ) : (
-        <>
-          {card(us, t('play.tricksUs'), true, true)}
-          {card(them, t('play.tricksThem'), false, false)}
-        </>
-      )}
+    <View accessibilityLabel={label} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 9, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
+      <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
+      <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
+        {won ? null : <>{t('play.toGo', { n: goal - us })} · </>}
+        {trumps(size.tiny)}
+      </Text>
     </View>
   );
+}
+
+/** Each seat's side's tricks, for the table: North and South share one count, East and West the other. */
+function withTricks(seats: Record<Seat, SeatInfo>, st: PlayState, declarer: Seat): Record<Seat, SeatInfo> {
+  const declaring = sideOf(declarer);
+  const forSide = (side: 'NS' | 'EW') => (side === declaring ? st.declarerTricks : st.defenderTricks);
+  return Object.fromEntries((Object.keys(seats) as Seat[]).map((s) => [s, { ...seats[s], tricks: forSide(sideOf(s)), ours: sideOf(s) === 'NS' }])) as Record<Seat, SeatInfo>;
 }
 
 /** Points for your side on a finished hand (negative when the other side scores). */

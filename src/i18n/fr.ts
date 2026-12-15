@@ -398,6 +398,7 @@ export const fr: Partial<Record<Key, string>> = {
   'friends.playingAs': 'Vous jouez sous le nom {name}.',
   'table.partner': 'Partenaire',
   'table.contract': 'Contrat',
+  'table.sideTricks': '{n} levées pour ce camp',
   'table.trumps': 'Atout',
   'table.noTrumps': 'Sans atout',
   'table.trumpsAre': 'Atout : {suit}',
