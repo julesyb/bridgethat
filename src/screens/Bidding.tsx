@@ -113,6 +113,8 @@ export function Bidding({
   const side = short || (width >= 900 && width > height && height < 900);
   // a single column in a window that isn't tall: smaller auction rows, bid box and cards, so the hand stays on screen
   const compact = !side && height < 860;
+  // a small phone held upright: every gap and card is drawn a step tighter so nothing falls below the fold
+  const petite = !side && height < 700;
   // a wide screen with height to spare: the auction and the calls side by side, tops level, and your hand across the full width under them
   const split = side && !short;
   // the wide layout with height to spare; under this the auction and the calls give up room so your hand keeps the full width
@@ -205,7 +207,7 @@ export function Bidding({
   const tapHint = !live && !over && a.calls.some((x) => x !== 'P');
   // your hand lies on the felt, as at the table
   const handBlock = viewer ? (
-    <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: short ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
+    <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: petite ? 6 : short || (split && !roomy) ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
       <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(110, height * 0.15) : compact ? Math.max(56, height * 0.095) : 104} />
     </Felt>
   ) : null;
@@ -264,12 +266,12 @@ export function Bidding({
   const meaningBlock =
     !live && chosen && myTurn ? (
               // the call you have chosen but not yet placed: what it would tell the table
-              <FadeIn key={`c${chosen}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+              <FadeIn key={`c${chosen}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: petite ? 8 : 14, paddingHorizontal: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.meansYou', { call: callText(chosen) })}</Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf({ ...a, calls: [...a.calls, chosen] }, a.calls.length, p.system ?? 'standard')}</Text>
               </FadeIn>
             ) : !live && picked !== null && picked < a.calls.length ? (
-              <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+              <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: petite ? 8 : 14, paddingHorizontal: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
                   {seatAt(a, picked) === viewer ? t('bid.meansYou', { call: callText(a.calls[picked]) }) : t('bid.means', { seat: seatName(seatAt(a, picked)), call: callText(a.calls[picked]) })}
                 </Text>
@@ -277,7 +279,7 @@ export function Bidding({
               </FadeIn>
             ) : null;
   const hintBlock = showHint ? (
-              <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+              <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: petite ? 8 : 14, paddingHorizontal: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
               </FadeIn>
@@ -286,12 +288,21 @@ export function Bidding({
   const usedRows = Math.ceil((['W', 'N', 'E', 'S'].indexOf(a.dealer) + a.calls.length + 1) / 4);
   // no room to grow: two columns on a short screen, or the wide layout on a window that is not tall
   const fixedTop = side && !roomy;
+  // the result card after the auction is drawn smaller wherever height is scarce
+  const snug = fixedTop || petite;
   const noted = fixedTop && !!(meaningBlock ?? hintBlock);
   // how many lines of the pad fit above a full-width hand
-  const fullLines = !fixedTop ? undefined : !split ? 4 : Math.max(2, Math.min(4, Math.floor((height - 56 - Math.min(110, height * 0.15) - 32 - 78 - 76) / 46)));
-  const pinned = noted && usedRows <= (fullLines ?? 4) - 2;
+  const cardRoom = Math.min(110, height * 0.15) + 32 + 78;
+  const fullLines = !side
+    ? height < 700 ? 3 : 4 // a phone held upright: a long auction keeps its latest rounds in view, the earlier ones scroll inside the pad
+    : !split
+      ? 4
+      : roomy
+        ? Math.max(3, Math.floor((height - 56 - cardRoom - 156) / 52))
+        : Math.max(2, Math.min(4, Math.floor((height - 56 - cardRoom - 100) / 46)));
+  const pinned = noted && usedRows <= fullLines - 2;
   // a longer auction has no empty lines to sit on: the pad shows its latest two rounds and the note takes the room that frees
-  const padLines = !fixedTop ? undefined : noted && !pinned ? 2 : fullLines;
+  const padLines = noted && !pinned ? 2 : petite && (over || !!(meaningBlock ?? hintBlock)) ? (over ? 2 : 1) : !side && !!(meaningBlock ?? hintBlock) ? fullLines - 1 : fullLines;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
@@ -318,14 +329,14 @@ export function Bidding({
 
       {/* the auction is the moment: everything sits together in one focused block in the middle.
           A phone held sideways splits it into two columns (auction left, bid box and hand right) so nothing falls below the fold. */}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: side ? 'flex-start' : 'center', paddingHorizontal: space.page, paddingTop: side ? 2 : 8, paddingBottom: (side ? 4 : 16) + insets.bottom }}>
-        <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: side ? 8 : 16 }}>
-        <View style={{ gap: side ? 14 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'stretch' : side ? 'center' : 'stretch' }}>
-          <View style={{ gap: 12, flex: side ? 1 : undefined }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: side ? 'flex-start' : 'center', paddingHorizontal: space.page, paddingTop: side ? 2 : petite ? 4 : 8, paddingBottom: (side ? 4 : petite ? 6 : 16) + insets.bottom }}>
+        <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: petite ? 6 : side ? 8 : 16 }}>
+        <View style={{ gap: side ? 14 : petite ? 6 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'stretch' : side ? 'center' : 'stretch' }}>
+          <View style={{ gap: petite ? 6 : 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             {prompt}
             <View>
-              <AuctionView maxLines={padLines} written={side ? (padLines ?? 4) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+              <AuctionView maxLines={padLines} written={side ? Math.min(4, padLines) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
               {pinned ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, borderRadius: radius.card, borderWidth: 1, borderColor: c.lineControl }}>{meaningBlock ?? hintBlock}</View> : null}
             </View>
             {roomy ? null : meaningBlock && !pinned ? (
@@ -336,27 +347,27 @@ export function Bidding({
             {roomy || pinned ? null : hintBlock}
             {side && !split ? countBlock : null}
           </View>
-          <View style={{ gap: short ? 8 : 12, flex: split ? 1 : side ? 1.2 : undefined }}>
+          <View style={{ gap: petite ? 6 : short ? 8 : 12, flex: split ? 1 : side ? 1.2 : undefined }}>
             {over ? (
               // the auction is over: the result takes the bid box's place, so nothing sits behind a sheet
-              <FadeIn style={{ backgroundColor: c.surface, borderRadius: radius.xl, paddingTop: 22, paddingBottom: 20, paddingHorizontal: 20, alignItems: 'center' }}>
+              <FadeIn style={{ backgroundColor: c.surface, borderRadius: radius.xl, paddingTop: snug ? 12 : 22, paddingBottom: snug ? 12 : 20, paddingHorizontal: 20, alignItems: 'center' }}>
                 {contract && setup ? (
                   <>
                     <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.5, color: c.inkSoft }}>{t('bid.contract')}</Text>
-                    <View style={{ marginTop: 10 }}>
-                      <Brackets color={c.ink} arm={18} weight={3} pad={10}>
-                        <Text style={{ fontFamily: font.display, fontSize: 52, lineHeight: 58, color: c.ink, textAlign: 'center' }}>
+                    <View style={{ marginTop: snug ? 4 : 10 }}>
+                      <Brackets color={c.ink} arm={snug ? 12 : 18} weight={3} pad={snug ? 5 : 10}>
+                        <Text style={{ fontFamily: font.display, fontSize: snug ? 34 : 52, lineHeight: snug ? 38 : 58, color: c.ink, textAlign: 'center' }}>
                           {contract.level}
                           <Text style={{ color: contract.strain !== 'NT' && isRed(contract.strain) ? c.heart : c.ink }}>{strainText(contract.strain)}</Text>
                           {contract.doubled === 2 ? 'XX' : contract.doubled === 1 ? 'X' : ''}
                         </Text>
                       </Brackets>
                     </View>
-                    <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkSoft, marginTop: 10 }}>
+                    <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkSoft, marginTop: snug ? 4 : 10 }}>
                       {contract.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(contract.declarer) })}
                       {contract.doubled === 2 ? t('bid.redoubled') : contract.doubled === 1 ? t('bid.doubled') : ''}
                     </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 14 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: snug ? 8 : 14 }}>
                       {[
                         LEADER[contract.declarer] === you ? t('bid.youLead') : t('bid.leads', { seat: seatName(LEADER[contract.declarer]) }),
                         you !== 'S' || live
@@ -374,7 +385,7 @@ export function Bidding({
                         </View>
                       ))}
                     </View>
-                    <View style={{ marginTop: 18, alignSelf: 'stretch' }}>
+                    <View style={{ marginTop: snug ? 10 : 18, alignSelf: 'stretch' }}>
                       {onDone ? (
                         <Btn title={you && sideOf(contract.declarer) !== sideOf(you) ? t('bid.defend') : t('bid.playHand')} onPress={() => onDone(setup)} />
                       ) : (
@@ -387,7 +398,7 @@ export function Bidding({
                     <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.5, color: c.inkSoft }}>{t('bid.noContract')}</Text>
                     <Text style={{ fontFamily: font.display, fontSize: 40, color: c.ink, marginTop: 8 }}>{t('bid.passedOut')}</Text>
                     <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, marginTop: 4 }}>{t('bid.fourPasses')}</Text>
-                    <View style={{ marginTop: 18, alignSelf: 'stretch' }}>
+                    <View style={{ marginTop: snug ? 10 : 18, alignSelf: 'stretch' }}>
                       {onDone ? (
                         <Btn title={t('play.nextHand')} onPress={() => onDone(null)} />
                       ) : (
