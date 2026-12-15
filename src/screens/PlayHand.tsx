@@ -515,6 +515,9 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
 function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean }) {
   const c = useTheme();
   const won = us >= goal;
+  // in the narrow side panel of a wide screen there is no room for the words beside the two counts: the words go above
+  const [wide, setWide] = useState(0);
+  const stack = wide > 0 && wide < 270;
   const card = (n: number, label: string, upright: boolean, mine: boolean) => (
     <View style={{ alignItems: 'center', gap: 4 }}>
       <View style={{ height: 58, justifyContent: 'flex-end' }}>
@@ -542,13 +545,22 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
     );
   }
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-      <View style={{ flex: 1 }}>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: stack ? 'column' : 'row', alignItems: stack ? 'stretch' : 'center', gap: stack ? 10 : 14 }} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+      <View style={{ flex: stack ? undefined : 1 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
       </View>
-      {card(us, t('play.tricksUs'), true, true)}
-      {card(them, t('play.tricksThem'), false, false)}
+      {stack ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-evenly' }}>
+          {card(us, t('play.tricksUs'), true, true)}
+          {card(them, t('play.tricksThem'), false, false)}
+        </View>
+      ) : (
+        <>
+          {card(us, t('play.tricksUs'), true, true)}
+          {card(them, t('play.tricksThem'), false, false)}
+        </>
+      )}
     </View>
   );
 }
