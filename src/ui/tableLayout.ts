@@ -19,12 +19,19 @@ export type TableOpts = {
   trumpTile: boolean;
   /** a lesson note shows with a trick out */
   noteWithTrick: boolean;
+  /** a strip kept clear just above your hand for a tip, Claim and Undo (the play screen), so nothing lies under them */
+  aboveRoom?: number;
 };
 
 /** a seat chip: avatar, name and trick count */
 export const SEAT_CHIP_H = 36;
 /** room kept for a chip across: most names are short, and a long one is cut to fit by the chip itself */
 export const SEAT_CHIP_W = 112;
+/** the play screen's strip above your hand: one row holding a short tip, Claim and Undo */
+export const ABOVE_ROOM = 56;
+/** below this table height the strip would squeeze the trick to nothing, so it is not kept (the screen makes the
+ * header smaller first, so on a phone held upright the table is always taller than this) */
+export const ABOVE_MIN_H = 440;
 
 export function tableMetrics(o: TableOpts) {
   const { W, H, short, bigScreen } = o;
@@ -60,8 +67,9 @@ export function tableMetrics(o: TableOpts) {
   const handTop = fanTop - (short ? 0 : 40);
   // a lesson note shown with a trick out sits between the trick and your hand, so the trick gives it room
   const noteRoom = o.noteWithTrick && !short ? 130 : 0;
+  const aboveRoom = short || H < ABOVE_MIN_H ? 0 : (o.aboveRoom ?? 0);
   // the trick takes the room between North and your hand, never more: on a short table its cards get smaller
-  const avail = Math.max(48, handTop - northBottom - noteRoom);
+  const avail = Math.max(48, handTop - northBottom - noteRoom - aboveRoom);
   const tFit = fit(6.5, 5, bigScreen ? 128 : 100);
   const trickW = Math.min(tFit.w, avail / 2.3 / 1.4);
   const trickCard = { w: trickW, h: trickW * 1.4 };
@@ -75,7 +83,7 @@ export function tableMetrics(o: TableOpts) {
   // puts them side by side
   const southChipTop = fanTop - 4 - SEAT_CHIP_H;
   const besideSouth = 12 + SEAT_CHIP_W + 6 > W / 2 - SEAT_CHIP_W / 2;
-  const chipFloor = besideSouth ? southChipTop - 6 - SEAT_CHIP_H : fanTop - SEAT_CHIP_H - 6;
+  const chipFloor = Math.min(besideSouth ? southChipTop - 6 - SEAT_CHIP_H : fanTop - SEAT_CHIP_H - 6, aboveRoom ? handTop - aboveRoom - SEAT_CHIP_H - 6 : Infinity);
   const sideH = short ? H * 0.42 : Math.max(backW + 12, Math.min(H * 0.42, chipFloor - 14 - colTop));
   const sideChipTop = short ? colTop + sideH * 0.4 : Math.min(colTop + sideH + 14, chipFloor);
   // a face-up side hand starts below North's cards, so the two never overlap
@@ -93,9 +101,10 @@ export function tableMetrics(o: TableOpts) {
         eastChip: { x: W - 12 - SEAT_CHIP_W, y: sideChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         southChip: { x: W / 2 - SEAT_CHIP_W / 2, y: southChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         southHand: { x: 12, y: fanTop, w: W - 24, h: sFanH },
+        ...(aboveRoom ? { aboveHand: { x: 12, y: handTop - aboveRoom, w: W - 24, h: aboveRoom } } : {}),
       };
 
-  const base = { W, short, big, small, bottom, nTop, trumpSize, sFanH, tileRoom, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideTop, sideMaxH };
+  const base = { W, short, big, small, bottom, nTop, trumpSize, sFanH, tileRoom, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideTop, sideMaxH };
   // with backs down both sides, as the layout test checks it
   const trick = trickPlace(base, small.h * 0.75 + 24, W - (small.h * 0.75 + 24));
   const card = (s: 'N' | 'E' | 'S' | 'W'): Rect => ({ ...trick.pos[s], w: trick.tw, h: trick.th });

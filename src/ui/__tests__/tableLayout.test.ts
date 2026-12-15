@@ -3,7 +3,7 @@
  * state the table can be in, no seat's cards or name chip may sit on top of another's.
  */
 import { describe, expect, it } from 'vitest';
-import { overlaps, tableMetrics, type Rect } from '../tableLayout';
+import { ABOVE_ROOM, overlaps, tableMetrics, type Rect } from '../tableLayout';
 
 const PAIRS: [string, string][] = [
   ['westChip', 'southHand'],
@@ -20,15 +20,27 @@ const PAIRS: [string, string][] = [
   ['eastChip', 'northRow'],
   // the four cards of a trick, against every seat
   ...(['trickN', 'trickE', 'trickS', 'trickW'] as const).flatMap((c) =>
-    ['westChip', 'eastChip', 'southChip', 'southHand', 'westColumn', 'eastColumn', 'northRow'].map((r): [string, string] => [c, r]),
+    ['westChip', 'eastChip', 'southChip', 'southHand', 'westColumn', 'eastColumn', 'northRow', 'aboveHand'].map((r): [string, string] => [c, r]),
   ),
+  // the play screen's strip for a tip, Claim and Undo
+  ['aboveHand', 'westChip'],
+  ['aboveHand', 'eastChip'],
+  ['aboveHand', 'southChip'],
+  ['aboveHand', 'southHand'],
 ];
 
 // table sizes as the app gives them: phones held upright (the table is the part of the screen under the
 // header; 340 is about the smallest, on an iPhone SE with dummy down), then tablets and desktop windows
 const phones = [320, 360, 375, 390, 393, 414, 430, 440].flatMap((W) => [340, 380, 420, 460, 520, 600, 700].map((H) => ({ W, H, bigScreen: false })));
 const large = [700, 768, 820, 1024, 1180, 1366].flatMap((W) => [520, 640, 760, 900, 1000].map((H) => ({ W, H, bigScreen: true })));
-const states = [false, true].flatMap((faceUpN) => [false, true].flatMap((trumpTile) => [false, true].map((noteWithTrick) => ({ faceUpN, trumpTile, noteWithTrick }))));
+const states = [false, true].flatMap((faceUpN) =>
+  [false, true].flatMap((trumpTile) => [
+    { faceUpN, trumpTile, noteWithTrick: false },
+    { faceUpN, trumpTile, noteWithTrick: true },
+    // the play screen: no lesson note, a strip kept above the hand
+    { faceUpN, trumpTile, noteWithTrick: false, aboveRoom: ABOVE_ROOM },
+  ]),
+);
 
 describe('table layout', () => {
   for (const size of [...phones, ...large]) {
@@ -37,6 +49,7 @@ describe('table layout', () => {
         const m = tableMetrics({ ...size, short: false, bottomInset: 0, ...st });
         const r = m.regions as Record<string, Rect>;
         for (const [a, b] of PAIRS) {
+          if (!r[a] || !r[b]) continue;
           expect.soft(overlaps(r[a], r[b]), `${a} overlaps ${b} (${JSON.stringify(st)})`).toBe(false);
         }
       }

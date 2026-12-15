@@ -401,24 +401,23 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             onPlay: play,
           })}
           bottomInset={8}
+          keepAbove
           aboveHand={
             tipShown || claimable || canUndo ? (
-              <View style={{ width: '100%', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
-                {tipShown ? (
-                  <TipBubble
-                    key={plan ? 'plan' : played}
-                    text={tip!}
-                    onClose={() => (plan ? setPlanSeen(true) : setTipClosedAt(played))}
-                    onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
-                  />
-                ) : null}
+              // one row, in the strip the table keeps clear above your hand: the tip in the middle, Claim and Undo at the right
+              <View style={{ width: '100%', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }} pointerEvents="box-none">
+                <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }} pointerEvents="box-none">
+                  {tipShown ? (
+                    <TipBubble
+                      key={plan ? 'plan' : played}
+                      text={tip!}
+                      onClose={() => (plan ? setPlanSeen(true) : setTipClosedAt(played))}
+                      onOff={p.tips ? () => { update((x) => ({ ...x, tips: false })); setTipClosedAt(played); } : undefined}
+                    />
+                  ) : null}
+                </View>
                 {claimable ? <Btn title={t('play.claim')} kind="ghost" small onPress={() => setSt(playOutClaim(st))} style={{ backgroundColor: '#FFFFFF' }} /> : null}
-                {/* Undo keeps to the right edge, clear of your name in the middle */}
-                {canUndo ? (
-                  <View style={{ alignSelf: 'flex-end', marginRight: 6, marginTop: 6 }}>
-                    <UndoButton onPress={undo} onFelt />
-                  </View>
-                ) : null}
+                {canUndo ? <UndoButton onPress={undo} onFelt /> : null}
               </View>
             ) : null
           }
@@ -478,12 +477,12 @@ function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff
       <View style={{ maxWidth: short ? 340 : 440, backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: 8, paddingLeft: 14, paddingRight: 2, flexDirection: 'row', alignItems: 'center', gap: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
         <View style={{ flexShrink: 1, paddingVertical: 2 }}>
           <Rich text={open ? text : head} style={{ fontSize: fs, lineHeight: fs * 1.35 }} />
-          {more && !open ? (
-            <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8}>
-              <Text style={{ fontFamily: font.semibold, fontSize: fs, color: c.primary, marginTop: 2 }}>{t('play.more')}</Text>
-            </Pressable>
-          ) : null}
         </View>
+        {more && !open ? (
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8} style={{ paddingLeft: 6 }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: fs, color: c.primary }}>{t('play.more')}</Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={onClose} accessibilityLabel={t('play.closeTip')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
           <IconClose color={c.inkSoft} size={16} />
         </Pressable>
@@ -521,7 +520,16 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
   // in the narrow side panel of a wide screen there is no room for the words beside the two counts: the words go above
   const [wide, setWide] = useState(0);
   const stack = wide > 0 && wide < 270;
-  const card = (n: number, label: string, upright: boolean, mine: boolean) => (
+  // a short phone (an iPhone SE, a mini): the counts sit small, their labels beside them, so the table keeps its height
+  const compact = useLayout().height < 760 && !stack;
+  const card = (n: number, label: string, upright: boolean, mine: boolean) => compact ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{label}</Text>
+      <View style={{ width: upright ? 28 : 38, height: upright ? 38 : 28, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontFamily: font.display, fontSize: 19, color: '#14161A', fontVariant: ['tabular-nums'] }}>{n}</Text>
+      </View>
+    </View>
+  ) : (
     <View style={{ alignItems: 'center', gap: 4 }}>
       <View style={{ height: 58, justifyContent: 'flex-end' }}>
         <View style={{ width: upright ? 42 : 58, height: upright ? 58 : 42, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: mine && won ? 2 : 0, borderColor: c.good, alignItems: 'center', justifyContent: 'center' }}>
@@ -548,7 +556,7 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
     );
   }
   return (
-    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 12, paddingHorizontal: 14, flexDirection: stack ? 'column' : 'row', alignItems: stack ? 'stretch' : 'center', gap: stack ? 10 : 14 }} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+    <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: compact ? 7 : 12, paddingHorizontal: 14, flexDirection: stack ? 'column' : 'row', alignItems: stack ? 'stretch' : 'center', gap: stack ? 10 : compact ? 12 : 14 }} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
       <View style={{ flex: stack ? undefined : 1 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
         {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}

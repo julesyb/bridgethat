@@ -349,7 +349,7 @@ export function Bidding({
 
       {/* the auction is the moment: everything sits together in one focused block in the middle.
           A phone held sideways splits it into two columns (auction left, bid box and hand right) so nothing falls below the fold. */}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: side ? 'flex-start' : 'center', paddingHorizontal: space.page, paddingTop: side ? 2 : petite ? 4 : 8, paddingBottom: (side ? 4 : petite ? 6 : 16) + insets.bottom }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-start', paddingHorizontal: space.page, paddingTop: side ? 2 : petite ? 4 : 8, paddingBottom: (side ? 4 : petite ? 6 : 16) + insets.bottom }}>
         <View style={{ width: '100%', maxWidth: side ? 1100 : huge ? 760 : big ? 640 : 480, alignSelf: 'center', gap: petite ? 6 : side ? 8 : 16 }}>
         <View style={{ gap: side ? 14 : petite ? 6 : 12, flexDirection: side ? 'row' : 'column', alignItems: split ? 'stretch' : side ? 'center' : 'stretch' }}>
           <View style={{ gap: petite ? 6 : 12, flex: side ? 1 : undefined }}>

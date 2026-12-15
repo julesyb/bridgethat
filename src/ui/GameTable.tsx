@@ -13,7 +13,7 @@ import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
-import { SEAT_CHIP_W, tableMetrics, trickPlace } from './tableLayout';
+import { ABOVE_ROOM, SEAT_CHIP_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
@@ -48,6 +48,8 @@ export interface GameTableProps {
   showTrump?: boolean;
   /** something to float just above your hand (the coach's tip), clear of dummy and the trick */
   aboveHand?: ReactNode;
+  /** keep a strip clear above your hand for `aboveHand`, so the side seats and the trick never sit under it */
+  keepAbove?: boolean;
   /** keep a finished trick on the table (the review steps through tricks; nothing sweeps away) */
   keepTrick?: boolean;
   /** lessons: seats that glow */
@@ -309,8 +311,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const pick = useCallback((seat: Seat, cd: Card) => onCard.current?.(seat, cd), []);
 
   // every position on the table comes from tableLayout, which a test checks at every screen size for overlaps
-  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0 });
-  const { big, small, nTop, trumpSize, sFanH, tileRoom, dummyMaxW, dW, dH, northBottom, handTop, noteRoom, cy, bottom } = m;
+  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0, aboveRoom: p.keepAbove ? ABOVE_ROOM : 0 });
+  const { big, small, nTop, trumpSize, sFanH, tileRoom, dummyMaxW, dW, dH, northBottom, handTop, noteRoom, aboveRoom, cy, bottom } = m;
   const bottom0 = bottom;
   const tileRight = !!p.faceUp.W && !p.faceUp.E;
 
@@ -565,7 +567,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       </View>
 
       {p.aboveHand ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: bottom + sFanH + 2, alignItems: 'center', zIndex: 40 }}>
+        // in its own strip when the table keeps one (nothing else lies there), else just over your hand
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, ...(aboveRoom ? { bottom: H - handTop + 2, minHeight: aboveRoom - 4, justifyContent: 'flex-end' } : { bottom: bottom + sFanH + 2 }), alignItems: 'center', zIndex: 40 }}>
           {p.aboveHand}
         </View>
       ) : null}
@@ -630,6 +633,7 @@ function sameTable(a: GameTableProps, b: GameTableProps) {
     a.center === b.center &&
     a.middle === b.middle &&
     a.aboveHand === b.aboveHand &&
+    a.keepAbove === b.keepAbove &&
     a.onCard === b.onCard &&
     a.isLegal === b.isLegal &&
     a.onSeat === b.onSeat &&
