@@ -14,7 +14,7 @@ import { TableHeader } from '../ui/TableHeader';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
-import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
+import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, type Strain, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore, madeParts } from '../engine/scoring';
@@ -385,14 +385,14 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
       inline={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-          {upTop && tipEl ? <View style={{ flexShrink: 1 }}>{tipEl}</View> : <GoalBar inline us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />}
+          {upTop && tipEl ? <View style={{ flexShrink: 1 }}>{tipEl}</View> : <GoalBar inline us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} strain={setup.strain} />}
           {upTop ? claimEl : null}
           {upTop ? undoEl : null}
         </View>
       }
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
-          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} />
+          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} strain={setup.strain} />
           {showCounts ? <CountStrip count={count} column={column} /> : null}
           {upTop && (tipEl || claimEl || undoEl) ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -413,7 +413,6 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
         <GameTable
           vignette
           trump={setup.strain}
-          showTrump
           {...tableProps({
             st,
             viewer,
@@ -538,8 +537,15 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
  * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
  * lying sideways, each with its count.
  */
-function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean }) {
+function GoalBar({ us, them, goal, beat, inline, strain }: { us: number; them: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean; /** the contract's strain: trumps are named here, so the table keeps its room for the cards */ strain: Strain }) {
   const c = useTheme();
+  const nt = strain === 'NT';
+  // the trump suit, small, after what's left to do: "♠ trumps", or "No trumps"
+  const trumps = (fs: number) => (
+    <Text style={{ fontFamily: font.medium, fontSize: fs, color: c.inkSoft }}>
+      {nt ? t('table.noTrumps') : <><Text style={{ color: isRed(strain) ? c.cardRed : c.ink }}>{SUIT_TEXT[strain]}</Text> {t('table.trumps').toLowerCase()}</>}
+    </Text>
+  );
   const won = us >= goal;
   // in the narrow side panel of a wide screen there is no room for the words beside the two counts: the words go above
   const [wide, setWide] = useState(0);
@@ -575,6 +581,7 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
     return (
       <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Text numberOfLines={1} style={[type, { fontFamily: font.semibold, color: won ? c.good : c.ink }]}>{won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}</Text>
+        {trumps(size.small)}
         {count(t('play.tricksUs'), us)}
         {count(t('play.tricksThem'), them)}
       </View>
@@ -584,7 +591,10 @@ function GoalBar({ us, them, goal, beat, inline }: { us: number; them: number; g
     <View accessibilityLabel={`${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${t('play.tricksUs')} ${us}, ${t('play.tricksThem')} ${them}`} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: compact ? 7 : 12, paddingHorizontal: 14, flexDirection: stack ? 'column' : 'row', alignItems: stack ? 'stretch' : 'center', gap: stack ? 10 : compact ? 12 : 14 }} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
       <View style={{ flex: stack ? undefined : 1 }}>
         <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
-        {!won ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>{t('play.toGo', { n: goal - us })}</Text> : null}
+        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 2 }}>
+          {won ? null : <>{t('play.toGo', { n: goal - us })} · </>}
+          {trumps(size.tiny)}
+        </Text>
       </View>
       {stack ? (
         <View style={{ flexDirection: 'row', justifyContent: 'space-evenly' }}>
