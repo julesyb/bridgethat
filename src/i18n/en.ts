@@ -404,6 +404,7 @@ export const en = {
   // lesson table
   'table.partner': 'Partner',
   'table.contract': 'Contract',
+  'table.sideTricks': '{n} tricks for this side',
   'table.trumps': 'Trumps',
   'table.noTrumps': 'No trumps',
   'table.trumpsAre': 'Trumps: {suit}',
