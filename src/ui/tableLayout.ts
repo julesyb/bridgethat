@@ -31,6 +31,8 @@ export const SEAT_CHIP_W = 112;
 export const ABOVE_ROOM = 56;
 /** the most the word under the trumps tile may take across */
 export const TRUMP_LABEL_W = 68;
+/** the trumps pill beside North's name, when dummy is down: the suit tile and the word Trumps */
+export const TRUMP_PILL_W = 108;
 /** below this table height the strip would squeeze the trick to nothing, so it is not kept (the screen makes the
  * header smaller first, so on a phone held upright the table is always taller than this) */
 export const ABOVE_MIN_H = 440;
@@ -53,11 +55,10 @@ export function tableMetrics(o: TableOpts) {
   const sFanH = big.h * 1.26;
 
   // dummy's size comes first (a share of the height), then the trick fits in the space left.
-  // On a tall screen the trumps tile shares the top corner with dummy's row, and trumps sort to the left,
-  // so the row steps aside from the tile instead of running under it
-  // the tile's word (Trumps, No trumps) is wider than the tile itself, so the room is kept for the wider of the two
-  const tileRoom = !short && o.trumpTile && o.faceUpN ? Math.max(trumpSize, TRUMP_LABEL_W) + 10 : 0;
-  const dummyMaxW = short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24 - tileRoom;
+  // On a tall screen with dummy down, the trumps tile leaves the top corner and becomes a small pill beside
+  // North's name, so dummy's row has the full width of the table and its cards can be as big as your own
+  const pill = !short && o.trumpTile && o.faceUpN;
+  const dummyMaxW = short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24;
   // 13 cards with three suit gaps, each showing a third of its width (rank and suit clear), need about 5.8 card widths
   const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.21 : 0.18)) / 1.4, short ? Infinity : dummyMaxW / 5.8));
   const dH = dW * 1.4;
@@ -81,16 +82,26 @@ export function tableMetrics(o: TableOpts) {
   // West and East: a column of backs down each side, its seat chip under it. Both stop above your hand,
   // however short the table, and start below North's row
   const backW = small.w * 0.75; // a back lies sideways, so this is its height in the column
-  const colTop = short ? H * 0.24 : Math.max(H * 0.24, northRowBottom + 8);
+  const colW = small.h * 0.75;
   // the lowest a side chip may start: just above your hand, or above your own chip too where a narrow table
   // puts them side by side
   const southChipTop = fanTop - 4 - SEAT_CHIP_H;
   const besideSouth = 12 + SEAT_CHIP_W + 6 > W / 2 - SEAT_CHIP_W / 2;
   const chipFloor = Math.min(besideSouth ? southChipTop - 6 - SEAT_CHIP_H : fanTop - SEAT_CHIP_H - 6, aboveRoom ? handTop - aboveRoom - SEAT_CHIP_H - 6 : Infinity);
+  // the pill sits level with North's chip and just beside it, on the side away from a face-up West: the suit tile
+  // and the word Trumps. Where the word would reach over West's column, the column starts below the pill if the
+  // table is tall enough, and otherwise the pill is the suit tile alone, clear of the column
+  const pillTop = northRowBottom + 6;
+  const pillRight = W / 2 - SEAT_CHIP_W / 2 - 8;
+  const fitsBeside = (w: number) => pillRight - w >= 12 + colW + 6;
+  const roomBelow = chipFloor - 14 - (pillTop + SEAT_CHIP_H + 8) >= backW + 12;
+  const pillW = fitsBeside(TRUMP_PILL_W) || roomBelow ? TRUMP_PILL_W : SEAT_CHIP_H;
+  const sideStart = pill && !fitsBeside(pillW) ? pillTop + SEAT_CHIP_H + 8 : northRowBottom + 8;
+  const colTop = short ? H * 0.24 : Math.max(H * 0.24, sideStart);
   const sideH = short ? H * 0.42 : Math.max(backW + 12, Math.min(H * 0.42, chipFloor - 14 - colTop));
   const sideChipTop = short ? colTop + sideH * 0.4 : Math.min(colTop + sideH + 14, chipFloor);
   // a face-up side hand starts below North's cards, so the two never overlap
-  const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (o.faceUpN ? dH : small.h * 0.8) + 8);
+  const sideTop = short ? H * 0.1 : Math.max(H * 0.1, pill ? sideStart : nTop + (o.faceUpN ? dH : small.h * 0.8) + 8);
   const sideMaxH = colTop + sideH + 4 - sideTop;
 
   /** the regions that must never overlap, for the layout test */
@@ -98,20 +109,19 @@ export function tableMetrics(o: TableOpts) {
     ? null
     : {
         northRow: { x: 12, y: nTop, w: W - 24, h: northRowBottom - nTop },
-        westColumn: { x: 12, y: colTop, w: small.h * 0.75, h: sideH },
+        westColumn: { x: 12, y: colTop, w: colW, h: sideH },
         eastColumn: { x: W - 12 - small.h * 0.75, y: colTop, w: small.h * 0.75, h: sideH },
         westChip: { x: 12, y: sideChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         eastChip: { x: W - 12 - SEAT_CHIP_W, y: sideChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         southChip: { x: W / 2 - SEAT_CHIP_W / 2, y: southChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
         southHand: { x: 12, y: fanTop, w: W - 24, h: sFanH },
-        // the trumps tile with its word under it, and dummy's row beside it (when both are on the table)
-        ...(o.trumpTile && o.faceUpN
-          ? { trumpTile: { x: 14, y: 14, w: Math.max(trumpSize, TRUMP_LABEL_W), h: trumpSize + 22 }, dummyRow: { x: 12 + tileRoom, y: nTop, w: W - 24 - tileRoom, h: dH } }
-          : {}),
+        northChip: { x: W / 2 - SEAT_CHIP_W / 2, y: northRowBottom + 6, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
+        // the trumps pill beside North's name (when dummy is down)
+        ...(pill ? { trumpPill: { x: pillRight - pillW, y: pillTop, w: pillW, h: SEAT_CHIP_H } } : {}),
         ...(aboveRoom ? { aboveHand: { x: 12, y: handTop - aboveRoom, w: W - 24, h: aboveRoom } } : {}),
       };
 
-  const base = { W, short, big, small, bottom, nTop, trumpSize, sFanH, tileRoom, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideTop, sideMaxH };
+  const base = { W, short, big, small, bottom, nTop, trumpSize, sFanH, pill, pillTop, pillW, pillRight, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideTop, sideMaxH };
   // with backs down both sides, as the layout test checks it
   const trick = trickPlace(base, small.h * 0.75 + 24, W - (small.h * 0.75 + 24));
   const card = (s: 'N' | 'E' | 'S' | 'W'): Rect => ({ ...trick.pos[s], w: trick.tw, h: trick.th });

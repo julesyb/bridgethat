@@ -27,7 +27,12 @@ const PAIRS: [string, string][] = [
   ['aboveHand', 'eastChip'],
   ['aboveHand', 'southChip'],
   ['aboveHand', 'southHand'],
-  ['trumpTile', 'dummyRow'],
+  ['trumpPill', 'northChip'],
+  ['trumpPill', 'northRow'],
+  ['trumpPill', 'westColumn'],
+  ['trumpPill', 'westChip'],
+  ['northChip', 'westColumn'],
+  ['northChip', 'eastColumn'],
 ];
 
 // table sizes as the app gives them: phones held upright (the table is the part of the screen under the
