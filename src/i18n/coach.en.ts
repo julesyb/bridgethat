@@ -117,6 +117,18 @@ export const coachEn = {
   'coach.hint.hold': 'You hold {p} high-card points{shape}.',
   'coach.hint.balanced': ' and a balanced hand',
   'coach.hint.suit': ' and {n} {suit}',
+  'coach.hint.void': ' and no {suit}',
+  'coach.hint.passEnd': 'No bid describes it better than a pass.',
+  'coach.hint.passPartner': "Pass: partner's {call} is a good place to play. {hold}",
+  'coach.hint.passThem': "Pass: nothing is worth showing over their {call}. {hold}",
+  'coach.hint.passSaid': "Pass: you've already described your hand, and there's nothing new to add over {call}. {hold}",
+  'coach.hint.natural': 'Natural: where you want to play.',
+  'coach.hint.bid': 'Bid {call}.',
+  // opener's answer to Jacoby 2NT
+  'coach.jacoby.short': "Partner's 2NT shows four or more {major} and enough for game. Show a short suit first: {call} says you have a singleton or void in {suit}.",
+  'coach.jacoby.strong': "Partner's 2NT shows four or more {major} and enough for game. With no short suit and 18 or more points, {call} says you have extras and are thinking about slam.",
+  'coach.jacoby.medium': "Partner's 2NT shows four or more {major} and enough for game. With no short suit and 15 to 17 points, {call} shows a little extra.",
+  'coach.jacoby.min': "Partner's 2NT shows four or more {major} and enough for game. With no short suit and a minimum opening, bid game: {call}.",
 
   // tips during the play
   'coach.tip.drawOne': 'The defenders still hold {n} trump. Drawing them now stops them ruffing your winners later.',
