@@ -1,6 +1,6 @@
 /** Bridge visuals: playing cards, hands, the auction and the bidding box. All styling from theme tokens. */
-import { useState } from 'react';
-import { Pressable, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import { font, lean, onFill, onFillInk, paper, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
 import {
@@ -92,7 +92,7 @@ function WrittenCall({ call, size: s }: { call: string; size: number }) {
   );
 }
 
-export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who, onPick, picked, fill, written }: { /** stretch to the height of the row it sits in */ fill?: boolean; /** at the table: paper, ruled lines, and the calls in handwriting, as a player keeps the auction */ written?: boolean | number; onPick?: (index: number) => void; picked?: number | null; who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
+export function AuctionView({ a, large, dense, board, vul, explain = false, you = 'S', who, onPick, picked, fill, written, maxLines }: { /** a short screen: never taller than this many lines; a longer auction shows its latest rounds and the earlier ones scroll */ maxLines?: number; /** stretch to the height of the row it sits in */ fill?: boolean; /** at the table: paper, ruled lines, and the calls in handwriting, as a player keeps the auction */ written?: boolean | number; onPick?: (index: number) => void; picked?: number | null; who?: Partial<Record<string, string>>; a: AuctionDisplay; large?: boolean; dense?: boolean; board?: number; vul?: 'None' | 'NS' | 'EW' | 'Both'; explain?: boolean; you?: string | null }) {
   const c = useTheme();
   const order = ['W', 'N', 'E', 'S'];
   const names: Record<string, string> = { W: seatName('W'), N: seatName('N'), E: seatName('E'), S: seatName('S') };
@@ -103,7 +103,11 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
   const isVul = (seat: string) => vul === 'Both' || (vul === 'NS' && (seat === 'N' || seat === 'S')) || (vul === 'EW' && (seat === 'E' || seat === 'W'));
   const callSize = large ? (dense ? size.body + 2 : size.heading + 3) : 17;
   // written down: blank ruled lines fill the sheet below what has been called so far
-  const lines = written ? Math.max(rows.length + 1, typeof written === 'number' ? written : 4) : rows.length;
+  const open = written ? Math.max(rows.length + 1, typeof written === 'number' ? written : 4) : rows.length;
+  // capped: no blank line is kept under a long auction, so the latest round is the last thing on the sheet
+  const capped = !!maxLines && open > maxLines;
+  const lines = capped ? Math.max(rows.length, maxLines!) : open;
+  const scroller = useRef<React.ElementRef<typeof ScrollView>>(null);
   const hand = callSize + 7; // the handwriting face runs small
   return (
     <View style={{ flexGrow: fill ? 1 : 0, backgroundColor: written ? (c.dark ? paper.dark : paper.light) : c.surface, borderRadius: radius.card, marginVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: written ? paper.edge : c.line }}>
@@ -147,6 +151,8 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
           </Text>
         </View>
       ) : null}
+      {(() => {
+        const sheet = (
       <View style={{ paddingVertical: written ? 0 : large ? 6 : 4 }}>
         {Array.from({ length: lines }, (_, i) => rows[i] ?? [null, null, null, null]).map((r, i) => (
           <View key={i} style={{ flexDirection: 'row', paddingVertical: written ? 0 : large ? 6 : 3, minHeight: written ? hand * 1.75 : large ? callSize * (dense ? 1.4 : 1.7) : undefined, alignItems: written ? 'stretch' : 'center', borderBottomWidth: written ? 1 : 0, borderBottomColor: paper.rule }}>
@@ -177,6 +183,15 @@ export function AuctionView({ a, large, dense, board, vul, explain = false, you 
           </View>
         ))}
       </View>
+        );
+        if (!capped) return sheet;
+        const row = (written ? hand * 1.75 : callSize * 1.7 + 12) + 1;
+        return (
+          <ScrollView ref={scroller} style={{ maxHeight: maxLines! * row }} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
+            {sheet}
+          </ScrollView>
+        );
+      })()}
     </View>
   );
 }

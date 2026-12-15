@@ -114,7 +114,9 @@ export function Bidding({
   // a single column in a window that isn't tall: smaller auction rows, bid box and cards, so the hand stays on screen
   const compact = !side && height < 860;
   // a wide screen with height to spare: the auction and the calls side by side, tops level, and your hand across the full width under them
-  const split = side && !short && height >= 700;
+  const split = side && !short;
+  // the wide layout with height to spare; under this the auction and the calls give up room so your hand keeps the full width
+  const roomy = split && height >= 700;
   // a very narrow phone has room for the Redeal icon only, between Home and the hint and sound buttons
   const narrow = width < 360;
   const { p, update } = useProgress();
@@ -204,7 +206,7 @@ export function Bidding({
   // your hand lies on the felt, as at the table
   const handBlock = viewer ? (
     <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: short ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
-      <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(104, height * 0.12) : compact ? Math.max(56, height * 0.095) : 104} />
+      <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(110, height * 0.15) : compact ? Math.max(56, height * 0.095) : 104} />
     </Felt>
   ) : null;
 
@@ -282,7 +284,14 @@ export function Bidding({
             ) : null;
   // side by side on a short screen there is no room under the auction: while the pad's lower lines are still empty, the note sits on them
   const usedRows = Math.ceil((['W', 'N', 'E', 'S'].indexOf(a.dealer) + a.calls.length + 1) / 4);
-  const pinned = side && !split && usedRows <= 2 && !!(meaningBlock ?? hintBlock);
+  // no room to grow: two columns on a short screen, or the wide layout on a window that is not tall
+  const fixedTop = side && !roomy;
+  const noted = fixedTop && !!(meaningBlock ?? hintBlock);
+  // how many lines of the pad fit above a full-width hand
+  const fullLines = !fixedTop ? undefined : !split ? 4 : Math.max(2, Math.min(4, Math.floor((height - 56 - Math.min(110, height * 0.15) - 32 - 78 - 76) / 46)));
+  const pinned = noted && usedRows <= (fullLines ?? 4) - 2;
+  // a longer auction has no empty lines to sit on: the pad shows its latest two rounds and the note takes the room that frees
+  const padLines = !fixedTop ? undefined : noted && !pinned ? 2 : fullLines;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
@@ -316,15 +325,15 @@ export function Bidding({
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             {prompt}
             <View>
-              <AuctionView written={side ? 4 : 2} large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+              <AuctionView maxLines={padLines} written={side ? (padLines ?? 4) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
               {pinned ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, borderRadius: radius.card, borderWidth: 1, borderColor: c.lineControl }}>{meaningBlock ?? hintBlock}</View> : null}
             </View>
-            {split ? null : meaningBlock && !pinned ? (
+            {roomy ? null : meaningBlock && !pinned ? (
               meaningBlock
             ) : tapHint && !split ? (
               <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: split ? 2 : -6 }}>{t('bid.tapCall')}</Text>
             ) : null}
-            {split || pinned ? null : hintBlock}
+            {roomy || pinned ? null : hintBlock}
             {side && !split ? countBlock : null}
           </View>
           <View style={{ gap: short ? 8 : 12, flex: split ? 1 : side ? 1.2 : undefined }}>
@@ -395,13 +404,13 @@ export function Bidding({
               {turnLine}
               <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
                 <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
-                  <BidBox noPass large={!tight && !compact} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} chosen={chosen} onBid={(x) => { setPicked(null); setChosen((cur) => (cur === x ? null : x)); }} glow={showHint ? hint!.call : undefined} />
+                  <BidBox noPass large={!tight && !compact && !(split && !roomy)} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} chosen={chosen} onBid={(x) => { setPicked(null); setChosen((cur) => (cur === x ? null : x)); }} glow={showHint ? hint!.call : undefined} />
                 </View>
               </Brackets>
               </View>
             )}
-            {split ? meaningBlock : null}
-            {split ? hintBlock : null}
+            {roomy ? meaningBlock : null}
+            {roomy ? hintBlock : null}
             {split ? null : handBlock}
             {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
             {side ? null : countBlock}
