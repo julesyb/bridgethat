@@ -7,13 +7,14 @@
  * the rest of the hand closes up behind it, and a finished trick sweeps toward whoever won it.
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { SUIT_TEXT } from './glyph';
 import { Animated, Easing, Platform, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
 import { SEAT_CHIP_W, tableMetrics, trickPlace } from './tableLayout';
-import { type Card, type Seat, type Strain, SUIT_SYMBOL, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
+import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
 import Svg, { Defs, RadialGradient, Rect as SvgRect, Stop } from 'react-native-svg';
@@ -128,12 +129,12 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
         // dummy's columns overlap, so rank and suit sit side by side in the strip that shows
         <Text style={{ fontFamily: font.number, fontSize: w * 0.34, lineHeight: w * 0.4, color: ink }}>
           {rankText(card.rank)}
-          <Text style={{ fontSize: w * 0.3 }}>{SUIT_SYMBOL[card.suit]}</Text>
+          <Text style={{ fontSize: w * 0.3 }}>{SUIT_TEXT[card.suit]}</Text>
         </Text>
       ) : (
         <>
           <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankText(card.rank)}</Text>
-          <Text style={{ fontSize: w * 0.3, lineHeight: w * 0.38, color: ink }}>{SUIT_SYMBOL[card.suit]}</Text>
+          <Text style={{ fontSize: w * 0.3, lineHeight: w * 0.38, color: ink }}>{SUIT_TEXT[card.suit]}</Text>
         </>
       )}
       {/* a card you can't play stays solid (so overlapping cards never show through each other); only its face greys out */}
@@ -653,9 +654,9 @@ function TrumpBadge({ strain, size: n, right, bare }: { strain: Strain; size: nu
   const c = useTheme();
   const nt = strain === 'NT';
   return (
-    <View pointerEvents="none" accessibilityLabel={nt ? t('table.noTrumps') : t('table.trumpsAre', { suit: SUIT_SYMBOL[strain] })} style={{ position: 'absolute', top: 14, [right ? 'right' : 'left']: 14, alignItems: 'center', gap: 4, zIndex: 5 }}>
+    <View pointerEvents="none" accessibilityLabel={nt ? t('table.noTrumps') : t('table.trumpsAre', { suit: SUIT_TEXT[strain] })} style={{ position: 'absolute', top: 14, [right ? 'right' : 'left']: 14, alignItems: 'center', gap: 4, zIndex: 5 }}>
       <View style={{ width: n, height: n, borderRadius: n * 0.22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
-        <Text style={{ fontFamily: nt ? font.display : undefined, fontSize: nt ? n * 0.4 : n * 0.66, lineHeight: nt ? n * 0.5 : n * 0.8, color: nt ? c.cardInk : isRed(strain) ? c.cardRed : c.cardInk }}>{nt ? 'NT' : SUIT_SYMBOL[strain]}</Text>
+        <Text style={{ fontFamily: nt ? font.display : undefined, fontSize: nt ? n * 0.4 : n * 0.66, lineHeight: nt ? n * 0.5 : n * 0.8, color: nt ? c.cardInk : isRed(strain) ? c.cardRed : c.cardInk }}>{nt ? 'NT' : SUIT_TEXT[strain]}</Text>
       </View>
       {/* on a short screen the word would lie over North's cards, so the tile stands alone */}
       {bare ? null : <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: '#FFFFFF', opacity: 0.92 }}>{nt ? t('table.noTrumps') : t('table.trumps')}</Text>}

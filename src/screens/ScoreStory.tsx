@@ -5,13 +5,14 @@
  * The work is done by a HandStudy in the background (engine/handStudy.ts); this screen shows what is known so far.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { SUIT_TEXT, textSuits } from '../ui/glyph';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, size, useTheme } from '../ui/theme';
 import { AuctionView, CardFace } from '../ui/bridge';
 import { Progress as Bar, Rich } from '../ui/kit';
 import { Pill } from '../ui/Tiles';
-import { isRed, sideOf, SUIT_SYMBOL, tricksNeeded, type Seat, type Strain } from '../engine/cards';
+import { isRed, sideOf, tricksNeeded, type Seat, type Strain } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import type { PlaySetup } from '../engine/setup';
 import { bestTotal, seatsOf, studyHand, type HandStudy, type ScoreChange } from '../engine/handStudy';
@@ -46,7 +47,7 @@ function useContracts(setup: PlaySetup, on: boolean, declarer: Seat, known: numb
   return s;
 }
 
-const contractText = (level: number, strain: Strain) => `${level}${strain === 'NT' ? strainText('NT') : SUIT_SYMBOL[strain]}`;
+const contractText = (level: number, strain: Strain) => `${level}${strain === 'NT' ? strainText('NT') : SUIT_TEXT[strain]}`;
 
 export function ScoreStory({
   setup,
@@ -96,14 +97,14 @@ export function ScoreStory({
     const goodForUs = ours ? ch.after > ch.before : ch.after < ch.before;
     const who = mine(ch.seat)
       ? ch.seat !== you && ch.seat !== declarer
-        ? t('pts.youPlayedDummy', { card: cardText(ch.card) })
-        : t('pts.youPlayed', { card: cardText(ch.card) })
+        ? t('pts.youPlayedDummy', { card: textSuits(cardText(ch.card)) })
+        : t('pts.youPlayed', { card: textSuits(cardText(ch.card)) })
       : t('pts.theyPlayed', {
           seat: seatName(ch.seat),
-          card: cardText(ch.card),
+          card: textSuits(cardText(ch.card)),
         });
     const what = goodForUs ? (d === 1 ? t('pts.gaveOne') : t('pts.gaveMany', { n: d })) : d === 1 ? t('pts.costOne') : t('pts.costMany', { n: d });
-    if (mine(ch.seat) && !goodForUs && ch.better) return `${who} ${t(ch.guess ? 'pts.betterGuess' : 'pts.better', { card: cardText(ch.better) })}`;
+    if (mine(ch.seat) && !goodForUs && ch.better) return `${who} ${t(ch.guess ? 'pts.betterGuess' : 'pts.better', { card: textSuits(cardText(ch.better)) })}`;
     return `${who} ${what}`;
   };
 
@@ -140,7 +141,7 @@ export function ScoreStory({
   })();
   const bidRows: [string, string][] = (() => {
     const yours = contractText(setup.level, setup.strain);
-    const side = guide.fit ? t('guide.sideFit', { points: guide.points, cards: guide.fit.cards, suit: SUIT_SYMBOL[guide.fit.suit] }) : t('guide.sideNoFit', { points: guide.points });
+    const side = guide.fit ? t('guide.sideFit', { points: guide.points, cards: guide.fit.cards, suit: SUIT_TEXT[guide.fit.suit] }) : t('guide.sideNoFit', { points: guide.points });
     const rule = guide.contract ? t(`guide.${guide.tier}`, { contract: contractText(guide.contract.level, guide.contract.strain) }) : t('guide.none');
     const verdict = ours ? t(`guide.${compare(guide, setup.level, setup.strain)}`, { contract: yours }) : t(guide.tier === 'none' ? 'guide.passRight' : 'guide.shouldBid', { contract: yours });
     return [
@@ -231,7 +232,7 @@ export function ScoreStory({
           }}
         >
           {setup.level}
-          <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText('NT') : SUIT_SYMBOL[setup.strain]}</Text>
+          <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText('NT') : SUIT_TEXT[setup.strain]}</Text>
           {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''} {declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(declarer) })}, {res.toLowerCase()}
         </Text>
         <Text
@@ -268,7 +269,7 @@ export function ScoreStory({
                   const redSuit = st !== 'NT' && isRed(st);
                   return (
                     <View key={st} accessible accessibilityLabel={`${strainText(st)}: ${typeof n === 'number' ? n : ''}`} style={{ flex: 1, alignItems: 'center', paddingVertical: isTop ? 7 : 8, borderRadius: 10, borderWidth: isTop ? 2 : 1, borderColor: isTop ? c.good : c.line }}>
-                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: 24, height: 24, textAlign: 'center', color: redSuit ? c.heart : c.ink }}>{st === 'NT' ? strainText('NT') : SUIT_SYMBOL[st]}</Text>
+                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: 24, height: 24, textAlign: 'center', color: redSuit ? c.heart : c.ink }}>{st === 'NT' ? strainText('NT') : SUIT_TEXT[st]}</Text>
                       <Text style={{ fontFamily: font.display, fontSize: size.heading, lineHeight: 30, height: 30, textAlign: 'center', color: c.ink, fontVariant: ['tabular-nums'] }}>{typeof n === 'number' ? n : n === null ? '?' : '\u00b7'}</Text>
                     </View>
                   );

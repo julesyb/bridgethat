@@ -1,5 +1,6 @@
 /** UI primitives. Every color, font, size and radius comes from theme.ts. */
 import type { ReactNode } from 'react';
+import { TEXT_GLYPH } from './glyph';
 import { Pressable, StyleProp, Text, TextStyle, View, ViewStyle, StyleSheet } from 'react-native';
 import { font, radius, size, space, useTheme } from './theme';
 
@@ -118,6 +119,7 @@ export function Badge({ label, accent }: { label: string; accent?: boolean }) {
 }
 
 /** Lesson text: newlines, "- " bullets, **bold**, colored suit symbols. */
+/** Text with **bold** runs and coloured suits (always in their text form, never emoji). */
 export function Rich({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
   const c = useTheme();
   const base: TextStyle = { color: c.ink, fontFamily: font.regular, fontSize: size.body, lineHeight: size.body * 1.5 };
@@ -130,7 +132,7 @@ export function Rich({ text, style }: { text: string; style?: StyleProp<TextStyl
       return (
         <Text key={`${key}-${i}`} style={bold ? { fontFamily: font.semibold } : undefined}>
           {body.split(/([♥♦♠♣])/g).map((g, j) =>
-            g === '♥' || g === '♦' ? <Text key={j} style={{ color: c.heart }}>{g}</Text> : g === '♠' || g === '♣' ? <Text key={j} style={{ color: c.spade }}>{g}</Text> : g,
+            g === '♥' || g === '♦' ? <Text key={j} style={{ color: c.heart }}>{g + TEXT_GLYPH}</Text> : g === '♠' || g === '♣' ? <Text key={j} style={{ color: c.spade }}>{g + TEXT_GLYPH}</Text> : g.replace(/^\uFE0E/, ''),
           )}
         </Text>
       );

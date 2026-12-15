@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { SUIT_TEXT } from '../ui/glyph';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { PracticeHands } from './PracticeHands';
 import { Screen } from '../ui/Screen';
@@ -9,7 +10,7 @@ import { PracticeBody } from './Practice';
 import { font, size, useTheme } from '../ui/theme';
 import { IconCheck, IconChevron, IconLock, IconStar } from '../ui/icons';
 import { useProgress, today } from '../progress';
-import { SUIT_SYMBOL, isRed } from '../engine/cards';
+import { isRed } from '../engine/cards';
 import { seatName, strainText, t } from '../i18n';
 import { replayHand } from '../engine/review';
 
@@ -212,7 +213,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
                       {h.setup.board ? t('bid.explainBoard', { n: h.setup.board }) : t('learn.hand')}: {h.setup.level}
-                      <Text style={{ color: h.setup.strain !== 'NT' && isRed(h.setup.strain) ? c.heart : c.ink }}>{h.setup.strain === 'NT' ? strainText(h.setup.strain) : SUIT_SYMBOL[h.setup.strain]}</Text>
+                      <Text style={{ color: h.setup.strain !== 'NT' && isRed(h.setup.strain) ? c.heart : c.ink }}>{h.setup.strain === 'NT' ? strainText(h.setup.strain) : SUIT_TEXT[h.setup.strain]}</Text>
                       {h.setup.doubled === 2 ? 'XX' : h.setup.doubled === 1 ? 'X' : ''} {t('bid.by', { seat: seatName(d) })}
                     </Text>
                     <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>

@@ -4,6 +4,7 @@
  * a different card would have done better. One panel below the table holds the note and the arrows.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { textSuits } from '../ui/glyph';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Progress as Bar, Rich } from '../ui/kit';
@@ -206,7 +207,7 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
 function trickSummary(tr: PlayState['tricks'][number], you: Seat = 'S'): string {
   const lead = tr.cards[0];
   const win = tr.cards.find((x) => x.seat === tr.winner)!;
-  const led = lead.seat === you ? t('debrief.youLed', { card: cardText(lead.card) }) : t('debrief.led', { seat: seatName(lead.seat), card: cardText(lead.card) });
-  const won = win.seat === you ? t('debrief.youWonWith', { card: cardText(win.card) }) : t('debrief.wonWith', { seat: seatName(win.seat), card: cardText(win.card) });
+  const led = lead.seat === you ? t('debrief.youLed', { card: textSuits(cardText(lead.card)) }) : t('debrief.led', { seat: seatName(lead.seat), card: textSuits(cardText(lead.card)) });
+  const won = win.seat === you ? t('debrief.youWonWith', { card: textSuits(cardText(win.card)) }) : t('debrief.wonWith', { seat: seatName(win.seat), card: textSuits(cardText(win.card)) });
   return `${led} ${won}`;
 }

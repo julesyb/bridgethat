@@ -1,16 +1,18 @@
 /** Bridge visuals: playing cards, hands, the auction and the bidding box. All styling from theme tokens. */
 import { useRef, useState } from 'react';
+import { SUIT_TEXT } from './glyph';
+import { textSuits } from './glyph';
 import { Pressable, ScrollView, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import { font, lean, onFill, onFillInk, paper, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
 import {
-  type Card, type Suit, SUITS, SUIT_SYMBOL, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken } from '../engine/cards';
+  type Card, type Suit, SUITS, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken } from '../engine/cards';
 import { callText, rankText, seatName, strainText, t } from '../i18n';
 
 
 export function SuitSym({ suit, size: s = 18 }: { suit: Suit; size?: number }) {
   const c = useTheme();
-  return <Text style={{ color: isRed(suit) ? c.heart : c.spade, fontSize: s, fontFamily: font.bold }}>{SUIT_SYMBOL[suit]}</Text>;
+  return <Text style={{ color: isRed(suit) ? c.heart : c.spade, fontSize: s, fontFamily: font.bold }}>{SUIT_TEXT[suit]}</Text>;
 }
 
 /** A hand written out in four suit lines (used off the table, in quizzes). */
@@ -49,7 +51,7 @@ export function CallText({ call, size: s = 17, color }: { call: string; size?: n
   let red = false;
   try {
     const p = parseCall(call);
-    label = callText(call);
+    label = textSuits(callText(call));
     red = p.type === 'bid' && isRed(p.strain!);
   } catch {
     /* raw */
@@ -75,7 +77,7 @@ function WrittenCall({ call, size: s }: { call: string; size: number }) {
   let red = false;
   try {
     const p = parseCall(call);
-    label = callText(call);
+    label = textSuits(callText(call));
     if (p.type === 'bid' && p.strain !== 'NT') {
       suit = label.slice(1);
       label = label[0];
@@ -258,7 +260,7 @@ export function BidBox({ auction, onBid, result, glow, large, noPass, chosen }: 
             `${level}${s}`,
             <Text style={{ fontFamily: font.semibold, fontSize: large ? size.heading + 1 : size.body, lineHeight: Math.round((large ? size.heading + 1 : size.body) * 1.25), color: s !== 'NT' && isRed(s) ? c.heart : c.ink }}>
               {level}
-              {strainText(s)}
+              {textSuits(strainText(s))}
             </Text>,
             bidRank(level, s) > st.last,
           ),
@@ -291,7 +293,7 @@ export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, l
       ]}
     >
       <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankText(card.rank)}</Text>
-      <Text style={{ fontSize: small ? 13 : 16, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_SYMBOL[card.suit]}</Text>
+      <Text style={{ fontSize: small ? 13 : 16, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_TEXT[card.suit]}</Text>
       {dimmed ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: radius.playingCard - 1, backgroundColor: c.dark ? 'rgba(11,11,13,0.55)' : 'rgba(255,255,255,0.6)' }} /> : null}
     </Pressable>
   );

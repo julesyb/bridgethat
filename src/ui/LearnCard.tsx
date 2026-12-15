@@ -12,6 +12,7 @@
  * the cards are the only colour on the page. A list body ("- 22+: 2♣") is a two-column table.
  */
 import { useState } from 'react';
+import { TEXT_GLYPH } from './glyph';
 import { Text, View, type TextStyle } from 'react-native';
 import { font, size, useTheme } from './theme';
 import { FadeIn } from './motion';
@@ -20,8 +21,6 @@ import { PlayingCard } from './GameTable';
 import type { AuctionDisplay } from '../content/types';
 import { type Suit, parseHand, suitCards } from '../engine/cards';
 
-/** U+FE0E asks for the text form of ♥ and ♦, not the emoji. */
-const TEXT_GLYPH = '︎';
 
 export interface LearnCardProps {
   title?: string;

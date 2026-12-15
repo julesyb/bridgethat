@@ -3,6 +3,7 @@
  * You sit South. The auction decides who declares; declarer plays dummy too. Robots take the seats nobody sits in.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SUIT_TEXT } from '../ui/glyph';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
@@ -13,7 +14,7 @@ import { TableHeader } from '../ui/TableHeader';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
-import { partnerOf, losersBySuit, sideOf, isRed, SUIT_SYMBOL, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
+import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import { duplicateScore, madeParts } from '../engine/scoring';
@@ -643,7 +644,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               {/* what it was worth and how; the deal itself is written on the pad below, so it is only spelled out here when there is no pad */}
               {rows.length ? null : <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
                 {label} · <Text style={{ color: c.ink }}>{setup.level}</Text>
-                <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
+                <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_TEXT[setup.strain]}</Text>
                 <Text style={{ color: c.ink }}>{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}</Text> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} <Text style={{ color: c.ink }}>{resultText(result)}</Text>
               </Text>}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

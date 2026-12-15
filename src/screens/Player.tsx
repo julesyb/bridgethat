@@ -577,7 +577,8 @@ function QuizStep({ step, feedback, onAnswer, felt }: { step: SessionStep; feedb
         <View>
           {prompt(step.prompt)}
           <QuizContext step={step} felt={felt} />
-          <View style={{ flexDirection: two ? 'row' : 'column', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+          {/* wrapping only for the grid: in a column it stops the answers stretching to full width on iOS */}
+          <View style={{ flexDirection: two ? 'row' : 'column', flexWrap: two ? 'wrap' : 'nowrap', alignItems: 'stretch', gap: 10, marginTop: 12 }}>
             {step.choices.map((ch, idx) => (
               <Choice
                 key={idx}

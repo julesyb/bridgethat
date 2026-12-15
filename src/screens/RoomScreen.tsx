@@ -4,6 +4,7 @@
  * Each player calls and plays from their own seat and sees only their own hand (and dummy once the opening lead is made).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SUIT_TEXT } from '../ui/glyph';
 import { Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
 import { Btn, Card } from '../ui/kit';
@@ -18,7 +19,7 @@ import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } fro
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
 import { applyCall, applyPlay, comeBack, controllerOf, dealTable, emptyTable, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, waitingOn, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
 import { Debrief } from './Debrief';
-import { isRed, partnerOf, sideOf, SUIT_SYMBOL, type Card as C, type Seat, type Strain } from '../engine/cards';
+import { isRed, partnerOf, sideOf, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { t, seatName, strainText } from '../i18n';
 import { auctionOver, contractOf, type Call } from '../engine/auction';
 import { legalCards, isOver, type PlayState } from '../engine/play';
@@ -458,7 +459,7 @@ function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 8 }}>
             <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>
               {setup.level}
-              <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_SYMBOL[setup.strain]}</Text>
+              <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_TEXT[setup.strain]}</Text>
               {setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}
               <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}> {t('bid.by', { seat: by })}</Text>
             </Text>

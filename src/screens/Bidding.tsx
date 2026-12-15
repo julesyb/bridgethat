@@ -4,6 +4,7 @@
  *
  * The same screen serves live rooms (`auction`, `seat`, `onCall`: the host runs the auction and this device calls only for its own seat).
  */
+import { textSuits } from '../ui/glyph';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -270,7 +271,7 @@ export function Bidding({
             style={({ pressed }) => ({ flex: 1.2, paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.primary, borderWidth: 1, borderColor: c.primary, opacity: !myTurn || !chosen ? 0.35 : pressed ? 0.8 : 1 })}
           >
             <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: c.onPrimary }}>
-              {chosen === 'X' ? t('call.double') : chosen === 'XX' ? t('call.redouble') : chosen ? t('bid.placeCall', { call: callText(chosen) }) : t('bid.place')}
+              {chosen === 'X' ? t('call.double') : chosen === 'XX' ? t('call.redouble') : chosen ? t('bid.placeCall', { call: textSuits(callText(chosen)) }) : t('bid.place')}
             </Text>
           </Pressable>
         </View>
@@ -283,20 +284,20 @@ export function Bidding({
     !live && chosen && myTurn ? (
               // the call you have chosen but not yet placed: what it would tell the table
               <FadeIn key={`c${chosen}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: petite ? 8 : 14, paddingHorizontal: 14 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.meansYou', { call: callText(chosen) })}</Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.meansYou', { call: textSuits(callText(chosen)) })}</Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf({ ...a, calls: [...a.calls, chosen] }, a.calls.length, p.system ?? 'standard')}</Text>
               </FadeIn>
             ) : !live && picked !== null && picked < a.calls.length ? (
               <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: petite ? 8 : 14, paddingHorizontal: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
-                  {seatAt(a, picked) === viewer ? t('bid.meansYou', { call: callText(a.calls[picked]) }) : t('bid.means', { seat: seatName(seatAt(a, picked)), call: callText(a.calls[picked]) })}
+                  {seatAt(a, picked) === viewer ? t('bid.meansYou', { call: textSuits(callText(a.calls[picked])) }) : t('bid.means', { seat: seatName(seatAt(a, picked)), call: textSuits(callText(a.calls[picked])) })}
                 </Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, p.system ?? 'standard')}</Text>
               </FadeIn>
             ) : null;
   const hintBlock = showHint ? (
               <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: petite ? 8 : 14, paddingHorizontal: 14 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: textSuits(callText(hint!.call)) })}</Text>
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
               </FadeIn>
             ) : null;
@@ -375,7 +376,7 @@ export function Bidding({
                       <Brackets color={c.ink} arm={snug ? 12 : 18} weight={3} pad={snug ? 5 : 10}>
                         <Text style={{ fontFamily: font.display, fontSize: snug ? 34 : 52, lineHeight: snug ? 38 : 58, color: c.ink, textAlign: 'center' }}>
                           {contract.level}
-                          <Text style={{ color: contract.strain !== 'NT' && isRed(contract.strain) ? c.heart : c.ink }}>{strainText(contract.strain)}</Text>
+                          <Text style={{ color: contract.strain !== 'NT' && isRed(contract.strain) ? c.heart : c.ink }}>{textSuits(strainText(contract.strain))}</Text>
                           {contract.doubled === 2 ? 'XX' : contract.doubled === 1 ? 'X' : ''}
                         </Text>
                       </Brackets>
