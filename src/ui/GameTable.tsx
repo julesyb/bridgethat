@@ -113,7 +113,8 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
         borderWidth: ring ? 3 : 1,
         borderColor: ring ?? 'rgba(0,0,0,0.14)',
         paddingTop: h * 0.05,
-        paddingLeft: w * 0.1,
+        // the corner sits close to the edge, so rank and suit fit in the strip an overlapping card leaves showing
+        paddingLeft: w * 0.08,
         // the one shadow in the system belongs to the game subject: the cards
         shadowColor: '#000',
         shadowOpacity: 0.22,
@@ -131,7 +132,7 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
       ) : (
         <>
           <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankText(card.rank)}</Text>
-          <Text style={{ fontSize: w * 0.34, lineHeight: w * 0.38, color: ink }}>{SUIT_SYMBOL[card.suit]}</Text>
+          <Text style={{ fontSize: w * 0.3, lineHeight: w * 0.38, color: ink }}>{SUIT_SYMBOL[card.suit]}</Text>
         </>
       )}
       {/* a card you can't play stays solid (so overlapping cards never show through each other); only its face greys out */}
@@ -320,8 +321,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const tileRoom = !short && p.showTrump && p.trump && p.faceUp.N ? trumpSize + 10 : 0;
   const tileRight = !!p.faceUp.W && !p.faceUp.E;
   const dummyMaxW = short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24 - tileRoom;
-  // 13 cards at the tightest step with three suit gaps need about 5.1 card widths
-  const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.24 : 0.18)) / 1.4, short ? Infinity : dummyMaxW / 5.1));
+  // 13 cards with three suit gaps, each showing a third of its width (rank and suit clear), need about 5.8 card widths
+  const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.24 : 0.18)) / 1.4, short ? Infinity : dummyMaxW / 5.8));
   const dH = dW * 1.4;
   // sideways, the seat chips sit beside the hands instead of under or over them
   const chipH = short ? 0 : 44;

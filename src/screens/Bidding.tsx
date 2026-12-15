@@ -36,7 +36,8 @@ function HandRow({ cards, maxCard = 104, counted = false }: { cards: Card[]; max
   const n = list.length;
   // a small gap between suits, as in the hand you play, so each suit reads as a group
   const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
-  const cw = Math.min(maxCard, w / 5.2);
+  // sized so each card shows at least a third of its width: room for its rank and its suit, on iOS too
+  const cw = Math.min(maxCard, w / 5.8);
   const gap = cw * 0.14;
   const step = n > 1 ? Math.max(cw * 0.3, Math.min(cw * 0.75, (w - cw - breaks * gap) / (n - 1))) : 0;
   const xs: number[] = [];
