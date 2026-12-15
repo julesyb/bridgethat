@@ -27,7 +27,8 @@ export function Home({ go, saved, onResume }: { go: (a: NavIntent) => void; save
   const curIdx = up.type === 'done' ? null : units.findIndex((u) => u.unit.id === up.unit.id);
   const cur = curIdx === null ? null : units[curIdx];
   const part = cur ? cur.lessons.filter((l) => lessonDone(p, l.id)).length / (cur.lessons.length + 1) : 0;
-  const fresh = !Object.keys(p.lessons).length;
+  // nothing finished and no lesson begun: Start; otherwise Continue
+  const fresh = !Object.keys(p.lessons).length && !p.lessonSpot;
   const meta = saved ? [t('bid.explainBoard', { n: saved.fresh.board }), saved.level ? t(`level.${saved.level}`) : null].filter(Boolean).join(' · ') : undefined;
   const pair = useLayout().width >= 600;
   const learnNext = () => {

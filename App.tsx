@@ -57,7 +57,7 @@ const RoomScreen = lazy(() =>
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 type Overlay =
-  | { type: 'session'; session: Session; make: () => Session }
+  | { type: 'session'; session: Session; make: () => Session; resume?: { at: number; answers: { key?: string; correct: boolean }[] } }
   | { type: 'results'; outcome: Outcome; make?: () => Session }
   | { type: 'play'; setup?: PlaySetup; level?: Level; coached?: boolean; resume?: SavedHand }
   | { type: 'room'; code: string; host: boolean; name: string; expect?: number; resume?: SavedRoom }
@@ -102,8 +102,13 @@ function Main() {
 
   const go = (a: NavIntent) => {
     switch (a.type) {
-      case 'lesson':
+      case 'lesson': {
+        // a lesson you left partway picks up at the step you were on, with the same hands and questions
+        const spot = p.lessonSpot;
+        if (spot && spot.lessonId === a.id && spot.at > 0 && spot.at < spot.session.items.length)
+          return setOverlay({ type: 'session', session: spot.session, make: () => lessonSession(p, a.id), resume: { at: spot.at, answers: spot.answers } });
         return start(() => lessonSession(p, a.id));
+      }
       case 'test':
         return start(() => unitTestSession(p, a.unitId));
       case 'testOut':
@@ -161,14 +166,19 @@ function Main() {
 
   const finish = (session: Session, make: () => Session, r: SessionResult) => {
     const { p: np, outcome } = applyResult(p, session, r);
-    update(() => (session.kind === 'placement' ? { ...np, placement: 'done' } : np));
+    // a finished lesson starts from the top next time
+    const spot = session.kind === 'lesson' && np.lessonSpot?.lessonId === session.lessonId ? { lessonSpot: undefined } : null;
+    update(() => (session.kind === 'placement' ? { ...np, ...spot, placement: 'done' } : { ...np, ...spot }));
     setOverlay({ type: 'results', outcome, make: outcome.passed === false ? make : undefined });
   };
 
 
   const screen = (() => {
     if (overlay?.type === 'session')
-      return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
+      return <Player key={overlay.session.title + overlay.session.items.length} session={overlay.session} resume={overlay.resume} onStep={overlay.session.kind === 'lesson' && overlay.session.lessonId ? (at, answers) => {
+        const s = overlay.session;
+        update((x) => ({ ...x, lessonSpot: { lessonId: s.lessonId!, session: s, at, answers } }));
+      } : undefined} onExit={(partial) => (overlay.session.kind === 'placement' ? finish(overlay.session, overlay.make, partial) : setOverlay(null))} onDone={(r) => finish(overlay.session, overlay.make, r)} />;
     if (overlay?.type === 'results') return <Results o={overlay.outcome} onContinue={() => setOverlay(null)} onRetry={overlay.make ? () => start(overlay.make!) : undefined} />;
     if (overlay?.type === 'play')
       return (

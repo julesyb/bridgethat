@@ -52,14 +52,22 @@ function answerText(step: SessionStep): string {
   }
 }
 
-export function Player({ session, onExit, onDone }: { session: Session; onExit: (partial: SessionResult) => void; onDone: (r: SessionResult) => void }) {
+export function Player({ session, onExit, onDone, resume, onStep }: {
+  session: Session;
+  onExit: (partial: SessionResult) => void;
+  onDone: (r: SessionResult) => void;
+  /** a lesson left partway: start at this step, with the answers given so far */
+  resume?: { at: number; answers: { key?: string; correct: boolean }[] };
+  /** called each time a new step comes up, so the place can be saved */
+  onStep?: (at: number, answers: { key?: string; correct: boolean }[]) => void;
+}) {
   const page = useTheme();
   const insets = useSafeAreaInsets();
   const { p } = useProgress();
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => (resume && resume.at > 0 && resume.at < session.items.length ? resume.at : 0));
   const [fb, setFb] = useState<Feedback | null>(null);
   const [ready, setReady] = useState(false); // table step: may continue
-  const answers = useRef<{ key?: string; correct: boolean }[]>([]);
+  const answers = useRef<{ key?: string; correct: boolean }[]>(resume && resume.at > 0 && resume.at < session.items.length ? [...resume.answers] : []);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const item: SessionItem = session.items[i];
   const step = item.step;
@@ -91,6 +99,7 @@ export function Player({ session, onExit, onDone }: { session: Session; onExit: 
     setReady(false);
     if (i + 1 >= session.items.length) return onDone(result());
     setI(i + 1);
+    onStep?.(i + 1, [...answers.current]);
     scroller.current?.scrollTo({ y: 0, animated: false });
   };
 

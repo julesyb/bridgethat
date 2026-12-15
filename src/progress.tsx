@@ -13,6 +13,7 @@ export interface PastSheet {
 import type { BiddingSystem } from './engine/bidding';
 import { newAvatarSeed } from './ui/Avatar';
 import type { Lang } from './i18n';
+import type { Session } from './session';
 /** Learner progress, saved on the device. No accounts, no server, no paywall. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -32,6 +33,14 @@ export interface ItemRecord {
   due: string; // YYYY-MM-DD
   seen: number;
   misses: number;
+}
+
+/** A lesson left partway: the lesson as it was dealt, the step to pick up at and the answers so far. */
+export interface LessonSpot {
+  lessonId: string;
+  session: Session;
+  at: number;
+  answers: { key?: string; correct: boolean }[];
 }
 
 export interface Progress {
@@ -78,6 +87,8 @@ export interface Progress {
   bestStreak: number;
   lastActiveDay: string | null;
   lessons: Record<string, { done: boolean; best: number; attempts: number }>;
+  /** the lesson you were partway through, so opening it again picks up at the same step */
+  lessonSpot?: LessonSpot;
   unitTests: Record<string, { passed: boolean; best: number; attempts: number }>;
   items: Record<string, ItemRecord>;
   answered: number;
