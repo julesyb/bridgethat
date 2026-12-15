@@ -315,7 +315,13 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
 
   // dummy's size comes first (a share of the height), then the trick fits in the space left
   // dummy is a row like your own hand, the same size where the height allows
-  const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.24 : 0.18)) / 1.4));
+  // on a tall screen the trumps tile shares the top corner with dummy's row, and trumps sort to the left,
+  // so the row steps aside from the tile instead of running under it
+  const tileRoom = !short && p.showTrump && p.trump && p.faceUp.N ? trumpSize + 10 : 0;
+  const tileRight = !!p.faceUp.W && !p.faceUp.E;
+  const dummyMaxW = short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24 - tileRoom;
+  // 13 cards at the tightest step with three suit gaps need about 5.1 card widths
+  const dW = Math.max(36, Math.min(big.w, (H * (short ? 0.24 : 0.18)) / 1.4, short ? Infinity : dummyMaxW / 5.1));
   const dH = dW * 1.4;
   // sideways, the seat chips sit beside the hands instead of under or over them
   const chipH = short ? 0 : 44;
@@ -341,7 +347,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   });
 
   /** A fanned hand across the full table width. `top` is where the fan sits in table coordinates. */
-  const fan = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number, top: number, arc: boolean) => {
+  const fan = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number, top: number, arc: boolean, shift = 0) => {
     const list = sorted(cs);
     const n = list.length;
     // a small gap between suits makes each suit easy to pick out
@@ -350,7 +356,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     const step = n > 1 ? Math.max(cw * 0.3, Math.min(cw * 0.72, (maxW - cw - breaks * gap) / (n - 1))) : 0;
     const xs: number[] = [];
     list.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
-    const start = W / 2 - (cw + (xs[n - 1] ?? 0)) / 2;
+    const start = W / 2 - (cw + (xs[n - 1] ?? 0)) / 2 + shift;
     const lift = arc ? ch * 0.08 : 0;
     const mine = p.onCard && p.active === seat;
     // when only some cards can be played, those rise out of the hand
@@ -513,12 +519,12 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         {p.vignette ? <SvgRect x="0" y="0" width="100" height="100" fill="url(#edge)" /> : null}
       </Svg>
       {/* trumps, on the table itself where you look while you play */}
-      {p.showTrump && p.trump ? <TrumpBadge strain={p.trump} right={!!p.faceUp.W && !p.faceUp.E} size={trumpSize} bare={short} /> : null}
+      {p.showTrump && p.trump ? <TrumpBadge strain={p.trump} right={tileRight} size={trumpSize} bare={short} /> : null}
       {measured ? (
         <>
       {/* North: dummy face up once it's down, otherwise backs. On a short screen the fan stops short of the corner, where the trumps tile and North's name sit */}
       <View style={{ position: 'absolute', top: nTop, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
-        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24, nTop, false) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
+        {p.faceUp.N ? fan('N', p.hands.N, dW, dH, dummyMaxW, nTop, false, tileRight ? -tileRoom / 2 : tileRoom / 2) : backsRow(p.hands.N.length, small.w * 0.8, small.h * 0.8, W * 0.6)}
         {short ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
         {midMode ? bidPill('N') : null}
       </View>
