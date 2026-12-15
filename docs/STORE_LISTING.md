@@ -1,6 +1,8 @@
 # BridgeThat: store listing
 
-Copy for the App Store and Google Play. Character counts are in brackets. Last checked against the app on December 2, 2026.
+Copy for the App Store and Google Play. Character counts are in brackets. Last checked against the app on December 15, 2026.
+
+The first release is iPhone and iPad only. The Google Play sections are kept for later and have not been rechecked.
 
 - Support URL: https://bridgethat.app/support
 - Privacy policy URL: https://bridgethat.app/privacy
@@ -34,7 +36,7 @@ Contract bridge lessons & play
 duplicate,sayc,card game,bidding,auction,declarer,trumps,cards,partner,hints,conventions,teach,tutor
 ```
 
-**Description** (1,467 characters)
+**Description** (1,706 characters, max 4,000)
 
 ```
 BridgeThat teaches contract bridge at the table and lets you play it, free. No account, no ads, no subscription.
@@ -43,16 +45,16 @@ LEARN
 14 modules, from the first trick to slam bidding, conventions and advanced card play. Each lesson is taught at the table and ends with a short test. Essential lessons are marked, and every module is open from the start, so you can go straight to the one you need. The bidding taught is Standard American (SAYC), with an optional Conventions Toolbox.
 
 PLAY WITH COMPUTER
-Choose Easy, Medium, Hard or Expert. Every hand has a real auction and play. Turn on Hints in the game when you want them: the recommended call with the reason, your point count and play tips.
+Play Chicago (four deals) or a full rubber, at Easy, Medium, Hard or Expert. Every hand has a real auction and play, scored on a score pad the way you would write it at the table. Turn on Hints when you want them: the recommended call with the reason, your point count and play tips. Take back a call or a card with Undo, or ask for a new hand with Redeal.
 
-LEARN FROM TODAY'S HANDS
-Each hand you play is reviewed: the result, your calls next to the recommended calls with reasons, then trick by trick with the cards that would have done better.
+LEARN FROM EVERY HAND
+Each hand you play is reviewed from the bidding on: the contract you reached next to the guideline for your side's points, then the play trick by trick with the cards that would have done better. Tap Explain on any score to see how it adds up.
 
 PLAY WITH FRIENDS
-Start a game and share the 6-digit Game PIN with 1 to 3 friends. The computer fills any empty seats.
+Start a game and send the link or the 6-digit Game PIN to 1 to 3 friends. The computer fills any empty seats.
 
 BUILT FOR BRIDGE PLAYERS
-- Duplicate scoring, with board number, dealer and vulnerability
+- Chicago and rubber scoring, with dealer, vulnerability and honors
 - Standard bridge terminology and compass seats
 - Text size settings, light and dark mode, sound on or off
 - Works on phones, tablets and foldables
@@ -158,15 +160,15 @@ Marketing frames: royal blue (#5B8CFF) background, navy (#0F1B47) headline, the 
 | 1 | `01-home.png` | Learn bridge. Play bridge. | No account, no ads, no subscription. |
 | 2 | `02-learn.png` | Learn at the table | 14 modules, each with a short test. |
 | 3 | `03-hints.png` | Hints when you want them | The recommended call, your point count and play tips. |
-| 4 | `04-play.png` | A real auction and play, every hand | Easy, Medium, Hard or Expert. |
-| 5 | `05-review.png` | See the card that would have done better | Every hand reviewed, trick by trick. |
+| 4 | `04-play.png` | A real auction and play, every hand | Chicago or rubber. Easy, Medium, Hard or Expert. |
+| 5 | `05-review.png` | Every hand reviewed | Your bidding against the guideline, then the play trick by trick. |
 | 6 | `06-friends.png` | Play with friends by Game PIN | 1 to 3 friends. The computer fills empty seats. |
 
 Folders:
 
-- `docs/store/iphone-6.7/` 1290 x 2796 (App Store, iPhone 6.7")
-- `docs/store/ipad-12.9/` 2048 x 2732 (App Store, iPad 12.9")
-- `docs/store/google-play-phone/` 1080 x 1920 (Google Play, phone)
+- `docs/store/iphone-6.7/` 1290 x 2796 (App Store, iPhone 6.9" slot, which accepts this size)
+- `docs/store/ipad-12.9/` 2048 x 2732 (App Store, iPad 13" slot, which accepts this size)
+- `docs/store/google-play-phone/` 1080 x 1920 (Google Play, phone; not retaken on December 15, still the older screens)
 
 ### Regenerating
 
