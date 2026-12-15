@@ -113,7 +113,9 @@ export function ScoreStory({
   const bidder = ours ? declarer : you;
   const contracts = useContracts(setup, done, bidder, ours && earlyKnown ? (best[0] as number) : null);
   const makes = contracts?.tricks ?? {};
-  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }) : null;
+  // the taught guideline: your side's points and trump fit, what they call for, and how the contract compares
+  const guide = useMemo(() => guideFor(setup.deal, you), [setup, you]);
+  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }, guide.contract) : null;
   // the contract that was played, at its best for your side, to set beside the best contract
   const mineTricks = earlyKnown ? (best[0] as number) : ours ? makes[setup.strain] : null;
   const mineBest = typeof mineTricks === 'number' ? pointsFor(mineTricks) : null;
@@ -136,8 +138,6 @@ export function ScoreStory({
     if (doubledPts !== null && doubledPts >= (top?.points ?? -Infinity)) return t('pts.bidDouble', { theirs: yours, pts: signed(doubledPts), mine });
     return t('pts.bidOver', { contract: contractText(top!.level, top!.strain), pts: signed(top!.points), mine });
   })();
-  // the taught guideline: your side's points and trump fit, what they call for, and how the contract compares
-  const guide = useMemo(() => guideFor(setup.deal, you), [setup, you]);
   const bidRows: [string, string][] = (() => {
     const yours = contractText(setup.level, setup.strain);
     const side = guide.fit ? t('guide.sideFit', { points: guide.points, cards: guide.fit.cards, suit: SUIT_SYMBOL[guide.fit.suit] }) : t('guide.sideNoFit', { points: guide.points });
