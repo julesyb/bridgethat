@@ -114,7 +114,7 @@ export function Bidding({
   // a single column in a window that isn't tall: smaller auction rows, bid box and cards, so the hand stays on screen
   const compact = !side && height < 860;
   // a wide screen with height to spare: the auction and the calls side by side, tops level, and your hand across the full width under them
-  const split = side && !short;
+  const split = side && !short && height >= 700;
   // a very narrow phone has room for the Redeal icon only, between Home and the hint and sound buttons
   const narrow = width < 360;
   const { p, update } = useProgress();
@@ -258,6 +258,31 @@ export function Bidding({
     </View>
   );
 
+  // what a call means (the one you have chosen, or one you tapped in the auction) and the hint: under the auction, or under the bid box on the wide screen
+  const meaningBlock =
+    !live && chosen && myTurn ? (
+              // the call you have chosen but not yet placed: what it would tell the table
+              <FadeIn key={`c${chosen}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.meansYou', { call: callText(chosen) })}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf({ ...a, calls: [...a.calls, chosen] }, a.calls.length, p.system ?? 'standard')}</Text>
+              </FadeIn>
+            ) : !live && picked !== null && picked < a.calls.length ? (
+              <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
+                  {seatAt(a, picked) === viewer ? t('bid.meansYou', { call: callText(a.calls[picked]) }) : t('bid.means', { seat: seatName(seatAt(a, picked)), call: callText(a.calls[picked]) })}
+                </Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, p.system ?? 'standard')}</Text>
+              </FadeIn>
+            ) : null;
+  const hintBlock = showHint ? (
+              <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
+                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
+              </FadeIn>
+            ) : null;
+  // side by side on a short screen there is no room under the auction: while the pad's lower lines are still empty, the note sits on them
+  const usedRows = Math.ceil((['W', 'N', 'E', 'S'].indexOf(a.dealer) + a.calls.length + 1) / 4);
+  const pinned = side && !split && usedRows <= 2 && !!(meaningBlock ?? hintBlock);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
@@ -290,29 +315,16 @@ export function Bidding({
           <View style={{ gap: 12, flex: side ? 1 : undefined }}>
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             {prompt}
-            <AuctionView written={side ? 4 : 2} large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
-            {!live && chosen && myTurn ? (
-              // the call you have chosen but not yet placed: what it would tell the table
-              <FadeIn key={`c${chosen}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.meansYou', { call: callText(chosen) })}</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf({ ...a, calls: [...a.calls, chosen] }, a.calls.length, p.system ?? 'standard')}</Text>
-              </FadeIn>
-            ) : !live && picked !== null && picked < a.calls.length ? (
-              <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
-                  {seatAt(a, picked) === viewer ? t('bid.meansYou', { call: callText(a.calls[picked]) }) : t('bid.means', { seat: seatName(seatAt(a, picked)), call: callText(a.calls[picked]) })}
-                </Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, p.system ?? 'standard')}</Text>
-              </FadeIn>
+            <View>
+              <AuctionView written={side ? 4 : 2} large fill={split} dense={tight || compact} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+              {pinned ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, borderRadius: radius.card, borderWidth: 1, borderColor: c.lineControl }}>{meaningBlock ?? hintBlock}</View> : null}
+            </View>
+            {split ? null : meaningBlock && !pinned ? (
+              meaningBlock
             ) : tapHint && !split ? (
               <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: split ? 2 : -6 }}>{t('bid.tapCall')}</Text>
             ) : null}
-            {showHint ? (
-              <FadeIn key={a.calls.length} style={{ backgroundColor: c.surface, borderRadius: radius.card, padding: 14 }}>
-                <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.recommended', { call: callText(hint!.call) })}</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
-              </FadeIn>
-            ) : null}
+            {split || pinned ? null : hintBlock}
             {side && !split ? countBlock : null}
           </View>
           <View style={{ gap: short ? 8 : 12, flex: split ? 1 : side ? 1.2 : undefined }}>
@@ -388,6 +400,8 @@ export function Bidding({
               </Brackets>
               </View>
             )}
+            {split ? meaningBlock : null}
+            {split ? hintBlock : null}
             {split ? null : handBlock}
             {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
             {side ? null : countBlock}
