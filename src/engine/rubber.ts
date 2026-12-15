@@ -64,3 +64,59 @@ export function honorsIn(deal: Deal, strain: Strain): Honors | null {
   }
   return null;
 }
+
+/** One figure on a rubber pad, in the We (NS) or They (EW) column. */
+export interface PadEntry {
+  side: 'NS' | 'EW';
+  points: number;
+  /** what it is for, so a learner can read the pad */
+  kind: 'tricks' | 'over' | 'insult' | 'slam' | 'down' | 'honors' | 'rubber';
+  /** the row of the sheet it came from */
+  row: number;
+}
+export interface RubberPad {
+  /** above the line, in the order written (the first sits just above the line) */
+  above: PadEntry[];
+  /** below the line: each game is its own block, ruled off once someone reaches 100; the last block may be unfinished */
+  games: PadEntry[][];
+}
+
+/**
+ * A rubber's sheet as it is written on paper: the trick score of each bid-and-made contract below the line,
+ * everything else (overtricks, the double's bonus, slam bonuses, undertricks, honors, the rubber bonus) above it.
+ * Worked out from the rows alone, so sheets saved before the split read the same way.
+ */
+export function rubberPad(rows: { contract: { level: number; strain: Strain; doubled: 0 | 1 | 2; declarer: Seat } | null; result: number; we: number; they: number; vul?: Vul; honors?: Honors; bonus?: number }[]): RubberPad {
+  const above: PadEntry[] = [];
+  const games: PadEntry[][] = [[]];
+  let parts = { NS: 0, EW: 0 };
+  rows.forEach((r, i) => {
+    const k = r.contract;
+    if (r.honors) above.push({ side: r.honors.side, points: r.honors.points, kind: 'honors', row: i });
+    if (!k) return;
+    const side = sideOf(k.declarer);
+    const col = (s: 'NS' | 'EW') => (s === 'NS' ? r.we : r.they) - (r.honors?.side === s ? r.honors.points : 0);
+    if (r.result < 0) {
+      above.push({ side: other(side), points: col(other(side)), kind: 'down', row: i });
+      return;
+    }
+    const vul = !!r.vul && (r.vul === 'Both' || r.vul === side);
+    const below = trickScore(k);
+    const insult = k.doubled === 1 ? 50 : k.doubled === 2 ? 100 : 0;
+    const slam = k.level === 6 ? (vul ? 750 : 500) : k.level === 7 ? (vul ? 1500 : 1000) : 0;
+    const bonus = r.bonus ?? 0;
+    const over = col(side) - below - insult - slam - bonus;
+    games[games.length - 1].push({ side, points: below, kind: 'tricks', row: i });
+    if (over > 0) above.push({ side, points: over, kind: 'over', row: i });
+    if (insult) above.push({ side, points: insult, kind: 'insult', row: i });
+    if (slam) above.push({ side, points: slam, kind: 'slam', row: i });
+    if (bonus) above.push({ side, points: bonus, kind: 'rubber', row: i });
+    parts = { ...parts, [side]: parts[side] + below };
+    if (parts[side] >= 100) {
+      parts = { NS: 0, EW: 0 };
+      games.push([]);
+    }
+  });
+  if (!games[games.length - 1].length && games.length > 1) games.pop();
+  return { above, games };
+}

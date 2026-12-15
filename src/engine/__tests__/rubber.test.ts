@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addPlayed, newSession, roundOver } from '../scorePad';
-import { honorsIn, newRubber, rubberScore } from '../rubber';
+import { honorsIn, newRubber, rubberPad, rubberScore } from '../rubber';
 
 describe('rubber', () => {
   it('puts a part-score below the line and gives no bonus for it', () => {
@@ -60,5 +60,23 @@ describe('honors', () => {
     expect(s.rows![0]).toMatchObject({ we: 60, they: 100 });
     expect(s.parts).toEqual({ NS: 60, EW: 0 });
     expect(addPlayed(newSession('chicago'), 1, { level: 2, strain: 'S', declarer: 'S', vul: false, deal }, 8).rows![0].they).toBe(0);
+  });
+});
+
+describe('rubber pad: above and below the line', () => {
+  it('splits a rubber the way a paper pad does', () => {
+    let s = newSession('rubber');
+    s = addPlayed(s, 1, { level: 2, strain: 'H', doubled: 0, declarer: 'S', vul: false }, 9); // 60 below, 30 above
+    s = addPlayed(s, 2, { level: 4, strain: 'S', doubled: 0, declarer: 'E', vul: false }, 7); // 3 down: 150 above for us
+    s = addPlayed(s, 3, { level: 1, strain: 'NT', doubled: 1, declarer: 'N', vul: false }, 7); // 80 below: game. 50 insult above
+    s = addPlayed(s, 4, { level: 6, strain: 'C', doubled: 0, declarer: 'S', vul: true }, 12); // 120 below, 750 slam + 700 rubber
+    const pad = rubberPad(s.rows!);
+    expect(pad.games.map((g) => g.map((e) => [e.side, e.points]))).toEqual([[['NS', 60], ['NS', 80]], [['NS', 120]]]);
+    expect(pad.above.map((e) => [e.side, e.kind, e.points])).toEqual([
+      ['NS', 'over', 30], ['NS', 'down', 150], ['NS', 'insult', 50], ['NS', 'slam', 750], ['NS', 'rubber', 700],
+    ]);
+    const sum = (side: 'NS' | 'EW') => [...pad.above, ...pad.games.flat()].filter((e) => e.side === side).reduce((n, e) => n + e.points, 0);
+    expect(sum('NS')).toBe(s.we);
+    expect(sum('EW')).toBe(s.they);
   });
 });

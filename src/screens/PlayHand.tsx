@@ -735,7 +735,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
             {/* the score pad after every hand, with this deal written in and the totals at the foot */}
             {rows.length ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
-                <ScoreCard rows={rows} chicago={chicago} maxRows={chicago || rubber ? 6 : 4} total={{ we: session.we, they: session.they }} />
+                <ScoreCard rows={rows} chicago={chicago} rubber={rubber} maxRows={chicago || rubber ? 6 : 4} total={{ we: session.we, they: session.they }} />
                 {rubber ? (
                   <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: -4, marginBottom: 14 }}>
                     {t('rubber.games', { we: session.games?.NS ?? 0, they: session.games?.EW ?? 0 })}

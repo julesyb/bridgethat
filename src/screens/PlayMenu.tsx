@@ -136,7 +136,7 @@ export function PlayMenu({ go, onBack }: { go: (a: NavIntent) => void; onBack: (
                   </Pressable>
                   {open === i ? (
                     <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-                      <ScoreCard rows={s.rows} maxRows={s.rows.length} />
+                      <ScoreCard rows={s.rows} rubber={s.mode === 'rubber'} maxRows={s.rows.length} />
                     </View>
                   ) : null}
                 </View>
