@@ -21,7 +21,6 @@ const SIZES = {
 };
 
 const CARD = /^(ace|king|queen|jack|ten|nine|eight|seven|six|five|four|three|two|\d+) of (spades|hearts|diamonds|clubs)$/i;
-const SYM = { '♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function shot(page, dir, name) {
@@ -50,8 +49,16 @@ async function bidAuction(page) {
     const rec = page.getByText(/^Recommended: /);
     if (await rec.count()) {
       const t = (await rec.first().innerText()).replace('Recommended: ', '').trim();
-      const label = t === 'Pass' ? 'Pass' : t === 'Dbl' ? 'Double' : t === 'Rdbl' ? 'Redouble' : t.replace(/[♠♥♦♣]/, (m) => SYM[m]);
-      await (await btn(page, label)).click({ timeout: 3000 }).catch(() => {});
+      if (t === 'Pass') {
+        await page.getByTestId('call-P').click({ timeout: 3000 }).catch(() => {});
+      } else {
+        // a bid is chosen in the box (level, then strain) and placed with the Bid button
+        if (/^[1-7]/.test(t)) await page.getByTestId(`bid-level-${t[0]}`).click({ timeout: 3000 }).catch(() => {});
+        const label = t === 'Dbl' ? 'Double' : t === 'Rdbl' ? 'Redouble' : t;
+        await page.getByRole('button', { name: label, exact: true }).first().click({ timeout: 3000 }).catch(() => {});
+        await sleep(150);
+        await page.getByTestId('call-go').click({ timeout: 3000 }).catch(() => {});
+      }
       await sleep(300);
     } else {
       await sleep(400);
@@ -64,9 +71,13 @@ async function bidAuction(page) {
 async function dealUntilDeclare(page, dir, level, wantHintShot) {
   for (let attempt = 0; attempt < 15; attempt++) {
     await page.goto(page.__base, { waitUntil: 'networkidle' });
-    await (await btn(page, /^Play\./)).click();
-    await (await btn(page, /^With computer/)).click();
-    await (await btn(page, level)).click();
+    // a pause after each screen change: a tap during the change is lost
+    await (await btn(page, 'Play')).click();
+    await sleep(700);
+    await (await btn(page, /^Computer/)).click();
+    await sleep(700);
+    await page.getByText(level, { exact: true }).first().click(); // the levels are radio buttons
+    await (await btn(page, 'Deal')).click();
     // the Hints control is a switch labelled "Hints off" / "Hints on"
     await page.locator('[aria-label="Hints off"], [aria-label="Hints on"]').first().waitFor();
     const off = page.locator('[aria-label="Hints off"]');
@@ -151,28 +162,24 @@ async function captureSize(browser, base, out, key) {
   await shot(page, dir, '2-learn');
 
   await page.goto(base, { waitUntil: 'networkidle' });
-  await (await btn(page, /^Play\./)).click();
-  await (await btn(page, /^With friends/)).click();
-  await page.getByText('Start a new game', { exact: true }).first().waitFor();
+  await (await btn(page, 'Play')).click();
+  await sleep(700);
+  await (await btn(page, /^Friends/)).click();
+  await page.getByText('New game', { exact: true }).first().waitFor();
   await shot(page, dir, '6-friends');
 
-  // play hands until one ends with a review that shows a better card (up to 6 hands)
+  // play hands until one ends with a review (up to 6 hands)
   let reviewShot = false;
   for (let hand = 0; hand < 6 && !reviewShot; hand++) {
     await dealUntilDeclare(page, dir, 'Medium', hand === 0);
     const reviewed = await playHand(page, dir, hand === 0 ? 9 : 99);
     if (!reviewed) continue;
     await (await btn(page, 'Review this hand')).click();
-    await sleep(800);
-    const flagged = page.getByRole('button', { name: /a better card was possible$/ });
-    if (await flagged.count()) {
-      await flagged.first().click();
-      await shot(page, dir, '5-hand-review');
-      reviewShot = true;
-    } else if (hand === 5) {
-      await shot(page, dir, '5-hand-review');
-      reviewShot = true;
-    }
+    // the review opens on the bidding; the trick counts are worked out in the background, so wait for them
+    await page.getByText('The bidding', { exact: true }).first().waitFor();
+    for (let w = 0; w < 120 && (await page.getByText('Loading...', { exact: true }).count()); w++) await sleep(500);
+    await shot(page, dir, '5-hand-review');
+    reviewShot = true;
   }
   await ctx.close();
 }
