@@ -485,7 +485,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
           <GoalBar us={us} them={them} goal={goal} beat={defending} strain={setup.strain} />
-          {hints && forDeclarer ? <CountStrip count={liveCount(st, setup.level)} column={column} /> : null}
+          {(hints || !!p.countPoints) && forDeclarer ? <CountStrip count={liveCount(st, setup.level)} column={column} /> : null}
           {upTop && (tipEl || claimEl) ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               {tipEl}
