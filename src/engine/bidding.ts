@@ -166,7 +166,12 @@ export function respondToMajor(hand: Hand, major: 'H' | 'S', system: BiddingSyst
   if (sup >= 3) {
     if (p < 5 && dp < 6) return { call: 'P', accept: [], reason: t('coach.maj.tooWeak', { p }) };
     if (p >= 13 && sup >= 4) return { call: '2NT', accept: [], reason: t('coach.maj.jacoby', { p }) };
-    if (p >= 13) return { call: '2NT', accept: [], reason: '', ambiguous: true };
+    if (p >= 13) {
+      // Jacoby 2NT promises four trumps: with three, bid a new suit first (forcing) and support the major next
+      if (major === 'H' && L.S >= 4) return { call: '1S', accept: [], reason: '', ambiguous: true };
+      const lower = (['D', 'C', ...(major === 'S' && L.H >= 5 ? ['H'] : [])] as Suit[]).sort((a, b) => L[b] - L[a] || (a === 'C' ? -1 : b === 'C' ? 1 : 0));
+      return { call: '2' + lower[0], accept: [], reason: '', ambiguous: true };
+    }
     // five trumps and shortness on a weak hand: the preemptive jump to game is standard
     if (sup >= 5 && p <= 9 && shortestOutside(hand, major) <= 1) return { call: '2' + major, accept: ['4' + major], reason: '', ambiguous: true };
     if (dp === 10 && p < 10) return { call: '2' + major, accept: ['3' + major], reason: '', ambiguous: true }; // the 10-point overlap

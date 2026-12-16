@@ -108,7 +108,9 @@ The same function powers the after-hand bidding review (`reviewAuction`), so the
 
 ## 4. Findings
 
-### 4.1 Bugs (confirmed)
+### 4.1 Bugs (confirmed, all fixed)
+
+All six are fixed on this branch, each with a regression test in `src/engine/__tests__/auditFixes.test.ts` that fails without the fix.
 
 **B1. Balancing over a weak two jumps to 3NT on hands that bid 2NT direct.** `auction.ts:491` adds 3 points for the pass-out seat, then `auction.ts:528` uses that inflated count to choose between 2NT (15-18) and 3NT (19+). Repro: `AQ4 KJ3 KJ82 Q73` (16 HCP). Direct over 2D bids 2NT; in the pass-out seat (2D P P) it bids 3NT. The sweep found one of these going down 5 (21 combined points). The "borrow a king" bonus should lower the threshold to act, not raise the level.
 
@@ -118,7 +120,7 @@ The same function powers the after-hand bidding review (`reviewAuction`), so the
 
 **B4. Jacoby 2NT with only three trumps, read as four.** `bidding.ts:169` bids 2NT with three-card support and 13+ (flagged ambiguous, so drills skip it, but the robots and hints still bid it). `shownBy()` and the hint then say "4 or more spades" (`auction.ts:335`). Opener may count a 9-card fit that isn't there. Repro: 1S P, responder `K82 AQ4 KJ64 J73`.
 
-**B5. 9 HCP after Stayman bids game, but 9 HCP without Stayman invites.** `respondTo1NT` says 8-9 invites with 2NT. After 1NT-2C-2D, `place()` adds partner's 15 plus the +1 fudge to 9 and gets 25, so it bids 3NT. Repro: `KJ842 Q853 A6 73`, 1NT P 2C P 2D P bids 3NT. (With 8 HCP it bids 2NT, so the line is at 9 rather than 10.) The hint will teach both answers depending on route.
+**B5. 9 HCP after Stayman bids game, but 9 HCP without Stayman invites.** `respondTo1NT` says 8-9 invites with 2NT. After 1NT-2C-2D, `place()` adds partner's 15 plus the +1 fudge to 9 and gets 25, so it bids 3NT. Repro: `KJ842 Q853 K6 73` (9 HCP), 1NT P 2C P 2D P bid 3NT. (With 8 HCP it bid 2NT, so the line was at 9 rather than 10.) The hint will teach both answers depending on route.
 
 **B6. "Draw trumps" tip when the hand on lead has no trumps.** `tipFor()` checks the trumps held by both declarer's hands together (`coach.ts:42`), not the hand on lead. If dummy is on lead with no trumps left, the tip still says "Drawing them now stops them ruffing", which the player can't do from there. Same for "ruff first" when dummy has no trumps to ruff with.
 
@@ -160,10 +162,18 @@ The "higher" count is mostly distribution: the guideline counts HCP only, the ro
 
 ---
 
-## 6. Suggested fix order
+## 6. What was fixed
 
-1. B3 (wrong reason text for non-South seats): small change, visible to every friends-room player.
-2. B1 and B2: each a few lines, and they cause the worst results seen in the sweep.
-3. B4, B5, B6: correctness of what the hint teaches.
-4. Loosen takeout doubles (doubleton allowed) and overcalls (5-card suit with two honours, or by suit quality), and add the weak raise of a weak two. Worth a re-run of the sweep after.
-5. Pass the auction to the opening lead so robots lead partner's suit.
+- **B1**: the pass-out seat's extra 3 points decide whether to act; 2NT versus 3NT now goes by the real point count (`auction.ts`, `compete`).
+- **B2**: a new suit by responder over a weak two is forcing (`mustBid`), is read as 14+ with five cards (`shownBy`), and the robot no longer bids one with fewer than 14 points.
+- **B3**: `hintFor` works from the seat on turn instead of assuming South.
+- **B4**: with three trumps and 13+, responder bids a new suit (1S over 1H with four spades, else the longer minor, or 2H over 1S with five) instead of Jacoby 2NT.
+- **B5**: after 1NT-2C-answer, responder with fewer than 10 (13 in Acol) invites with 2NT rather than bidding 3NT.
+- **B6**: the draw-trumps tip needs a trump in the hand on lead, and the ruff-first tip needs dummy to have a trump.
+
+The inconsistencies in 4.2 and the strategy gaps in 4.3 are not changed yet.
+
+## 7. Suggested next steps
+
+1. Loosen takeout doubles (doubleton allowed) and overcalls (5-card suit with two honours, or by suit quality), and add the weak raise of a weak two. Worth a re-run of the sweep after.
+2. Pass the auction to the opening lead so robots lead partner's suit.

@@ -112,6 +112,9 @@ interface Shown {
 
 const MAJOR = (s: Strain): s is 'H' | 'S' => s === 'H' || s === 'S';
 
+/** A weak two opening: 2D, 2H or 2S (2C is strong). */
+const weakTwo = (call: Call) => call === '2D' || call === '2H' || call === '2S';
+
 /** Game level for a strain. */
 const GAME: Record<Strain, number> = { NT: 3, S: 4, H: 4, D: 5, C: 5 };
 
@@ -320,6 +323,12 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
         continue;
       }
       if (pFirst.level === 2 && pFirst.strain === 'C') continue; // 2D waiting
+      if (weakTwo(partnerBids[0].call) && b.strain !== 'NT' && b.strain !== pFirst.strain && b.level < GAME[b.strain]) {
+        // a new suit over partner's weak two: forcing, a good five-card suit and real values
+        atLeast(14);
+        suit(b.strain, 5);
+        continue;
+      }
       if (b.strain === pFirst.strain) {
         atLeast(b.level - pFirst.level === 1 ? 6 : 10);
         suit(b.strain as Suit, b.level - pFirst.level === 1 && !acol ? 3 : 4);
@@ -525,8 +534,10 @@ function compete(hand: Hand, a: Auction, open: Bid): Call {
   const short = L[theirs] <= 2;
   if (p >= need && short && others.every((s) => L[s] >= 3)) return 'X';
   if (isBalanced(hand) && hasStopper(hand, theirs)) {
-    if (level('NT') === 2 && p >= 15) return p <= 18 ? '2NT' : '3NT';
-    if (level('NT') === 3 && p >= 15 && p <= 20) return '3NT';
+    // the pass-out seat's extra points decide whether to act, never how high: 2NT or 3NT goes by the real count
+    const real = hcp(hand);
+    if (level('NT') === 2 && p >= 15) return real <= 18 ? '2NT' : '3NT';
+    if (level('NT') === 3 && real >= 15 && real <= 20) return '3NT';
   }
   const s = others.filter((x) => L[x] >= 5 && goodSuit(hand, x) && level(x) <= 4).sort((x, y) => L[y] - L[x])[0];
   if (s && p >= need - 1 && (level(s) === open.level || L[s] >= 6)) return `${level(s)}${s}`;
@@ -729,6 +740,8 @@ function mustBid(a: Auction, seat: Seat, system: BiddingSystem): boolean {
   if (ours[0].call === '2C') return !theirs.length || pb.strain !== 'NT';
   if (system === 'standard' && (ours[0].call === '1H' || ours[0].call === '1S') && ours[1]?.call === '2NT' && !theirs.length) return true;
   const o = parseBid(ours[0].call)!;
+  // a new suit by responder to our weak two is forcing for one round
+  if (weakTwo(ours[0].call) && ours[0].seat === seat && ours.length === 2 && !theirs.length && pb.strain !== 'NT' && pb.strain !== o.strain) return true;
   if (o.level !== 1 || o.strain === 'NT' || pb.strain === 'NT') return false;
   const newSuit = !ours.some((e) => e.i < pe.i && parseBid(e.call)!.strain === pb.strain);
   if (!newSuit) return false;
@@ -1051,7 +1064,12 @@ function planCall(hand: Hand, a: Auction, system: BiddingSystem): Call {
       else if (open.level === 1 && MAJOR(open.strain)) c = respondToMajor(hand, open.strain, system).call;
       else if (open.level === 1) c = respondToMinor(hand, open.strain as 'C' | 'D', system);
       else if (open.level === 2 && open.strain === 'C') c = '2D';
-      else c = place(hand, a, seat, legal, system);
+      else {
+        c = place(hand, a, seat, legal, system);
+        // over a weak two a new suit below game is forcing, so it needs real values; with less, pass
+        const nb = parseBid(c);
+        if (weakTwo(opening.call) && nb && nb.strain !== 'NT' && nb.strain !== open.strain && nb.level < GAME[nb.strain] && hcp(hand) < 14) c = 'P';
+      }
       return take(c) ?? 'P';
     }
     // they overcalled a suit: a negative double shows the unbid major(s) without the strength or length to bid one
@@ -1126,7 +1144,13 @@ function planCall(hand: Hand, a: Auction, system: BiddingSystem): Call {
     }
   }
 
-  return place(hand, a, seat, legal, system);
+  const c = place(hand, a, seat, legal, system);
+  // 1NT - 2C - answer, quiet: the same ranges as answering 1NT directly. 8-9 invites (11-12 in Acol), game needs 10 (13)
+  const off = system === 'acol' ? 3 : 0;
+  const staymanRebid =
+    ourBids.length === 3 && ourBids[0].call === '1NT' && ourBids[0].i === opening.i && ourBids[0].seat === partner && ourBids[1].call === '2C' && ourBids[1].seat === seat && ourBids[2].seat === partner && bids.length === 3;
+  if (staymanRebid && c === '3NT' && hcp(hand) < 10 + off) return take('2NT') ?? c;
+  return c;
 }
 
 /** Run the robots until it's a human's turn or the auction ends. */
