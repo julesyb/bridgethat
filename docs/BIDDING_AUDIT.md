@@ -124,7 +124,9 @@ All six are fixed on this branch, each with a regression test in `src/engine/__t
 
 **B6. "Draw trumps" tip when the hand on lead has no trumps.** `tipFor()` checks the trumps held by both declarer's hands together (`coach.ts:42`), not the hand on lead. If dummy is on lead with no trumps left, the tip still says "Drawing them now stops them ruffing", which the player can't do from there. Same for "ruff first" when dummy has no trumps to ruff with.
 
-### 4.2 Inconsistencies (small)
+### 4.2 Inconsistencies (small, all fixed)
+
+All fixed on this branch, with tests at the end of `src/engine/__tests__/auditFixes.test.ts`; see section 6.
 
 - **Two-over-one range.** The reason text says "10+, forcing" (`coach.en.ts:65`) and `shownBy` reads it as 10+ (`auction.ts:338`), but the robot only bids it with 11+ (`bidding.ts:187`). With exactly 10 it bids 1NT.
 - **Minor-suit game threshold.** `place()` uses 29 points (`auction.ts:937`); `chooseContract()` uses 28 (`bidding.ts:405`). Auctions and skipped-bidding deals reach 5m on different values.
@@ -173,7 +175,15 @@ The "higher" count is mostly distribution: the guideline counts HCP only, the ro
 - **B5**: after 1NT-2C-answer, responder with fewer than 10 (13 in Acol) invites with 2NT rather than bidding 3NT.
 - **B6**: the draw-trumps tip needs a trump in the hand on lead, and the ruff-first tip needs dummy to have a trump.
 
-The inconsistencies in 4.2 are not changed yet.
+And the inconsistencies in 4.2:
+
+- **Two-over-one**: the robot now bids it with 10+, matching the lessons, the reason text and how the call is read.
+- **Minor-suit game**: 28 in both `place()` and `chooseContract()`. (Majors and notrump already agreed at 25; `place()` adds one point to partner's minimum to estimate the total, so its figures compare directly.)
+- **Passes**: a pass instead of opening shows at most 11; a pass of partner's one-level opening in a quiet auction shows at most 5 (7 over 1NT, 10 in Acol). `place()` never counts on more than partner's maximum. Fixing this also exposed that a hand which passed partner's opening and bid later was read as answering it (a competitive 2NT after passing 1NT was read as an 8+ invitation); that is fixed too.
+- **2C opener's suit rebid** is read as five or more.
+- **Blackwood** bids the grand slam when no ace is missing and the pair holds 37+.
+
+Same-seed sweep after these: 156 of 201 make, 4 missed games (was 5), 101 games bid with 21 failing. A little more aggressive, as expected from two-over-one at 10 and minor games at 28; within the noise of 200 deals.
 
 ## 7. Strategy gaps addressed
 

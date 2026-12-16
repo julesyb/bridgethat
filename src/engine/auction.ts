@@ -224,6 +224,16 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
     const lighter = () => {
       if (balancing) range(Math.max(0, sh.min - 3), sh.max - 3);
     };
+    if (e.call === 'P') {
+      // a pass limits the hand: no opening (at most 11), or no answer to partner's one-level opening in a quiet auction
+      const acts = before.filter((x) => x.call !== 'P');
+      if (!acts.length) atMost(11);
+      else if (acts.length === 1 && acts[0].seat === partner && before[e.i - 1]?.call === 'P') {
+        const o = parseBid(acts[0].call);
+        if (o?.level === 1) atMost(o.strain === 'NT' ? 7 + off : 5);
+      }
+      continue;
+    }
     if (e.call === 'X') {
       if (isNegativeX(all, e)) {
         atLeast(bidsBefore[bidsBefore.length - 1].call[0] === '1' ? 6 : 8);
@@ -314,7 +324,9 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
       suit(pOver.strain as Suit, 3);
       continue;
     }
-    if (!myBids.length && pFirst && partnerBids[0].i === firstBid.i) {
+    // (only the first chance: a hand that passed partner's opening and bids later is not answering it)
+    const passedOpening = before.some((x) => x.seat === seat && x.i > (partnerBids[0]?.i ?? Infinity));
+    if (!myBids.length && pFirst && partnerBids[0].i === firstBid.i && !passedOpening) {
       // first response to partner's opening
       if (pFirst.level === 1 && pFirst.strain === 'NT') {
         if (b.level === 2 && b.strain === 'C') atLeast(8 + off);
@@ -367,6 +379,11 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
         }
         suit(b.strain, 4);
       }
+      continue;
+    }
+    // 2C - 2D - a suit: opener's long suit, five or more
+    if (firstBid.seat === seat && myBids.length === 1 && myBids[0].call === '2C' && partnerBids[partnerBids.length - 1]?.call === '2D' && partnerBids.length === 1 && b.strain !== 'NT') {
+      suit(b.strain, 5);
       continue;
     }
     // transfer completions and Stayman replies after our own 1NT
@@ -861,7 +878,9 @@ function blackwood(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: Bi
   const jacoby = system === 'standard' && /^1[HS]$/.test(ourSuits[0].call) && all.find((e) => e.i > ourSuits[0].i && e.seat === partnerOf(ourSuits[0].seat) && e.call !== 'P')?.call === '2NT';
   const trump = jacoby ? parseBid(ourSuits[0].call)!.strain : parseBid(ourSuits[ourSuits.length - 1].call)!.strain;
   if (missing >= 2 && r.strain === trump) return 'P';
-  const l = Math.max(missing >= 2 ? 5 : 6, levelOver(lastBid(a)!)(trump));
+  // every ace held and the values for thirteen tricks: the grand slam
+  const grand = missing === 0 && hcp(hand) + shownBy(a, partnerOf(seat), system).min >= 37;
+  const l = Math.max(grand ? 7 : missing >= 2 ? 5 : 6, levelOver(lastBid(a)!)(trump));
   return take(bidOf(Math.min(l, 7), trump));
 }
 
@@ -944,7 +963,8 @@ function place(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: Biddin
   };
   const stopped = [...theirs].every((x) => x === 'NT' || hasStopper(hand, x) || partnerStops(x));
   const fit = (s: Suit) => L[s] + ps.len[s];
-  let total = mine + ps.min + (ps.min ? 1 : 0);
+  // partner's minimum, plus one because partners are seldom exactly minimum, but never more than partner can hold
+  let total = Math.min(mine + ps.min + (ps.min ? 1 : 0), mine + ps.max);
   const lb = lastBid(a);
   const ours = !!lb && sideOf(lb.seat) === sideOf(seat);
 
@@ -974,7 +994,8 @@ function place(hand: Hand, a: Auction, seat: Seat, legal: Call[], system: Biddin
   if (strain !== 'NT' && fit(strain) >= 9 && total < 25) total += Math.min(2, fit(strain) - 8);
 
   const game = GAME[strain];
-  const target = total >= 33 ? 6 : total >= (strain === 'C' || strain === 'D' ? 29 : 25) ? game : total >= 23 ? Math.min(3, game - 1) : strain === 'NT' ? 1 : 2;
+  // the same thresholds as chooseContract in bidding.ts: 25 for game in notrump or a major, 28 for a minor
+  const target = total >= 33 ? 6 : total >= (strain === 'C' || strain === 'D' ? 28 : 25) ? game : total >= 23 ? Math.min(3, game - 1) : strain === 'NT' ? 1 : 2;
 
   // partner's 3NT with a known eight-card major fit: play four of the major
   const toMajorGame = ours && lb!.strain === 'NT' && lb!.level === 3 && lb!.seat === partner && MAJOR(strain) && target === 4;

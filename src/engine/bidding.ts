@@ -198,7 +198,8 @@ export function respondToMajor(hand: Hand, major: 'H' | 'S', system: BiddingSyst
   }
   if (major === 'H' && L.S >= 4 && p <= 16) return { call: '1S', accept: [], reason: t('coach.maj.oneSpade') };
   if (p <= 9) return { call: '1NT', accept: [], reason: t('coach.maj.1nt', { p, spades: major === 'H' ? t('coach.maj.noSpades') : '' }) };
-  if (p >= 11 && p <= 16) {
+  // two over one: 10 or more, as the lessons teach (docs/BRIDGE_RULES.md 13.1)
+  if (p >= 10 && p <= 16) {
     const lower = (['D', 'C', ...(major === 'S' ? ['H'] : [])] as Suit[]).filter((s) => L[s] >= (s === 'H' ? 5 : 4));
     if (lower.length === 1 || (lower.length > 1 && L[lower[0]] !== L[lower[1]])) {
       const s = lower.sort((a, b) => L[b] - L[a])[0];

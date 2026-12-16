@@ -85,3 +85,25 @@ describe('B6: the draw-trumps tip needs a trump in the hand on lead', () => {
     expect(tipFor(st)).not.toMatch(/Drawing them/);
   });
 });
+
+describe('4.2: inconsistencies', () => {
+  it('two over one is bid with 10, as the lessons teach', () => {
+    expect(respondToMajor(parseHand('Q43.7.K842.AJ953'), 'H').call).toBe('2C');
+  });
+  it('a pass limits the hand, and later bids are read inside that limit', () => {
+    // North passed in first seat, then answers partner's 1H with 1S
+    expect(meaningOf(A('N', 'P', 'P', '1H', 'P', '1S'), 4)).toContain('6 to 11');
+  });
+  it("opener does not count on points partner denied by passing 1NT", () => {
+    // 1NT P P (2H) P P 2NT: partner passed 1NT, so has at most 7; 17 opposite that is no game
+    expect(R('AK3.KQ4.A862.J73', 'N', '1NT', 'P', 'P', '2H', 'P', 'P', '2NT', 'P')).toBe('P');
+  });
+  it("2C opener's suit rebid shows five", () => {
+    expect(meaningOf(A('N', '2C', 'P', '2D', 'P', '2H'), 4)).toContain('5 or more hearts');
+  });
+  it('Blackwood bids the grand slam with every ace and the values for it', () => {
+    expect(R('AKQJ32.KQ.AQ.KJ2', 'N', '1S', 'P', '2NT', 'P', '4NT', 'P', '5H', 'P')).toBe('7S');
+    // one ace missing: the small slam
+    expect(R('AKQJ32.KQ.KQ.KJ2', 'N', '1S', 'P', '2NT', 'P', '4NT', 'P', '5H', 'P')).toBe('6S');
+  });
+});
