@@ -13,7 +13,7 @@ import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { useLayout } from './layout';
-import { ABOVE_ROOM, LETTER_CHIP_W, SEAT_CHIP_W, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
+import { ABOVE_ROOM, LETTER_CHIP_W, SEAT_CHIP_W, TALLY_ROOM, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
@@ -250,7 +250,6 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
 type ChipExtra = { glow?: boolean; onPress?: () => void; label?: string; testID?: string; /** just the name's first letter, in a narrow chip */ letter?: boolean };
 
 /** the extra width a full-name chip may take for its tricks card: full names only show on tablets and sideways phones, where there is room */
-const TALLY_ROOM = 44;
 
 function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
   const c = useTheme();
@@ -324,7 +323,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const pick = useCallback((seat: Seat, cd: Card) => onCard.current?.(seat, cd), []);
 
   // every position on the table comes from tableLayout, which a test checks at every screen size for overlaps
-  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0, aboveRoom: p.keepAbove ? ABOVE_ROOM : 0, initials: p.initials });
+  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0, aboveRoom: p.keepAbove ? ABOVE_ROOM : 0, initials: p.initials, tallies: Object.values(p.seats).some((x) => x.tricks !== undefined) });
   const { big, small, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, northBottom, handTop, noteRoom, aboveRoom, cy, bottom } = m;
   const bottom0 = bottom;
   const tileRight = !!p.faceUp.W && !p.faceUp.E;
@@ -456,7 +455,12 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const rightEdge = W - sideWidth('E');
   // a seat with no cards shown sits at the side of the table, level with the middle, as at a real table
   const bare = (seat: Seat) => !p.faceUp[seat] && p.hands[seat].length === 0;
-  const sideChipTop = (seat: Seat) => (bare(seat) && !short ? cy - 18 : m.sideChipTop);
+  // a face-up side hand (dummy at West or East) has its chip just under its last row, like the backs
+  const fanBottom = (seat: Seat) => {
+    const L = sideLayout(p.hands[seat], sideMaxH);
+    return sideTop + L.ch + L.dy * Math.max(0, L.rows.length - 1);
+  };
+  const sideChipTop = (seat: Seat) => (bare(seat) && !short ? cy - 18 : !short && p.faceUp[seat] ? Math.min(m.sideChipLow, fanBottom(seat) + 10) : m.sideChipTop);
   const MID_CLEAR = 160; // room each side for a seat chip and its call
   const bidOf = (seat: Seat) => (p.bids && p.bids[seat] && p.bids[seat] !== '?' && p.trick.length === 0 ? p.bids[seat]! : null);
   const bidPill = (seat: Seat) => {
