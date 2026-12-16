@@ -31,7 +31,7 @@ describe("B2: a new suit over partner's weak two is forcing", () => {
     expect(meaningOf(A('S', '2D', 'P', '2H'), 2)).toContain('5 or more hearts');
   });
   it('responder without the values to force passes instead of bidding a new suit', () => {
-    expect(R('8.KQJ863.Q74.J52', 'N', '2D', 'P')).toBe('P');
+    expect(R('8.KQJ863.Q7.J752', 'N', '2D', 'P')).toBe('P');
   });
 });
 

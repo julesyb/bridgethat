@@ -143,7 +143,7 @@ export const coachFr: Partial<Record<keyof typeof coachEn, string>> = {
   'coach.plan.nt': '{seat} a entamé et le mort est étalé. Avant de jouer une carte, comptez.\n\nIl vous faut **{need} levées**. Levées sûres (cartes maîtresses à encaisser tout de suite) : **{total}** ({list}). {verdict}',
   'coach.plan.ntEnough': 'Assez de levées maîtresses : encaissez-les prudemment et ne rendez pas la main sans raison.',
   'coach.plan.ntShort': 'Il en manque {n}. Quelle couleur pouvez-vous affranchir, et avez-vous les communications pour y accéder ?',
-  'coach.plan.suit': '{seat} a entamé et le mort est étalé. À la couleur, comptez les **perdantes**.\n\nVous pouvez en perdre **{canLose}**. Compte rapide, trois premières cartes de chaque couleur : **{losers}** ({list}). {verdict}',
+  'coach.plan.suit': '{seat} a entamé et le mort est étalé. À la couleur, comptez les **perdantes**.\n\nVous pouvez en perdre **{canLose}**. Compte rapide depuis la main la plus longue à l’atout, trois premières cartes de chaque couleur, moins les tours que la main courte peut couper : **{losers}** ({list}). {verdict}',
   'coach.plan.suitOk': 'C’est dans le budget : faites tomber les atouts quand c’est sans danger et encaissez vos levées.',
   'coach.plan.suitOver': '{n} de trop. Cherchez des perdantes à couper au mort, à défausser sur des levées en plus, ou une impasse.',
   'coach.rev.def': 'Levée {n} : vous avez joué {card}. {held} ; {card} lui en a laissé {after}.{beat}',

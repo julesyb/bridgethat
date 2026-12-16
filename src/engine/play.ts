@@ -17,11 +17,14 @@ export interface PlayState {
   tricks: { cards: PlayedCard[]; winner: Seat }[];
   declarerTricks: number;
   defenderTricks: number;
+  /** suits each player showed in the auction (four or more cards), when the hand was bid: the opening lead reads them */
+  shown?: Partial<Record<Seat, Suit[]>>;
 }
 
-export function newPlay(deal: Deal, strain: Strain, declarer: Seat): PlayState {
+export function newPlay(deal: Deal, strain: Strain, declarer: Seat, shown?: Partial<Record<Seat, Suit[]>>): PlayState {
   const leader = nextSeat(declarer);
   return {
+    ...(shown ? { shown } : {}),
     hands: { N: [...deal.N], E: [...deal.E], S: [...deal.S], W: [...deal.W] },
     trump: strain === 'NT' ? null : strain,
     declarer,
@@ -312,13 +315,23 @@ function chooseLead(s: PlayState, seat: Seat, hand: Hand): Card {
   return leadCardFromHolding(suitCards(hand, byLen[0]), s.trump === null).card;
 }
 
-/** Opening lead: longest-and-strongest against notrump; safe or sequence leads against a suit. */
+/**
+ * Opening lead: partner's suit when partner bid one; otherwise longest-and-strongest against notrump,
+ * and safe or sequence leads against a suit. Suits declarer's side bid are poor leads.
+ */
 function openingLead(s: PlayState, hand: Hand): Card {
   const L = lengths(hand);
+  const me = s.turn;
+  const partnerSuits = s.shown?.[partnerOf(me)] ?? [];
+  const theirSuits = [...(s.shown?.[s.declarer] ?? []), ...(s.shown?.[partnerOf(s.declarer)] ?? [])];
   const suits = SUITS.filter((x) => L[x] > 0 && x !== s.trump);
   if (!suits.length) return leadCardFromHolding(suitCards(hand, s.trump!), s.trump === null).card;
   if (s.trump === null) {
-    const best = [...suits].sort((a, b) => L[b] - L[a] || suitHcp(hand, b) - suitHcp(hand, a))[0];
+    // partner's suit (the one they bid first), unless they bid one declarer's side also bid
+    const pSuit = partnerSuits.find((x) => L[x] > 0 && !theirSuits.includes(x));
+    if (pSuit) return leadCardFromHolding(suitCards(hand, pSuit), true).card;
+    const len = (x: Suit) => L[x] - (theirSuits.includes(x) ? 2 : 0);
+    const best = [...suits].sort((a, b) => len(b) - len(a) || suitHcp(hand, b) - suitHcp(hand, a))[0];
     return leadCardFromHolding(suitCards(hand, best), true).card;
   }
   const scored = suits.map((x) => {
@@ -333,6 +346,8 @@ function openingLead(s: PlayState, hand: Hand): Card {
     if (r[0] === KING && r[1] !== QUEEN) score -= 4; // or from an unsupported king
     if (r[0] === QUEEN && r[1] !== JACK) score -= 2;
     if (r[0] <= 10) score += 2; // safe, passive
+    if (partnerSuits.includes(x) && !theirSuits.includes(x)) score += 9; // partner's suit
+    else if (theirSuits.includes(x)) score -= 3; // declarer's side bid it: their tricks, not ours
     return { x, score };
   });
   scored.sort((a, b) => b.score - a.score);

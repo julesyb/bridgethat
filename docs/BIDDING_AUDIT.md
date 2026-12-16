@@ -134,6 +134,8 @@ All six are fixed on this branch, each with a regression test in `src/engine/__t
 
 ### 4.3 Strategy gaps (the logic is sound but conservative or missing)
 
+All but the declarer robot are addressed on this branch; see section 7.
+
 - **Takeout doubles need a singleton or void** in their suit (`bidding.ts:211`). The textbook 13-count `AQ84 KJ63 72 K94` over 1D passes. Most teaching allows a doubleton; the app's own rules doc only says "shortness".
 - **Overcalls need a "good" suit.** `KJ8754` with 10 HCP passes over 1H; `AJ852` with 11 HCP passes over 1C. Both are normal overcalls for most club players.
 - **No raises of weak twos with weak hands** (Law of Total Tricks) and no 2NT feature/Ogust ask: 2S P, `Q83 J742 9862 73` passes.
@@ -171,9 +173,18 @@ The "higher" count is mostly distribution: the guideline counts HCP only, the ro
 - **B5**: after 1NT-2C-answer, responder with fewer than 10 (13 in Acol) invites with 2NT rather than bidding 3NT.
 - **B6**: the draw-trumps tip needs a trump in the hand on lead, and the ruff-first tip needs dummy to have a trump.
 
-The inconsistencies in 4.2 and the strategy gaps in 4.3 are not changed yet.
+The inconsistencies in 4.2 are not changed yet.
 
-## 7. Suggested next steps
+## 7. Strategy gaps addressed
 
-1. Loosen takeout doubles (doubleton allowed) and overcalls (5-card suit with two honours, or by suit quality), and add the weak raise of a weak two. Worth a re-run of the sweep after.
-2. Pass the auction to the opening lead so robots lead partner's suit.
+Each has tests in `src/engine/__tests__/strategy.test.ts`.
+
+- **Takeout doubles**: a doubleton in their suit is allowed with 13+ (a singleton or void still with 12+).
+- **Overcalls**: judged by the Suit Quality Test, length plus honours (A K Q J T) at least the tricks bid: 7 at the one level, 8 at the two. KJ8754 and AJ852 now overcall at the one level; 98652 does not. Also used when competing after they have opened and responded.
+- **Weak-two raises**: with three or more trumps and under 14, raise to the level of the combined trumps (Law of Total Tricks): three trumps to the three level, four to game. The raise is read as preemptive (up to 13), so opener passes it.
+- **Cuebid raise of an overcall**: with three-card support, 10+ HCP and 11+ support points, advancer cuebids their suit. It is read as 10+ with three trumps; the overcaller signs off with a minimum and bids game with extras.
+- **Opening leads**: the play state now carries the suits each player showed (`suitsShown`, from the same reading the robots use). Against notrump the robot leads partner's suit; against a suit, partner's suit scores above everything but AK. Suits declarer's side bid are marked down.
+- **Loser count in the plan**: counted in the hand with more trumps, and a side suit where the other hand is shorter and holds a trump loses only as many rounds as that hand can follow. The plan text says so.
+- **Not changed**: the declarer robot's card play, and no Jordan 2NT or weak-two feature ask.
+
+Sweep after these changes (same 300 deals): 158 of 201 contracts make (was 157 of 200), 5 missed games (unchanged), 20 failed games of 99 (was 21 of 100). The changes act mostly in competitive auctions, which this sample has few of. One pattern the sweep still shows: after 2D P 2H P 3D, responder with six hearts prefers the diamond fit over its own major.

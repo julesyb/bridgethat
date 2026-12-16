@@ -6,7 +6,7 @@
  */
 import { type Hand, type Seat, type Strain, type Suit, SUITS, ACE, KING, hcp, lengths, isBalanced, hasStopper, partnerOf, sideOf } from './cards';
 import { t, suitWord, type Key } from '../i18n';
-import { openingBid, respondTo1NT, respondToMajor, directAction, supportPoints, goodSuit, acolNotrumpRebid, type BiddingSystem } from './bidding';
+import { openingBid, respondTo1NT, respondToMajor, directAction, supportPoints, goodSuit, overcallQuality, acolNotrumpRebid, type BiddingSystem } from './bidding';
 
 export type { BiddingSystem } from './bidding';
 
@@ -307,6 +307,13 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
       lighter();
       continue;
     }
+    // advancing partner's overcall with a cuebid of their suit: a raise with 10 or more
+    const pOver = partnerActs.length === 1 && partnerBids.length === 1 && sideOf(firstBid.seat) !== sideOf(seat) && partnerBids[0].i > firstBid.i ? parseBid(partnerBids[0].call)! : null;
+    if (!myBids.length && pOver && pOver.strain !== 'NT' && b.strain !== 'NT' && oppStrains.includes(b.strain) && !twoSuiter(all, partnerBids[0])) {
+      atLeast(10);
+      suit(pOver.strain as Suit, 3);
+      continue;
+    }
     if (!myBids.length && pFirst && partnerBids[0].i === firstBid.i) {
       // first response to partner's opening
       if (pFirst.level === 1 && pFirst.strain === 'NT') {
@@ -323,6 +330,12 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
         continue;
       }
       if (pFirst.level === 2 && pFirst.strain === 'C') continue; // 2D waiting
+      if (weakTwo(partnerBids[0].call) && b.strain === pFirst.strain) {
+        // raising partner's weak two: below game it is preemptive (the Law of Total Tricks), not an invitation
+        suit(b.strain as Suit, 3);
+        if (b.level < GAME[b.strain]) range(0, 13);
+        continue;
+      }
       if (weakTwo(partnerBids[0].call) && b.strain !== 'NT' && b.strain !== pFirst.strain && b.level < GAME[b.strain]) {
         // a new suit over partner's weak two: forcing, a good five-card suit and real values
         atLeast(14);
@@ -461,6 +474,20 @@ function shownBy(a: Auction, seat: Seat, system: BiddingSystem = 'standard'): Sh
   return sh;
 }
 
+/**
+ * The suits each player showed four or more cards in, read the way the robots read calls (so Stayman and
+ * transfers count for the suit they show, not the one they name). Longest first. Used for the opening lead.
+ */
+export function suitsShown(a: Auction, system: BiddingSystem = 'standard'): Record<Seat, Suit[]> {
+  const out = {} as Record<Seat, Suit[]>;
+  for (const seat of ORDER) {
+    const len = shownBy(a, seat, system).len;
+    // a balanced notrump hand shows two of everything, which is no suit at all
+    out[seat] = SUITS.filter((x) => len[x] >= 4).sort((x, y) => len[y] - len[x]);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- robots
 
 function respondToMinor(hand: Hand, minor: 'C' | 'D', system: BiddingSystem = 'standard'): Call {
@@ -558,7 +585,7 @@ function competeLate(hand: Hand, a: Auction): Call {
   const theirs = SUITS.filter((s) => bids.some((e) => parseBid(e.call)!.strain === s));
   const unbid = SUITS.filter((s) => !theirs.includes(s));
   const level = levelOver(lb);
-  const s = unbid.filter((x) => L[x] >= 5 && goodSuit(hand, x)).sort((x, y) => L[y] - L[x])[0];
+  const s = unbid.filter((x) => overcallQuality(hand, x, level(x))).sort((x, y) => L[y] - L[x])[0];
   if (s && ((level(s) === 1 && p >= 8) || (level(s) === 2 && p >= 11 && (L[s] >= 6 || p >= 13)))) return `${level(s)}${s}`;
   const shape = unbid.every((x) => L[x] >= (unbid.length === 2 ? 4 : 3)) && theirs.every((x) => L[x] <= (theirs.length === 2 ? 3 : 2));
   if (lb.strain !== 'NT' && shape && p >= (lb.level === 1 ? 12 : 13)) return 'X';
@@ -1035,6 +1062,17 @@ function planCall(hand: Hand, a: Auction, system: BiddingSystem): Call {
     return 'P';
   }
 
+  // partner overcalled a suit: with support and 10 or more, cuebid their suit (a limit raise or better)
+  if (!myActions.length && pOnly.length === 1 && !pTwo && sideOf(opening.seat) !== sideOf(seat)) {
+    const po = parseBid(pOnly[0].call);
+    const L = lengths(hand);
+    if (po && po.strain !== 'NT' && pOnly[0].i > opening.i && L[po.strain as Suit] >= 3 && hcp(hand) >= 10 && supportPoints(hand, po.strain as Suit) >= 11) {
+      const cue = bidOf(levelOver(lastBid(a)!)(open.strain), open.strain);
+      const lv = parseBid(cue)!.level;
+      if (open.strain !== 'NT' && lv <= 3 && rank(parseBid(cue)!) < rank({ level: GAME[po.strain], strain: po.strain }) && take(cue)) return cue;
+    }
+  }
+
   // partner's takeout double and RHO passed: a forced response
   const pActs = all.filter((e) => e.seat === partner && e.call !== 'P');
   if (!myActions.length && pActs.length === 1 && isTakeoutX(all, pActs[0]) && !bids.some((e) => e.i > pActs[0].i))
@@ -1064,7 +1102,11 @@ function planCall(hand: Hand, a: Auction, system: BiddingSystem): Call {
       else if (open.level === 1 && MAJOR(open.strain)) c = respondToMajor(hand, open.strain, system).call;
       else if (open.level === 1) c = respondToMinor(hand, open.strain as 'C' | 'D', system);
       else if (open.level === 2 && open.strain === 'C') c = '2D';
-      else {
+      else if (weakTwo(opening.call) && lengths(hand)[open.strain as Suit] >= 3 && hcp(hand) < 14) {
+        // a weak raise (the Law of Total Tricks): bid to the level of the trumps we hold together, three with nine, four with ten
+        const fit = lengths(hand)[open.strain as Suit] + 6;
+        c = bidOf(Math.min(fit - 6, GAME[open.strain]), open.strain);
+      } else {
         c = place(hand, a, seat, legal, system);
         // over a weak two a new suit below game is forcing, so it needs real values; with less, pass
         const nb = parseBid(c);

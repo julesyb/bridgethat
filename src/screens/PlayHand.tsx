@@ -35,7 +35,7 @@ import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
 import { seatInfo, tableProps, useTrickPause, TRICK_PAUSE_MS } from './useTable';
 import { clearHand, saveHand, type SavedHand } from '../savedHand';
-import { seatAt, type Auction } from '../engine/auction';
+import { seatAt, suitsShown, type Auction } from '../engine/auction';
 import { seatName, strainText, t } from '../i18n';
 
 /** Holds the deal; each new or replayed deal remounts a fresh Game, so no state needs resetting by hand. */
@@ -245,7 +245,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   /** the opponents won the auction: you and partner defend */
   const defending = sideOf(declarer) === 'EW';
   const dummy = partnerOf(declarer);
-  const [st, setSt] = useState<PlayState>(() => initialPlay ?? newPlay(setup.deal, setup.strain, declarer));
+  const [st, setSt] = useState<PlayState>(() => initialPlay ?? newPlay(setup.deal, setup.strain, declarer, setup.auction ? suitsShown(setup.auction, p.system ?? 'standard') : undefined));
   const [phase, setPhase] = useState<'play' | 'ending' | 'done' | 'debrief'>('play');
   // a hand picked up again has had its plan already
   const [planSeen, setPlanSeen] = useState(!!initialPlay);
@@ -345,7 +345,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const plan = useMemo(() => {
     if (!planning) return null;
     const need = tricksNeeded(setup.level);
-    return planText(setup.strain, declarer, need, sureWinners(setup.deal.N, setup.deal.S), losersBySuit(setup.deal.N, setup.deal.S));
+    return planText(setup.strain, declarer, need, sureWinners(setup.deal.N, setup.deal.S), losersBySuit(setup.deal.N, setup.deal.S, setup.strain === 'NT' ? undefined : setup.strain));
   }, [planning, setup]);
   const turnTip = useMemo(() => (hints && myTurn && declarerTurn ? tipFor(st) : null), [hints, myTurn, declarerTurn, st]);
   // with hints on, one small tip shows above your hand (before trick one, the plan); X closes it
