@@ -158,9 +158,9 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     if (keep) saveHand({ level, session: sessionNow.current, fresh });
   };
   // the saved auction or play belongs to the first deal only
-  // every new hand starts plain: hints and Count points are help you ask for, hand by hand, and again when you come back to a hand you left
+  // every new hand starts without hints: they are help you ask for, hand by hand. Count points stays on once you turn it on
   useEffect(() => {
-    update((x) => (x.tips || x.countPoints ? { ...x, tips: false, countPoints: false } : x));
+    update((x) => (x.tips ? { ...x, tips: false } : x));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.id]);
   const resumed = game.id === 0 ? resume : undefined;
@@ -557,7 +557,7 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
  * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
  * lying sideways, each with its count.
  */
-function GoalBar({ us, goal, beat, inline, strain }: { us: number; them?: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean; /** the contract's strain: trumps are named here, so the table keeps its room for the cards */ strain: Strain }) {
+function GoalBar({ us, them = 0, goal, beat, inline, strain }: { us: number; them?: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean; /** the contract's strain: trumps are named here, so the table keeps its room for the cards */ strain: Strain }) {
   const c = useTheme();
   const nt = strain === 'NT';
   // the trump suit, small, after what's left to do: "♠ trumps", or "No trumps"
@@ -567,7 +567,13 @@ function GoalBar({ us, goal, beat, inline, strain }: { us: number; them?: number
     </Text>
   );
   const won = us >= goal;
-  const label = `${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}`;
+  // the tricks so far, as well as on the table: "Us 3 · Them 2"
+  const tally = (fs: number) => (
+    <Text numberOfLines={1} style={{ fontFamily: font.medium, fontSize: fs, color: c.inkSoft, fontVariant: ['tabular-nums'] }}>
+      {t('play.tally', { us, them })}
+    </Text>
+  );
+  const label = `${t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}. ${won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}. ${t('play.tally', { us, them })}`;
   // a short screen: what is left to do and the trumps, in one row
   if (inline) {
     const type = { fontSize: size.small, lineHeight: size.small * 1.3 } as const;
@@ -575,10 +581,11 @@ function GoalBar({ us, goal, beat, inline, strain }: { us: number; them?: number
       <View accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Text numberOfLines={1} style={[type, { fontFamily: font.semibold, color: won ? c.good : c.ink }]}>{won ? t(beat ? 'play.beaten' : 'play.made') : t('play.toGo', { n: goal - us })}</Text>
         {trumps(size.small)}
+        {tally(size.small)}
       </View>
     );
   }
-  // the goal, what is left, and trumps; the tricks themselves are on the table, beside each side's players
+  // the goal, what is left, trumps and the tricks so far (also on the table, beside each side's players)
   return (
     <View accessibilityLabel={label} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 9, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
       <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
@@ -586,6 +593,7 @@ function GoalBar({ us, goal, beat, inline, strain }: { us: number; them?: number
         {won ? null : <>{t('play.toGo', { n: goal - us })} · </>}
         {trumps(size.tiny)}
       </Text>
+      {tally(size.tiny)}
     </View>
   );
 }

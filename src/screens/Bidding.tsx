@@ -143,9 +143,9 @@ export function Bidding({
     if (!auction) onChange?.(own);
   }, [own]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = !!auction;
-  // whenever the bidding opens, hints and Count points are off: at a table with friends, and on coming back to a hand
+  // whenever the bidding opens, hints are off: at a table with friends, and on coming back to a hand. Count points stays as you left it
   useEffect(() => {
-    update((x) => (x.tips || x.countPoints ? { ...x, tips: false, countPoints: false } : x));
+    update((x) => (x.tips ? { ...x, tips: false } : x));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const a = auction ?? own;

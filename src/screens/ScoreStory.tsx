@@ -266,11 +266,11 @@ export function ScoreStory({
         {label(t('pts.play'))}
         {/* the two figures side by side, each on its own tile, and one line saying how they compare */}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ ...box, flex: 1, padding: 16 }}>
+          <View style={{ ...box, flex: 1, padding: 16, justifyContent: 'space-between' }}>
             <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('pts.youScored')}</Text>
             <Text style={{ fontFamily: font.display, fontSize: size.title, color: actual >= 0 ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: 2 }}>{signed(actual)}</Text>
           </View>
-          <View style={{ ...box, flex: 1, padding: 16 }}>
+          <View style={{ ...box, flex: 1, padding: 16, justifyContent: 'space-between' }}>
             <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{t('pts.bestPlay')}</Text>
             <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink, fontVariant: ['tabular-nums'], marginTop: 2 }}>{bestPts === null ? '–' : signed(bestPts)}</Text>
           </View>

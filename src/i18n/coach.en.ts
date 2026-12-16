@@ -291,7 +291,7 @@ export const coachEn = {
   'mean.pass': 'Pass: nothing to add this time.',
   'mean.redouble': 'Redouble: our side holds most of the strength.',
   'mean.takeout': 'Takeout double: asks partner to choose a suit.',
-  'mean.negative': 'Negative double: shows the unbid major, not a wish to defend.',
+  'mean.negative': "Negative double: not for penalty. It shows the major nobody has bid yet and asks partner to choose a suit.",
   'mean.penalty': 'Penalty double: expects to beat this contract.',
   'mean.michaels': 'Michaels cuebid: a two-suited hand.',
   'mean.unusual': 'Unusual 2NT: the two lowest unbid suits.',

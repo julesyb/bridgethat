@@ -278,7 +278,7 @@ export const coachFr: Partial<Record<keyof typeof coachEn, string>> = {
   'mean.pass': 'Passe : rien à ajouter pour l’instant.',
   'mean.redouble': 'Surcontre : notre camp détient la majorité des points.',
   'mean.takeout': 'Contre d’appel : demande au partenaire de choisir une couleur.',
-  'mean.negative': 'Contre négatif (Spoutnik) : montre la majeure non nommée, sans envie de défendre.',
+  'mean.negative': "Contre négatif (Spoutnik) : pas pour punir. Il montre la majeure que personne n'a encore nommée et demande au partenaire de choisir une couleur.",
   'mean.penalty': 'Contre punitif : pense faire chuter ce contrat.',
   'mean.michaels': 'Cue-bid Michaels : une main bicolore.',
   'mean.unusual': '2SA bicolore : les deux couleurs les moins chères non nommées.',
