@@ -45,7 +45,7 @@ const states = [false, true].flatMap((initials) => [false, true].flatMap((faceUp
     { faceUpN, trumpTile, noteWithTrick: false },
     { faceUpN, trumpTile, noteWithTrick: true },
     // the play screen: no lesson note, a strip kept above the hand
-    { faceUpN, trumpTile, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials },
+    { faceUpN, trumpTile, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials, tallies: true },
   ]).map((st) => ({ ...st, initials })),
 ));
 
@@ -53,7 +53,8 @@ describe('table layout', () => {
   for (const size of [...phones, ...large]) {
     it(`nothing overlaps at ${size.W}x${size.H}`, () => {
       for (const st of states) {
-        const m = tableMetrics({ ...size, short: false, bottomInset: 0, ...st });
+        // trick counts ride on the chips in play; on a phone the play screen always shortens the names to letters
+        const m = tableMetrics({ ...size, short: false, bottomInset: 0, ...st, tallies: 'tallies' in st && (st.initials || size.bigScreen) });
         const r = m.regions as Record<string, Rect>;
         for (const [a, b] of PAIRS) {
           if (!r[a] || !r[b]) continue;

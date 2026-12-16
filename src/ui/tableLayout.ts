@@ -15,6 +15,8 @@ export type TableOpts = {
   /** West, North and East go by their first letter on a phone held upright (the play screen against the computer):
    * their chips are narrow, North's sits beside the trick instead of on a row of its own, and the cards take the room */
   initials?: boolean;
+  /** the chips carry their side's trick count, so a full chip is wider */
+  tallies?: boolean;
   bottomInset?: number;
   /** dummy face up at North */
   faceUpN: boolean;
@@ -34,6 +36,8 @@ const MIN_TRICK_W = 30;
 export const SEAT_CHIP_W = 112;
 /** room kept for a chip that shows a single letter: avatar, letter and trick count */
 export const LETTER_CHIP_W = 106;
+/** the extra room a full chip takes for its trick count */
+export const TALLY_ROOM = 44;
 /** the play screen's strip above your hand: one row holding a short tip, Claim and Undo */
 export const ABOVE_ROOM = 56;
 /** the most the word under the trumps tile may take across */
@@ -62,7 +66,8 @@ export function tableMetrics(o: TableOpts) {
   // with letters on a phone held upright, your hand overlaps a little more so its cards are bigger: 13 cards with three
   // suit gaps, each showing about a third of its width, fill about 5.3 card widths
   const big = letters ? (() => { const w = Math.min(110, (W - 24) / 5.3, H / 5.4 / 1.4); return { w, h: w * 1.4 }; })() : fit(6.2, short ? 3.8 : 5.4, bigScreen ? 140 : 110);
-  const chipW = letters ? LETTER_CHIP_W : SEAT_CHIP_W;
+  // a full chip with its trick count is this wide: the trick and the other chips keep clear of all of it
+  const chipW = letters ? LETTER_CHIP_W : SEAT_CHIP_W + (o.tallies ? TALLY_ROOM : 0);
   const small = fit(9.5, short ? 5 : 7.5, bigScreen ? 92 : 72);
   const bottom = 12 + (o.bottomInset ?? 0);
 
@@ -108,7 +113,7 @@ export function tableMetrics(o: TableOpts) {
   // the lowest a side chip may start: just above your hand, or above your own chip too where a narrow table
   // puts them side by side
   const southChipTop = fanTop - 4 - SEAT_CHIP_H;
-  const besideSouth = 12 + SEAT_CHIP_W + 6 > W / 2 - SEAT_CHIP_W / 2;
+  const besideSouth = 12 + chipW + 6 > W / 2 - SEAT_CHIP_W / 2;
   const chipFloor = Math.min(besideSouth ? southChipTop - 6 - SEAT_CHIP_H : fanTop - SEAT_CHIP_H - 6, aboveRoom ? handTop - aboveRoom - SEAT_CHIP_H - 6 : Infinity);
   const backW = small.w * 0.75; // a back lies sideways, so this is its height in the column
   const colW = small.h * 0.75;
@@ -133,7 +138,15 @@ export function tableMetrics(o: TableOpts) {
   const sideStart = northRowBottom + 8;
   const colTop = short ? H * 0.24 : Math.max(H * 0.24, sideStart);
   const sideH = short ? H * 0.42 : Math.max(backW + 12, Math.min(H * 0.42, chipFloor - 14 - colTop));
-  const sideChipTop = short ? colTop + sideH * 0.4 : Math.min(colTop + sideH + 14, chipFloor);
+  // the chip goes just under the cards themselves: on a tall table the column of thirteen backs is far shorter than
+  // the room kept for it, and a chip at the bottom of that room ends up nowhere near its hand
+  const colH = Math.min(sideH, backW * (1 + 0.45 * 12));
+  const sideChipLow = Math.min(colTop + sideH + 14, chipFloor);
+  // a chip level with the trick would squeeze its cards smaller: it drops to just below the trick instead
+  const tth = trickCard.h;
+  const underCol = colTop + colH + 14;
+  const levelWithTrick = underCol < cy + tth * 0.92 + 4 && underCol + SEAT_CHIP_H + 4 > cy - tth * 0.92;
+  const sideChipTop = short ? colTop + sideH * 0.4 : Math.min(levelWithTrick ? cy + tth * 0.92 + 8 : underCol, sideChipLow);
   // a face-up side hand starts below North's cards, so the two never overlap
   const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (o.faceUpN ? dH : small.h * 0.8) + 8);
   const sideMaxH = colTop + sideH + 4 - sideTop;
@@ -143,8 +156,8 @@ export function tableMetrics(o: TableOpts) {
     ? null
     : {
         northRow: { x: 12, y: nTop, w: W - 24, h: northRowBottom - nTop },
-        westColumn: { x: 12, y: colTop, w: colW, h: sideH },
-        eastColumn: { x: W - 12 - small.h * 0.75, y: colTop, w: small.h * 0.75, h: sideH },
+        westColumn: { x: 12, y: colTop, w: colW, h: colH },
+        eastColumn: { x: W - 12 - small.h * 0.75, y: colTop, w: small.h * 0.75, h: colH },
         westChip: { x: 12, y: sideChipTop, w: chipW, h: SEAT_CHIP_H },
         eastChip: { x: W - 12 - chipW, y: sideChipTop, w: chipW, h: SEAT_CHIP_H },
         southChip: { x: W / 2 - SEAT_CHIP_W / 2, y: southChipTop, w: SEAT_CHIP_W, h: SEAT_CHIP_H },
@@ -155,7 +168,7 @@ export function tableMetrics(o: TableOpts) {
         ...(aboveRoom ? { aboveHand: { x: 12, y: handTop - aboveRoom, w: W - 24, h: aboveRoom } } : {}),
       };
 
-  const base = { W, short, letters, chipW, northChipY, big, small, bottom, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideTop, sideMaxH };
+  const base = { W, short, letters, chipW, northChipY, big, small, bottom, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideChipLow, sideTop, sideMaxH };
   // with backs down both sides, as the layout test checks it
   const trick = trickPlace(base, small.h * 0.75 + 24, W - (small.h * 0.75 + 24));
   const card = (s: 'N' | 'E' | 'S' | 'W'): Rect => ({ ...trick.pos[s], w: trick.tw, h: trick.th });
@@ -174,8 +187,9 @@ export function trickPlace(m: { W: number; short: boolean; trickCard: { w: numbe
   let tw = m.trickCard.w;
   const band = (th: number) => !m.short && m.sideChipTop < cy + th * 0.92 + 4 && m.sideChipTop + SEAT_CHIP_H + 4 > cy - th * 0.92;
   if (band(tw * 1.4)) {
-    leftEdge = Math.max(leftEdge, 12 + chipW + 6);
-    rightEdge = Math.min(rightEdge, W - 12 - chipW - 6);
+    // a played card lies a little turned, so its corner reaches past its box: keep a wider gap to the chips
+    leftEdge = Math.max(leftEdge, 12 + chipW + 14);
+    rightEdge = Math.min(rightEdge, W - 12 - chipW - 14);
     // the middle has to hold three cards across with a little overlap: shrink them to fit
     tw = Math.max(24, Math.min(tw, (rightEdge - leftEdge) / 2.3));
   }
