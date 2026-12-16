@@ -2,6 +2,7 @@ import { dealTable, emptyTable, finishAuction, robotMove, seatToAct, startTable,
 import { auctionOver } from '../../engine/auction';
 import { isOver } from '../../engine/play';
 import { roundOver } from '../../engine/scorePad';
+import { robotCall } from '../../engine/auction';
 import { chicagoDeal } from '../../engine/chicago';
 import type { SeatMap } from '../seating';
 
@@ -70,5 +71,24 @@ describe('live table: score sheet', () => {
   it('a table without a score sheet has none after dealing', () => {
     const t = dealTable(emptyTable('e'), robots);
     expect(t.score).toBeUndefined();
+  });
+});
+
+describe('live table: bidding system', () => {
+  it("the computer players bid the host's system", () => {
+    // find an opening where Standard and Acol differ (a balanced 12-14 is 1NT in Acol, a suit in Standard)
+    for (let i = 0; i < 200; i++) {
+      const t = startTable(emptyTable('e' + i), robots, 'chicago', 'acol');
+      const s = startTable(emptyTable('e' + i), robots, 'chicago', 'standard');
+      const same = { ...s, fresh: t.fresh, auction: t.auction };
+      const a = robotMove(t)!.auction!.calls[0];
+      const b = robotMove(same)!.auction!.calls[0];
+      expect(t.system).toBe('acol');
+      if (a !== b) {
+        expect(a).toBe(robotCall(t.fresh!.deal[t.auction!.dealer], t.auction!, 'acol'));
+        return;
+      }
+    }
+    throw new Error('no deal where the systems differ');
   });
 });

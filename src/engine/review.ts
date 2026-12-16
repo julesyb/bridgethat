@@ -76,7 +76,7 @@ export function hintFor(hand: Card[], a: Auction, system: BiddingSystem = 'stand
     }
   }
   // full words, not abbreviations
-  return { call, why: why.replace(/\bHCP\b/g, 'high-card points') };
+  return { call, why: why.replace(/\b1 HCP\b/g, '1 high-card point').replace(/\bHCP\b/g, 'high-card points') };
 }
 
 

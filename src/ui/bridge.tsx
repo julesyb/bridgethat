@@ -39,7 +39,7 @@ export function HandView({ hand, compact, showHcp, label, style }: { hand: strin
           </View>
         );
       })}
-      {showHcp ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>{t('bid.points', { n: hcp(cards) })}</Text> : null}
+      {showHcp ? <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginTop: 4 }}>{t(hcp(cards) === 1 ? 'bid.pointOne' : 'bid.points', { n: hcp(cards) })}</Text> : null}
     </View>
   );
 }

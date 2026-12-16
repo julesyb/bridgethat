@@ -7,6 +7,7 @@ import { auctionOver, legalCalls, robotCall, toCall, type Auction, type Call } f
 import { partnerOf, sameCard, type Card, type Seat } from '../engine/cards';
 import { isOver, legalCards, newPlay, playCard, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
+import type { BiddingSystem } from '../engine/bidding';
 import { dealerOf, freshDeal, setupFromAuction, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { chicagoFresh } from '../engine/chicago';
 import { rubberFresh } from '../engine/rubber';
@@ -44,6 +45,8 @@ export interface Table {
   away?: string[];
   /** the score sheet, Chicago or rubber, kept by the host like the rest of the table; a table from before it existed has none */
   score?: Session;
+  /** the host's bidding system: the computer players bid it, and everyone's hints and meanings read it */
+  system?: BiddingSystem;
 }
 
 /** The two ways a table keeps score with friends, as against the computer. */
@@ -62,8 +65,8 @@ export function freshFor(score: Session): FreshDeal {
 }
 
 /** Start the game: the first deal, with a fresh score sheet for the chosen game. */
-export function startTable(t: Table, seats: SeatMap, game: RoomGame): Table {
-  return dealTable({ ...t, score: newSession(game) }, seats);
+export function startTable(t: Table, seats: SeatMap, game: RoomGame, system: BiddingSystem = 'standard'): Table {
+  return dealTable({ ...t, score: newSession(game), system }, seats);
 }
 
 /** Deal a new hand and open the auction. A finished Chicago round or rubber starts a new one. */
@@ -132,7 +135,7 @@ export function finishAuction(t: Table): Table | null {
 export function robotMove(t: Table, level: Level = ROBOT_LEVEL): Table | null {
   const seat = seatToAct(t);
   if (!seat || controllerOf(t, seat) !== ROBOT) return null;
-  if (t.phase === 'auction') return applyCall(t, seat, robotCall(t.fresh!.deal[seat], t.auction!), ROBOT);
+  if (t.phase === 'auction') return applyCall(t, seat, robotCall(t.fresh!.deal[seat], t.auction!, t.system ?? 'standard'), ROBOT);
   return applyPlay(t, seat, robotCard(t.play!, level), ROBOT);
 }
 
