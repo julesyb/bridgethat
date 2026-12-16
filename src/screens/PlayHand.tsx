@@ -352,7 +352,8 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const tip = plan ?? turnTip;
   const tipShown = plan ? true : !!turnTip && tipClosedAt !== played;
   const viewer: Seat = 'S';
-  const showCounts = hints && !defending;
+  // the count stays up while Count points is on (it's kept until you turn it off), or for a turn with the bulb
+  const showCounts = (hints || !!p.countPoints) && !defending;
   const claimable = useMemo(() => myTurn && declarerTurn && canClaimAll(st), [myTurn, declarerTurn, st]);
 
   const canUndo = !!allowUndo && phase === 'play' && !over && (undoable.length > 0 || !!onRebid);

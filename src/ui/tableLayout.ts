@@ -65,7 +65,7 @@ export function tableMetrics(o: TableOpts) {
   const letters = !!o.initials && !short && !bigScreen;
   // with letters on a phone held upright, your hand overlaps a little more so its cards are bigger: 13 cards with three
   // suit gaps, each showing about a third of its width, fill about 5.3 card widths
-  const big = letters ? (() => { const w = Math.min(110, (W - 24) / 5.3, H / 5.4 / 1.4); return { w, h: w * 1.4 }; })() : fit(6.2, short ? 3.8 : 5.4, bigScreen ? 140 : 110);
+  const big = letters ? (() => { const w = Math.min(110, (W - 24) / 5.3, H / 5.4 / 1.4); return { w, h: w * 1.4 }; })() : fit(6.2, short ? 3.8 : 5.4, bigScreen ? 170 : 110);
   // a full chip with its trick count is this wide: the trick and the other chips keep clear of all of it
   const chipW = letters ? LETTER_CHIP_W : SEAT_CHIP_W + (o.tallies ? TALLY_ROOM : 0);
   const small = fit(9.5, short ? 5 : 7.5, bigScreen ? 92 : 72);
@@ -117,7 +117,7 @@ export function tableMetrics(o: TableOpts) {
   const chipFloor = Math.min(besideSouth ? southChipTop - 6 - SEAT_CHIP_H : fanTop - SEAT_CHIP_H - 6, aboveRoom ? handTop - aboveRoom - SEAT_CHIP_H - 6 : Infinity);
   const backW = small.w * 0.75; // a back lies sideways, so this is its height in the column
   const colW = small.h * 0.75;
-  const tFit = fit(6.5, 5, bigScreen ? 128 : 100);
+  const tFit = fit(6.5, 5, bigScreen ? 150 : 100);
   // the trick takes the room between North and your hand, never more: on a short table its cards get smaller.
   // North's and South's cards overlap a little, as on a real table, so the trick stands 1.84 cards tall
   const trickFor = (top: number) => {

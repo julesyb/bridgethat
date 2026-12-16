@@ -37,9 +37,10 @@ export function Felt({ children, style }: { children: ReactNode; style?: StylePr
 
 /** Tablets and desktops put the details beside the table instead of above it. */
 export function useSideLayout() {
-  const { width, slim } = useLayout();
-  // a short screen (a phone held sideways, a low window) has no width to give a panel: there the details are one row above the table
-  return width >= 760 && !slim;
+  const { width, height, slim } = useLayout();
+  // a short screen (a phone held sideways, a low window) has no width to give a panel: there the details are one row above the table.
+  // A tablet held upright keeps its width for the table too: the cards are only as big as the width lets them be
+  return width >= 760 && width > height && !slim;
 }
 
 /**
