@@ -287,8 +287,8 @@ function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: 
       {info.tricks !== undefined ? (
         // the side's tricks as a card on the table: standing up for your side, lying sideways for theirs, the way
         // players turn their tricks toward the side that won them
-        <View style={{ width: info.ours ? 18 : 24, height: info.ours ? 24 : 18, borderRadius: 3, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(20,22,26,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 16, color: '#14161A', fontVariant: ['tabular-nums'] }}>{info.tricks}</Text>
+        <View style={{ width: info.ours ? 20 : 27, height: info.ours ? 27 : 20, borderRadius: 3, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(20,22,26,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.semibold, fontSize: 12, lineHeight: 14, color: '#14161A', fontVariant: ['tabular-nums'], textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' }}>{info.tricks}</Text>
         </View>
       ) : null}
     </View>

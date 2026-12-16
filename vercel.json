@@ -37,7 +37,7 @@
   "rewrites": [
     {
       "source": "/((?!_expo|assets|about|privacy|support|terms|\\.well-known|favicon).*)",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ]
 }
