@@ -245,7 +245,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     const tb = tableRef.current;
     const seatsNow = assignSeats(tb.seats, people);
     // the first deal opens a score sheet for the chosen game; after that the sheet carries on (and starts again when a round or rubber is over)
-    commit(tb.phase === 'lobby' && !tb.score ? startTable(tb, seatsNow, scoring) : dealTable(tb, seatsNow));
+    commit(tb.phase === 'lobby' && !tb.score ? startTable(tb, seatsNow, scoring, p.system ?? 'standard') : dealTable(tb, seatsNow));
   };
 
   // the stages of the game
@@ -279,6 +279,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
         waiting={over ? t(contractOf(table.auction) ? 'room.playBegins' : 'room.nextBoard') : undefined}
         notice={notice}
         prompt={prompt(false)}
+        system={table.system}
+        friends={SEAT_ORDER.filter((s) => s !== mySeat && !!table.seats?.[s] && !away(s))}
         who={Object.fromEntries(SEAT_ORDER.filter((s) => s !== mySeat).map((s) => [s, table.seats?.[s] ? (away(s) ? t('room.robotFor', { name: table.seats[s]!.name }) : table.seats[s]!.name) : t('room.robot')]))}
       />
     );

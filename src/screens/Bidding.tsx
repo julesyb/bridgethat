@@ -21,6 +21,7 @@ import { Felt } from '../ui/Felt';
 import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
 import { auctionOver, contractOf, meaningOf, robotCall, seatAt, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
+import type { BiddingSystem } from '../engine/bidding';
 import { dealerOf, setupFromAuction, vulOf, type FreshDeal, type PlaySetup } from '../engine/setup';
 import { useProgress } from '../progress';
 import { cue } from '../ui/feedback';
@@ -92,6 +93,8 @@ export function Bidding({
   who,
   onRedeal,
   allowUndo,
+  system,
+  friends,
 }: {
   fresh: FreshDeal;
   onExit: () => void;
@@ -119,6 +122,10 @@ export function Bidding({
   onRedeal?: () => void;
   /** against the computer, with Allow undo on: a button takes back your last call (and the robots' calls after it) */
   allowUndo?: boolean;
+  /** live room: the table's bidding system (the host's), so hints, meanings and the computer players all follow one system */
+  system?: BiddingSystem;
+  /** live room: seats held by friends, whose calls are read by the system but may mean something else */
+  friends?: Seat[];
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -149,9 +156,10 @@ export function Bidding({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const a = auction ?? own;
+  const sys: BiddingSystem = system ?? p.system ?? 'standard';
   const humans: Seat[] = live ? (onCall ? [seat] : []) : ['S'];
   const [explain, setExplain] = useState(false);
-  // tap a call in the auction to read what it shows (against the computer, where every call follows the system)
+  // tap a call in the auction to read what it shows (by the system: the computer's calls always follow it, a friend's may not)
   const [picked, setPicked] = useState<number | null>(null);
   const over = auctionOver(a);
   const turn = toCall(a);
@@ -167,12 +175,12 @@ export function Bidding({
   // robots call one at a time, so you can follow the auction (a live room's host runs its robots)
   useEffect(() => {
     if (live || over || humans.includes(turn)) return;
-    const timer = setTimeout(() => setA((x) => ({ ...x, calls: [...x.calls, robotCall(fresh.deal[toCall(x)], x, p.system ?? 'standard')] })), 750);
+    const timer = setTimeout(() => setA((x) => ({ ...x, calls: [...x.calls, robotCall(fresh.deal[toCall(x)], x, sys)] })), 750);
     return () => clearTimeout(timer);
   }, [a, over, turn, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // hints are the player's choice, from the bulb button: off unless they turn it on
-  const hint = useMemo(() => (myTurn && p.tips && viewer ? hintFor(fresh.deal[viewer], a, p.system ?? 'standard') : null), [myTurn, p.tips, fresh, a, viewer, p.system]);
+  const hint = useMemo(() => (myTurn && p.tips && viewer ? hintFor(fresh.deal[viewer], a, sys) : null), [myTurn, p.tips, fresh, a, viewer, sys]);
   const showHint = !!hint;
   // a tap in the bid box only chooses a call; the Bid button beside Pass places it
   const [chosen, setChosen] = useState<string | null>(null);
@@ -218,12 +226,12 @@ export function Bidding({
                 {p.countPoints ? (
                   <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{countLine(fresh.deal[viewer])}</Text>
                 ) : p.tips ? (
-                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('bid.points', { n: hcp(fresh.deal[viewer]) })}</Text>
+                  <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t(hcp(fresh.deal[viewer]) === 1 ? 'bid.pointOne' : 'bid.points', { n: hcp(fresh.deal[viewer]) })}</Text>
                 ) : null}
               </View>
   ) : null;
 
-  const tapHint = !live && !over && a.calls.some((x) => x !== 'P');
+  const tapHint = !over && a.calls.some((x) => x !== 'P');
   // your hand lies on the felt, as at the table
   const handBlock = viewer ? (
     <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: petite ? 6 : short || (split && !roomy) ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
@@ -283,18 +291,19 @@ export function Bidding({
 
   // what a call means (the one you have chosen, or one you tapped in the auction) and the hint: under the auction, or under the bid box on the wide screen
   const meaningBlock =
-    !live && chosen && myTurn ? (
+    chosen && myTurn ? (
               // the call you have chosen but not yet placed: what it would tell the table
               <FadeIn key={`c${chosen}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: petite ? 8 : 14, paddingHorizontal: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('bid.meansYou', { call: textSuits(callText(chosen)) })}</Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf({ ...a, calls: [...a.calls, chosen] }, a.calls.length, p.system ?? 'standard')}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf({ ...a, calls: [...a.calls, chosen] }, a.calls.length, sys)}</Text>
               </FadeIn>
-            ) : !live && picked !== null && picked < a.calls.length ? (
+            ) : picked !== null && picked < a.calls.length ? (
               <FadeIn key={`m${picked}`} style={{ backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: petite ? 8 : 14, paddingHorizontal: 14 }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>
                   {seatAt(a, picked) === viewer ? t('bid.meansYou', { call: textSuits(callText(a.calls[picked])) }) : t('bid.means', { seat: seatName(seatAt(a, picked)), call: textSuits(callText(a.calls[picked])) })}
                 </Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, p.system ?? 'standard')}</Text>
+                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{meaningOf(a, picked, sys)}</Text>
+                {friends?.includes(seatAt(a, picked)) ? <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 4, fontStyle: 'italic' }}>{t('bid.friendMeaning')}</Text> : null}
               </FadeIn>
             ) : null;
   const hintBlock = showHint ? (
@@ -356,7 +365,7 @@ export function Bidding({
             {notice ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{notice}</Text> : null}
             {prompt}
             <View>
-              <AuctionView maxLines={padLines} written={side ? Math.min(4, padLines) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
+              <AuctionView maxLines={padLines} written={side ? Math.min(4, padLines) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={(i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
               {/* the note sits on the pad's empty lower lines: a strip of the pad's own paper hides the ruled lines around it,
                   so the card has the same clear gap on every side, and a soft shadow lifts it off the paper */}
               {pinned ? (

@@ -53,6 +53,7 @@ export const en = {
   'call.redoubleSpoken': 'Redouble',
   'hand.void': 'void',
   // bidding
+  'bid.friendMeaning': 'What the system says it shows. Your friend may have meant something else.',
   'bid.count': 'Count points',
   'bid.countSum': '{sum} = {n} high-card points',
   'bid.countNone': 'No aces, kings, queens or jacks: 0 high-card points',
@@ -60,6 +61,7 @@ export const en = {
   'bid.theirTurn': '{seat} to bid',
   'bid.recommended': 'Recommended: {call}',
   'bid.why': 'Why: {why}',
+  'bid.pointOne': '1 high-card point',
   'bid.points': '{n} high-card points',
   'bid.contract': 'CONTRACT',
   'bid.noContract': 'NO CONTRACT',
