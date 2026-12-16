@@ -1,7 +1,7 @@
 /**
  * The coach for Play the computer: live counts, in-play tips, and the after-hand debrief.
  */
-import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, partnerOf, sideOf, suitCards, sameCard, tricksNeeded, JACK } from './cards';
+import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, nextSeat, partnerOf, sideOf, suitCards, sameCard, tricksNeeded, JACK } from './cards';
 import { type PlayState, beats, currentWinner, legalCards, playCard, playedCards, isMaster, isOver } from './play';
 import { ddTricks } from './dds';
 import { t, cardText, seatName } from '../i18n';
@@ -21,7 +21,7 @@ export interface LiveCount {
 
 /** What a good declarer keeps track of, updated every card. Defenders' cards are counted, not peeked at: unseen = 13 - played - ours. */
 export function liveCount(s: PlayState, level: number): LiveCount {
-  const ours = [...s.hands.N, ...s.hands.S];
+  const ours = [...s.hands[s.declarer], ...s.hands[partnerOf(s.declarer)]];
   const gone = playedCards(s);
   const outBySuit = Object.fromEntries(SUITS.map((x) => [x, 13 - gone.filter((c) => c.suit === x).length - ours.filter((c) => c.suit === x).length])) as Record<Suit, number>;
   return { won: s.declarerTricks, lost: s.defenderTricks, need: tricksNeeded(level), trumpsOut: s.trump ? outBySuit[s.trump] : null, outBySuit };
@@ -31,7 +31,8 @@ export function liveCount(s: PlayState, level: number): LiveCount {
 export function tipFor(s: PlayState): string | null {
   const seat = s.turn;
   const hand = s.hands[seat];
-  const ours = [...s.hands.N, ...s.hands.S];
+  // declarer's two hands, whichever side declares
+  const ours = [...s.hands[s.declarer], ...s.hands[partnerOf(s.declarer)]];
   const legal = legalCards(hand, s.trick);
   const count = liveCount(s, 0);
   const trumpsOut = count.trumpsOut ?? 0;
@@ -80,11 +81,12 @@ export function tipFor(s: PlayState): string | null {
 }
 
 /**
- * The plan before trick one, for declarer North-South: count sure winners in notrump, losers in a suit contract.
+ * The plan before trick one, for declarer in any seat: count sure winners in notrump, losers in a suit contract.
  * Text with **bold** markers.
  */
-export function planText(strain: Suit | 'NT', declarer: 'N' | 'S', need: number, winners: Record<Suit, number>, losers: Record<Suit, number>): string {
-  const seat = seatName(declarer === 'N' ? 'E' : 'W');
+export function planText(strain: Suit | 'NT', declarer: Seat, need: number, winners: Record<Suit, number>, losers: Record<Suit, number>): string {
+  // the opening leader sits on declarer's left
+  const seat = seatName(nextSeat(declarer));
   if (strain === 'NT') {
     const total = SUITS.reduce((n, x) => n + winners[x], 0);
     const list = SUITS.map((x) => `${SUIT_SYMBOL[x]} ${winners[x]}`).join(', ');

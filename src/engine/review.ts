@@ -2,7 +2,7 @@
  * Learn from your hands: the coach's view of your calls in an auction, and a finished hand replayed
  * so the play can be studied again. Pure functions, no UI.
  */
-import { hcp, isBalanced, sideOf, type Card } from './cards';
+import { SEATS, hcp, isBalanced, sideOf, type Card, type Deal, type Seat } from './cards';
 import { parseBid, robotCall, seatAt, meaningOf, type Auction } from './auction';
 import { openingBid, respondTo1NT, respondToMajor, directAction, acolNotrumpRebid, type BiddingSystem } from './bidding';
 import { newPlay, playCard, type PlayState } from './play';
@@ -110,6 +110,24 @@ export interface LoggedHand {
   cards: Card[];
   /** points for North-South */
   score: number;
+}
+
+/**
+ * The same hand with the table turned so `you` sit South, as every hand in the log is kept: a hand played with
+ * friends from West, North or East reads like one played against the computer. Cards, contract and the bidding
+ * all turn together; the declaring side's vulnerability does not change.
+ */
+export function asSouth(setup: PlaySetup, you: Seat): PlaySetup {
+  const by = (SEATS.indexOf('S') - SEATS.indexOf(you) + 4) % 4;
+  if (!by) return setup;
+  const turn = (s: Seat) => SEATS[(SEATS.indexOf(s) + by) % 4];
+  const deal = Object.fromEntries(SEATS.map((s) => [turn(s), setup.deal[s]])) as Deal;
+  return {
+    ...setup,
+    deal,
+    declarer: turn(setup.declarer ?? 'S'),
+    ...(setup.auction ? { auction: { ...setup.auction, dealer: turn(setup.auction.dealer) } } : {}),
+  };
 }
 
 /** Play the hand through again, collecting the player's decisions: both hands of declarer's side, or South's own cards when defending. */

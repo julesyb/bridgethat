@@ -345,7 +345,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   const plan = useMemo(() => {
     if (!planning) return null;
     const need = tricksNeeded(setup.level);
-    return planText(setup.strain, setup.declarer === 'N' ? 'N' : 'S', need, sureWinners(setup.deal.N, setup.deal.S), losersBySuit(setup.deal.N, setup.deal.S));
+    return planText(setup.strain, declarer, need, sureWinners(setup.deal.N, setup.deal.S), losersBySuit(setup.deal.N, setup.deal.S));
   }, [planning, setup]);
   const turnTip = useMemo(() => (hints && myTurn && declarerTurn ? tipFor(st) : null), [hints, myTurn, declarerTurn, st]);
   // with hints on, one small tip shows above your hand (before trick one, the plan); X closes it
@@ -500,10 +500,10 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
 }
 
 /** the room kept for Undo at the right of the strip over your hand (its button is 44 across, 52 on a big screen) */
-const UNDO_SLOT = 52;
+export const UNDO_SLOT = 52;
 
 /** A small tip that floats above your hand. Close it for this turn, or turn hints off. */
-function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff?: () => void }) {
+export function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff?: () => void }) {
   const c = useTheme();
   const { short } = useLayout();
   // small by default: the first sentence, with More for the rest
@@ -535,7 +535,7 @@ function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff
 }
 
 /** One quiet line of the counts a declarer keeps in their head. */
-function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
+export function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
   const c = useTheme();
   const item = (label: string, v: string) => (
     <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>
@@ -557,7 +557,7 @@ function CountStrip({ count, column }: { count: LiveCount; column?: boolean }) {
  * Your side's goal in words, and the tricks as players keep them: yours on a card standing up, theirs on a card
  * lying sideways, each with its count.
  */
-function GoalBar({ us, them = 0, goal, beat, inline, strain }: { us: number; them?: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean; /** the contract's strain: trumps are named here, so the table keeps its room for the cards */ strain: Strain }) {
+export function GoalBar({ us, them = 0, goal, beat, inline, strain }: { us: number; them?: number; goal: number; beat: boolean; /** one short row, for the header of a short screen */ inline?: boolean; /** the contract's strain: trumps are named here, so the table keeps its room for the cards */ strain: Strain }) {
   const c = useTheme();
   const nt = strain === 'NT';
   // the trump suit, small, after what's left to do: "♠ trumps", or "No trumps"
@@ -598,15 +598,15 @@ function GoalBar({ us, them = 0, goal, beat, inline, strain }: { us: number; the
   );
 }
 
-/** Each seat's side's tricks, for the table: North and South share one count, East and West the other. */
-function withTricks(seats: Record<Seat, SeatInfo>, st: PlayState, declarer: Seat): Record<Seat, SeatInfo> {
+/** Each seat's side's tricks, for the table: North and South share one count, East and West the other. `you` marks your side's. */
+export function withTricks(seats: Record<Seat, SeatInfo>, st: PlayState, declarer: Seat, you: Seat = 'S'): Record<Seat, SeatInfo> {
   const declaring = sideOf(declarer);
   const forSide = (side: 'NS' | 'EW') => (side === declaring ? st.declarerTricks : st.defenderTricks);
-  return Object.fromEntries((Object.keys(seats) as Seat[]).map((s) => [s, { ...seats[s], tricks: forSide(sideOf(s)), ours: sideOf(s) === 'NS' }])) as Record<Seat, SeatInfo>;
+  return Object.fromEntries((Object.keys(seats) as Seat[]).map((s) => [s, { ...seats[s], tricks: forSide(sideOf(s)), ours: sideOf(s) === sideOf(you) }])) as Record<Seat, SeatInfo>;
 }
 
 /** Points for your side on a finished hand (negative when the other side scores). */
-function ourScore(setup: PlaySetup, declarerTricks: number): number {
+export function ourScore(setup: PlaySetup, declarerTricks: number): number {
   const defending = sideOf(setup.declarer ?? 'S') === 'EW';
   return (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, declarerTricks, setup.vul);
 }
