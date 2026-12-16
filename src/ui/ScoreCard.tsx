@@ -8,7 +8,7 @@ import { SUIT_TEXT } from './glyph';
  */
 import { ScrollView, Text, View } from 'react-native';
 import { font, lean, paper, size, useTheme } from './theme';
-import { isRed } from '../engine/cards';
+import { isRed, sideOf, type Seat } from '../engine/cards';
 import type { ScoreRow } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoDeal, type Vul } from '../engine/chicago';
 import { rubberPad, type PadEntry } from '../engine/rubber';
@@ -26,9 +26,12 @@ export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'
 const { rule: RULE, print: PRINT, pen: PEN, penRed: PEN_RED } = paper;
 const PAPER = paper;
 
-export function ScoreCard({ rows, maxRows = 6, chicago, rubber, total }: { rows: ScoreRow[]; maxRows?: number; chicago?: boolean; rubber?: boolean; total?: { we: number; they: number } }) {
+export function ScoreCard({ rows, maxRows = 6, chicago, rubber, total, you = 'S' }: { rows: ScoreRow[]; maxRows?: number; chicago?: boolean; rubber?: boolean; /** already from `you`'s side: We first */ total?: { we: number; they: number }; /** whose sheet it is: their side is We, and their own contracts read "by you" (South against the computer; any seat with friends) */ you?: Seat }) {
   const c = useTheme();
-  if (rubber) return <RubberSheet rows={rows} total={total} />;
+  if (rubber) return <RubberSheet rows={rows} total={total} you={you} />;
+  // rows keep North-South in `we`; the sheet puts the viewer's own side in the We column
+  const us = sideOf(you);
+  const mine = (r: ScoreRow) => (us === 'NS' ? [r.we, r.they] : [r.they, r.we]);
   const rowH = 44;
   const pending = chicago ? Array.from({ length: Math.max(0, CHICAGO_DEALS - rows.length) }, (_, j) => rows.length + j) : [];
   const numW = 28;
@@ -52,21 +55,22 @@ export function ScoreCard({ rows, maxRows = 6, chicago, rubber, total }: { rows:
           const red = !!k && k.strain !== 'NT' && isRed(k.strain);
           // honors and the rubber bonus are written on lines of their own, as on a paper pad
           const extras: { label: string; we: number; they: number }[] = [];
-          if (r.honors) extras.push({ label: t('score.honors'), we: r.honors.side === 'NS' ? r.honors.points : 0, they: r.honors.side === 'EW' ? r.honors.points : 0 });
-          if (r.bonus) { const ours = k?.declarer === 'N' || k?.declarer === 'S'; extras.push({ label: t('score.rubberBonus'), we: ours ? r.bonus : 0, they: ours ? 0 : r.bonus }); }
-          const we = r.we - extras.reduce((n, x) => n + x.we, 0);
-          const they = r.they - extras.reduce((n, x) => n + x.they, 0);
-          const pts = r.we - r.they;
+          if (r.honors) extras.push({ label: t('score.honors'), we: r.honors.side === us ? r.honors.points : 0, they: r.honors.side !== us ? r.honors.points : 0 });
+          if (r.bonus) { const ours = !!k && sideOf(k.declarer) === us; extras.push({ label: t('score.rubberBonus'), we: ours ? r.bonus : 0, they: ours ? 0 : r.bonus }); }
+          const [rw, rt] = mine(r);
+          const we = rw - extras.reduce((n, x) => n + x.we, 0);
+          const they = rt - extras.reduce((n, x) => n + x.they, 0);
+          const pts = rw - rt;
           return (
             <Fragment key={i}>
-            <View accessible accessibilityLabel={`${chicago ? i + 1 : r.board}. ${k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })} ${resultText(r.result)}` : t('bid.passedOut')}. ${signed(pts)}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: i ? 1 : 0, borderTopColor: RULE }}>
+            <View accessible accessibilityLabel={`${chicago ? i + 1 : r.board}. ${k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })} ${resultText(r.result)}` : t('bid.passedOut')}. ${signed(pts)}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: i ? 1 : 0, borderTopColor: RULE }}>
               <Text style={[printed, { width: numW, textAlign: 'center', letterSpacing: 0 }]}>{chicago ? i + 1 : r.board}</Text>
               <Text numberOfLines={1} style={[written, lean(i), { flex: 1 }]}>
                 {k ? (
                   <>
                     {k.level}
                     {k.strain === 'NT' ? strainText('NT') : <Text style={{ fontFamily: font.regular, fontSize: hand - 6, color: red ? PEN_RED : PEN }}>{SUIT_TEXT[k.strain]}</Text>}
-                    {k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} {k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer).charAt(0) })} {resultText(r.result)}
+                    {k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} {k.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer).charAt(0) })} {resultText(r.result)}
                   </>
                 ) : (
                   t('bid.passedOut')
@@ -113,8 +117,9 @@ export function ScoreCard({ rows, maxRows = 6, chicago, rubber, total }: { rows:
  * bid and made, with a rule drawn under each game. Above it, everything else, written upwards from the line:
  * overtricks, the double's bonus, slam bonuses, undertricks, honors and the rubber bonus.
  */
-function RubberSheet({ rows, total }: { rows: ScoreRow[]; total?: { we: number; they: number } }) {
+function RubberSheet({ rows, total, you }: { rows: ScoreRow[]; total?: { we: number; they: number }; you: Seat }) {
   const c = useTheme();
+  const us = sideOf(you);
   const pad = rubberPad(rows);
   const rowH = 34;
   const colW = 64;
@@ -131,19 +136,19 @@ function RubberSheet({ rows, total }: { rows: ScoreRow[]; total?: { we: number; 
       <>
         {k.level}
         {k.strain === 'NT' ? strainText('NT') : <Text style={{ color: isRed(k.strain) ? PEN_RED : PEN }}>{SUIT_TEXT[k.strain]}</Text>}
-        {k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} {k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer).charAt(0) })}
+        {k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} {k.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer).charAt(0) })}
       </>
     );
   };
   const contractLabel = (e: PadEntry) => {
     const k = rows[e.row]?.contract;
-    return k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })}` : '';
+    return k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })}` : '';
   };
   const line = (e: PadEntry, label: React.ReactNode, spoken: string, i: number, key: string) => (
-    <View key={key} accessible accessibilityLabel={`${spoken}: ${e.points} ${e.side === 'NS' ? t('score.we') : t('score.they')}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH }}>
+    <View key={key} accessible accessibilityLabel={`${spoken}: ${e.points} ${e.side === us ? t('score.we') : t('score.they')}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH }}>
       <Text numberOfLines={1} style={[note, { flex: 1, paddingLeft: 6 }]}>{label}</Text>
-      <View style={col()}>{e.side === 'NS' ? <Text style={[written, lean(i), { fontVariant: ['tabular-nums'] }]}>{e.points}</Text> : null}</View>
-      <View style={col(true)}>{e.side === 'EW' ? <Text style={[written, lean(i + 2), { fontVariant: ['tabular-nums'] }]}>{e.points}</Text> : null}</View>
+      <View style={col()}>{e.side === us ? <Text style={[written, lean(i), { fontVariant: ['tabular-nums'] }]}>{e.points}</Text> : null}</View>
+      <View style={col(true)}>{e.side !== us ? <Text style={[written, lean(i + 2), { fontVariant: ['tabular-nums'] }]}>{e.points}</Text> : null}</View>
     </View>
   );
   // an empty half still shows the two columns, so the pad keeps its shape

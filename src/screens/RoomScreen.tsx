@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUIT_TEXT } from '../ui/glyph';
 import { Text, View } from 'react-native';
 import { Screen } from '../ui/Screen';
-import { Btn, Card } from '../ui/kit';
+import { Btn, Card, Seg } from '../ui/kit';
 import { font, radius, size, useTheme, ThemeContext, type Palette } from '../ui/theme';
 import { GameTable } from '../ui/GameTable';
 import { TableHeader } from '../ui/TableHeader';
@@ -17,7 +17,7 @@ import { canText, copyText, shareOrCopy, textMessage } from '../ui/share';
 import { SITE } from '../site';
 import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
-import { applyCall, applyPlay, comeBack, controllerOf, dealTable, emptyTable, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, waitingOn, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
+import { applyCall, applyPlay, comeBack, controllerOf, dealTable, emptyTable, startTable, type RoomGame, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, waitingOn, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
 import { Debrief } from './Debrief';
 import { isRed, partnerOf, sideOf, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { t, seatName, strainText } from '../i18n';
@@ -28,6 +28,9 @@ import { Bidding } from './Bidding';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { cue } from '../ui/feedback';
 import { recordResult, useProgress } from '../progress';
+import { ResultScreen } from './PlayHand';
+import { CHICAGO_DEALS } from '../engine/chicago';
+import { dealsPlayed, type Session } from '../engine/scorePad';
 
 const SEAT_ORDER: Seat[] = ['S', 'W', 'N', 'E'];
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -236,7 +239,14 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     if (mySeat) update((x) => recordResult(x, made === ours ? 'won' : 'lost'));
   }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const start = () => commit(dealTable(tableRef.current, assignSeats(tableRef.current.seats, people)));
+  // the game the host picked against the computer is the one offered here too
+  const scoring: RoomGame = p.game === 'rubber' ? 'rubber' : 'chicago';
+  const start = () => {
+    const tb = tableRef.current;
+    const seatsNow = assignSeats(tb.seats, people);
+    // the first deal opens a score sheet for the chosen game; after that the sheet carries on (and starts again when a round or rubber is over)
+    commit(tb.phase === 'lobby' && !tb.score ? startTable(tb, seatsNow, scoring) : dealTable(tb, seatsNow));
+  };
 
   // the stages of the game
   const stage = (): React.ReactNode => {
@@ -342,9 +352,21 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
           })}
         </Card>
         {host ? (
-          <View style={{ marginTop: 20 }}>
-            <Btn title={t(friendsIn >= expect ? 'room.play' : 'room.playNow')} disabled={status !== 'live'} onPress={start} />
-          </View>
+          <>
+            {/* how the table keeps score: Chicago's four deals, or a rubber to two games */}
+            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: 22, marginBottom: 10, marginHorizontal: 4 }}>{t('game.label')}</Text>
+            <Seg<RoomGame>
+              options={[
+                { label: t('game.chicago'), value: 'chicago' },
+                { label: t('game.rubber'), value: 'rubber' },
+              ]}
+              value={scoring}
+              onChange={(g) => update((x) => ({ ...x, game: g }))}
+            />
+            <View style={{ marginTop: 20 }}>
+              <Btn title={t(friendsIn >= expect ? 'room.play' : 'room.playNow')} disabled={status !== 'live'} onPress={start} />
+            </View>
+          </>
         ) : null}
       </Screen>
     );
@@ -375,7 +397,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   const ns = sideOf(declarer) === 'NS' ? st.declarerTricks : st.defenderTricks;
   const ew = sideOf(declarer) === 'NS' ? st.defenderTricks : st.declarerTricks;
   return (
-    <RoomTable setup={setup} by={nameOf(declarer)} code={code} tricks={p.showScore ? `${t('side.NS')} ${ns}  ·  ${t('side.EW')} ${ew}` : undefined} onExit={onExit}>
+    <View style={{ flex: 1 }}>
+    <RoomTable setup={setup} by={nameOf(declarer)} code={code} game={table.score ? gameChip(table.score, viewer, done) : undefined} tricks={p.showScore ? `${t('side.NS')} ${ns}  ·  ${t('side.EW')} ${ew}` : undefined} onExit={onExit}>
       <GameTable
         vignette
         trump={setup.strain}
@@ -410,7 +433,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
           {prompt(true)}
         </View>
       ) : null}
-      {done ? (
+      {done && !table.score ? (
         <RoomResult
           setup={setup}
           declarer={declarer}
@@ -423,12 +446,28 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
           onReview={() => setReview({ hand: table.hand, setup, final: st })}
         />
       ) : null}
+    </RoomTable>
+      {done && table.score && !pause ? (
+        // the same end-of-hand screen as against the computer: what the hand was worth, why, and the score sheet, from your side
+        <ResultScreen
+          setup={setup}
+          final={st}
+          session={table.score}
+          you={viewer}
+          nameOf={(s) => seats?.[s]?.name ?? seatName(s)}
+          onNew={host ? start : undefined}
+          waiting={t('room.waitDeal')}
+          onDebrief={() => setReview({ hand: table.hand, setup, final: st })}
+          onExit={onExit}
+          exitTitle={t('room.leave')}
+        />
+      ) : null}
       {review && review.hand === table.hand ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 200 }}>
           <Debrief setup={review.setup} final={review.final} decisions={[]} reviews={[]} you={viewer} onBack={() => setReview(null)} />
         </View>
       ) : null}
-    </RoomTable>
+    </View>
   );
   };
 
@@ -489,9 +528,20 @@ function RoomResult({ setup, declarer, by, tricks, ours, showScore, host, onDeal
   );
 }
 
-function RoomTable({ setup, by, code, tricks, onExit, children }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2 }; by: string; code: string; tricks?: string; onExit: () => void; children: React.ReactNode }) {
+/** Where the game stands, for the table's header: Chicago's deal of four, or the games each side has won in the rubber. */
+function gameChip(s: Session, viewer: Seat, handOver: boolean): string {
+  if (s.mode === 'rubber') {
+    const g = s.games ?? { NS: 0, EW: 0 };
+    const mine = sideOf(viewer) === 'NS';
+    return t('rubber.games', { we: mine ? g.NS : g.EW, they: mine ? g.EW : g.NS });
+  }
+  // the deal being played goes on the sheet with its last card, so a finished hand is already counted
+  return t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, Math.max(1, dealsPlayed(s) + (handOver ? 0 : 1))), of: CHICAGO_DEALS });
+}
+
+function RoomTable({ setup, by, code, game, tricks, onExit, children }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2 }; by: string; code: string; game?: string; tricks?: string; onExit: () => void; children: React.ReactNode }) {
   const c = useTheme();
-  const header = (column: boolean) => <TableHeader column={column} level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel={t('room.leave')} chips={[{ text: t('room.table', { code }) }, ...(tricks ? [{ text: tricks }] : [])]} />;
+  const header = (column: boolean) => <TableHeader column={column} level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel={t('room.leave')} chips={[{ text: t('room.table', { code }) }, ...(game ? [{ text: game }] : []), ...(tricks ? [{ text: tricks }] : [])]} />;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <TableFrame side={header(true)} details={header(false)}>
