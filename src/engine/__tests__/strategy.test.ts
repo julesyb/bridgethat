@@ -82,14 +82,14 @@ describe('opening leads read the auction', () => {
     const a = A('N', '1D', '1H', '1NT', 'P', '3NT', 'P', 'P', 'P');
     const shown = suitsShown(a);
     expect(shown.E).toContain('H');
-    const st = newPlay(deal, 'NT', 'S', shown);
+    const st = newPlay(deal, 'NT', 'S', { shown });
     expect(st.turn).toBe('W');
     expect(botCard(st).suit).toBe('H');
     // without the auction, the longest suit
     expect(botCard(newPlay(deal, 'NT', 'S')).suit).toBe('C');
   });
   it("against a suit, partner's suit beats a passive lead", () => {
-    const st = newPlay(deal, 'D', 'S', { E: ['H'], N: ['D'], S: ['D'] });
+    const st = newPlay(deal, 'D', 'S', { shown: { E: ['H'], N: ['D'], S: ['D'] } });
     expect(botCard(st).suit).toBe('H');
   });
 });

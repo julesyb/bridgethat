@@ -101,7 +101,7 @@ The same function powers the after-hand bidding review (`reviewAuction`), so the
 - **Leads** (`leads.ts`): top of a sequence, broken and interior sequences, ace from AK, top of a doubleton, fourth best from an honour, top/second from small cards, never underlead an ace against a suit.
 - **Opening lead choice** (`play.ts:316`): vs notrump, longest suit; vs a suit, a scored choice (AK +10, touching honours +8, low singleton +6, penalties for leading away from A, K, Q or from Qx), with a passive trump lead when everything is unattractive.
 - **Defence** (`play.ts:125`): second hand low but cover an honour, third hand high, attitude signals (high spot with Q or better), return partner's suit, hold up the ace once against dummy's long suit in notrump, avoid giving a ruff-sluff.
-- **Declarer robot**: draw trumps unless ruffs are needed, then cash masters, then lead the longest suit.
+- **Declarer robot**: in a suit, ruff into dummy's void first when ruffs are needed, then draw trumps, cash masters, and lead the longest suit. In notrump it counts its sure tricks against the contract: if they make it, it cashes them; if not, it sets up its longest suit first (low toward the honours, or the top of a sequence), and it holds up a lone stopper by the Rule of 7.
 - **Difficulty**: Easy plays a random legal card 30% of the time; Medium is the rules above; Hard switches to sampled double-dummy (8 layouts) at 7 cards; Expert at 8 cards with 10 layouts. None of them look at hidden cards.
 
 ---
@@ -136,7 +136,7 @@ All fixed on this branch, with tests at the end of `src/engine/__tests__/auditFi
 
 ### 4.3 Strategy gaps (the logic is sound but conservative or missing)
 
-All but the declarer robot are addressed on this branch; see section 7.
+All are addressed on this branch; see sections 7 and 8.
 
 - **Takeout doubles need a singleton or void** in their suit (`bidding.ts:211`). The textbook 13-count `AQ84 KJ63 72 K94` over 1D passes. Most teaching allows a doubleton; the app's own rules doc only says "shortness".
 - **Overcalls need a "good" suit.** `KJ8754` with 10 HCP passes over 1H; `AJ852` with 11 HCP passes over 1C. Both are normal overcalls for most club players.
@@ -195,6 +195,30 @@ Each has tests in `src/engine/__tests__/strategy.test.ts`.
 - **Cuebid raise of an overcall**: with three-card support, 10+ HCP and 11+ support points, advancer cuebids their suit. It is read as 10+ with three trumps; the overcaller signs off with a minimum and bids game with extras.
 - **Opening leads**: the play state now carries the suits each player showed (`suitsShown`, from the same reading the robots use). Against notrump the robot leads partner's suit; against a suit, partner's suit scores above everything but AK. Suits declarer's side bid are marked down.
 - **Loser count in the plan**: counted in the hand with more trumps, and a side suit where the other hand is shorter and holds a trump loses only as many rounds as that hand can follow. The plan text says so.
-- **Not changed**: the declarer robot's card play, and no Jordan 2NT or weak-two feature ask.
+- **Declarer robot**: see section 8.
+- **Not changed**: no Jordan 2NT or weak-two feature ask.
 
 Sweep after these changes (same 300 deals): 158 of 201 contracts make (was 157 of 200), 5 missed games (unchanged), 20 failed games of 99 (was 21 of 100). The changes act mostly in competitive auctions, which this sample has few of. One pattern the sweep still shows: after 2D P 2H P 3D, responder with six hearts prefers the diamond fit over its own major.
+
+## 8. Declarer robot
+
+The robot declarer now knows the contract's level (`newPlay(deal, strain, declarer, { shown, level })`) and plans from what a declarer can see: its own hand and dummy.
+
+- **Sure tricks** (`topTricks`, `sureTricks`): per suit, the cards with no unplayed higher card outside our two hands, capped by the longer holding.
+- **Notrump, short of tricks**: instead of cashing every master at once, it picks its longest combined suit that isn't all winners (five cards or more) and sets it up: low toward the hand with the honours, or the top of a touching sequence to knock out the stopper. Once the sure tricks make the contract, it cashes.
+- **Hold-up**: with a single stopper in the suit the defenders lead, it ducks 7 minus our combined length times, unless the contract is already safe.
+- **Ruffing first**: when the short-trump hand has ruffs to take, it leads a loser into dummy's void before drawing trumps.
+
+Measured on 2000 deals (seed 777, contract from `chooseContract`, robots in every seat):
+
+| | Before | After |
+|---|---|---|
+| Contracts made | 1180 | 1195 |
+| Notrump made (of 438) | 183 | 196 |
+| Suit made (of 1562) | 997 | 999 |
+| Average declarer tricks | 8.197 | 8.209 |
+
+Against double dummy (120 deals, seed 2024, the 64 the solver finished): makeable contracts made went from 32 to 33 of 40.
+
+Tried and dropped because they lost tricks in the sweep: third-hand finesses (AQ over a low lead), leading toward a singleton as well as a void for a ruff, and unblocking honours from the short hand. The finesse in particular needs a proper plan (which finesse, from which hand, with entries) to beat simply cashing; left for later.
+

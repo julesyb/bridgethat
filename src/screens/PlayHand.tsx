@@ -245,7 +245,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   /** the opponents won the auction: you and partner defend */
   const defending = sideOf(declarer) === 'EW';
   const dummy = partnerOf(declarer);
-  const [st, setSt] = useState<PlayState>(() => initialPlay ?? newPlay(setup.deal, setup.strain, declarer, setup.auction ? suitsShown(setup.auction, p.system ?? 'standard') : undefined));
+  const [st, setSt] = useState<PlayState>(() => initialPlay ?? newPlay(setup.deal, setup.strain, declarer, { level: setup.level, ...(setup.auction ? { shown: suitsShown(setup.auction, p.system ?? 'standard') } : {}) }));
   const [phase, setPhase] = useState<'play' | 'ending' | 'done' | 'debrief'>('play');
   // a hand picked up again has had its plan already
   const [planSeen, setPlanSeen] = useState(!!initialPlay);

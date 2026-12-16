@@ -142,7 +142,7 @@ export function finishAuction(t: Table): Table | null {
   const s = setupFromAuction(t.fresh, t.auction);
   // all four passed: at Chicago the same dealer deals again, at rubber the deal moves on (the sheet knows which)
   if (!s) return dealTable({ ...t, ...(t.score ? { score: addPassedOut(t.score, t.fresh.board) } : {}) }, t.seats);
-  return bump(t, { phase: 'play', setup: s, play: newPlay(s.deal, s.strain, s.declarer ?? 'S', s.auction ? suitsShown(s.auction, t.system ?? 'standard') : undefined) });
+  return bump(t, { phase: 'play', setup: s, play: newPlay(s.deal, s.strain, s.declarer ?? 'S', { level: s.level, ...(s.auction ? { shown: suitsShown(s.auction, t.system ?? 'standard') } : {}) }) });
 }
 
 /** The robot's call or card when an empty seat is to act; null otherwise. */
