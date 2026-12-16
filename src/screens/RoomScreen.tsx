@@ -6,6 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUIT_TEXT } from '../ui/glyph';
 import { Text, View } from 'react-native';
+import { FadeIn } from '../ui/motion';
+import { useLayout } from '../ui/layout';
+import { GameControls } from '../ui/GameControls';
 import { Screen } from '../ui/Screen';
 import { Btn, Card, Seg } from '../ui/kit';
 import { font, radius, size, useTheme, ThemeContext, type Palette } from '../ui/theme';
@@ -17,9 +20,13 @@ import { canText, copyText, shareOrCopy, textMessage } from '../ui/share';
 import { SITE } from '../site';
 import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
-import { applyCall, applyPlay, comeBack, controllerOf, dealTable, emptyTable, startTable, type RoomGame, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, waitingOn, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
-import { Debrief } from './Debrief';
-import { isRed, partnerOf, sideOf, type Card as C, type Seat, type Strain } from '../engine/cards';
+import { applyCall, applyClaim, applyPlay, comeBack, controllerOf, dealTable, emptyTable, startTable, type RoomGame, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, waitingOn, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
+import { Debrief, type Review } from './Debrief';
+import type { PointsFor } from './ScoreStory';
+import { isRed, losersBySuit, partnerOf, sideOf, sureWinners, tricksNeeded, type Card as C, type Seat, type Strain } from '../engine/cards';
+import { canClaimAll, liveCount, planText, tipFor, type Decision } from '../engine/coach';
+import { asSouth } from '../engine/review';
+import { vulOf } from '../engine/setup';
 import { t, seatName, strainText } from '../i18n';
 import { auctionOver, contractOf, type Call } from '../engine/auction';
 import { legalCards, isOver, type PlayState } from '../engine/play';
@@ -27,10 +34,10 @@ import { duplicateScore } from '../engine/scoring';
 import { Bidding } from './Bidding';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { cue } from '../ui/feedback';
-import { recordResult, useProgress } from '../progress';
-import { ResultScreen } from './PlayHand';
+import { addXp, recordResult, today, useProgress } from '../progress';
+import { CountStrip, GoalBar, ResultScreen, TipBubble, UNDO_SLOT, ourScore, withTricks } from './PlayHand';
 import { CHICAGO_DEALS } from '../engine/chicago';
-import { dealsPlayed, type Session } from '../engine/scorePad';
+import { bestPoints, dealsPlayed, type Session } from '../engine/scorePad';
 
 const SEAT_ORDER: Seat[] = ['S', 'W', 'N', 'E'];
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -60,6 +67,9 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     exit();
   };
   const [note, setNote] = useState('');
+  // once the game is on, leaving is asked first: a guest hands their seat to the computer, the host ends the table
+  const [leaving, setLeaving] = useState(false);
+  const askLeave = () => (tableRef.current.phase === 'lobby' ? onExit() : setLeaving(true));
 
   const send = (m: RoomMessage) => room.current?.send(m);
   // the host applies a change, then sends the whole table to everyone
@@ -93,6 +103,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
         else if (host && m.t === 'replace') commit(replaceWithRobot(tableRef.current, m.id, m.from));
         else if (host && m.t === 'back') commit(comeBack(tableRef.current, m.from));
         else if (host && m.t === 'leave') commit(stepOut(tableRef.current, m.from));
+        else if (host && m.t === 'claim') commit(applyClaim(tableRef.current, m.from));
       },
     });
     return () => {
@@ -236,8 +247,34 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     const made = st.declarerTricks >= setup.level + 6;
     const ours = sideOf(viewer) === sideOf(setup.declarer ?? 'S');
     cue(made === ours ? 'complete' : 'wrong', p);
-    if (mySeat) update((x) => recordResult(x, made === ours ? 'won' : 'lost'));
+    if (!mySeat) return;
+    const won = made === ours;
+    // as against the computer: the result, XP, and the hand kept to study later (turned so you sit South, as every logged hand is)
+    const kept = asSouth(setup, mySeat);
+    update((x) =>
+      addXp(
+        {
+          ...x,
+          record: recordResult(x, won ? 'won' : 'lost').record,
+          hands: { played: x.hands.played + 1, made: x.hands.made + (made && ours ? 1 : 0) },
+          handLog: [...(x.handLog ?? []), { date: today(), setup: kept, cards: st.tricks.flatMap((tr) => tr.cards.map((pc) => pc.card)), score: ourScore(kept, st.declarerTricks) }].slice(-30),
+        },
+        won ? 20 : 8,
+      ),
+    );
   }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // for Review this hand: the cards you chose (studied by the coach), and the score sheet as it stood before this
+  // hand, so best play is scored the way the sheet scores it
+  const handKey = `${table.epoch}-${table.hand}`;
+  const study = useRef<{ key: string; decisions: Decision[]; reviews: Review[] }>({ key: '', decisions: [], reviews: [] });
+  if (study.current.key !== handKey) study.current = { key: handKey, decisions: [], reviews: [] };
+  const sheetBefore = useRef<{ key: string; score?: Session }>({ key: '' });
+  if (st && !isOver(st)) sheetBefore.current = { key: handKey, score: table.score };
+  // the coach's plan and tips, closed for a hand or a turn
+  const [planSeen, setPlanSeen] = useState('');
+  const [tipClosedAt, setTipClosedAt] = useState('');
+  const { short: upTop } = useLayout();
 
   // the game the host picked against the computer is the one offered here too
   const scoring: RoomGame = p.game === 'rubber' ? 'rubber' : 'chicago';
@@ -274,7 +311,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
         auction={table.auction}
         seat={viewer}
         onCall={mySeat ? call : undefined}
-        onExit={onExit}
+        onExit={askLeave}
         exitLabel={t('room.leave')}
         waiting={over ? t(contractOf(table.auction) ? 'room.playBegins' : 'room.nextBoard') : undefined}
         notice={notice}
@@ -385,8 +422,12 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   const tap = (seat: Seat, card: C) => {
     if (!myTurn || seat !== st.turn) return;
     cue('card', p);
+    // every card you choose is studied in Review this hand, as against the computer
+    study.current.decisions.push({ before: st, card });
     if (host) commit(applyPlay(tableRef.current, seat, card, me.id));
     else send({ t: 'play', seat, card, from: me.id });
+    // a hint is for one turn: the bulb goes off once you've played
+    if (p.tips) update((x) => ({ ...x, tips: false }));
   };
   const dummyDown = st.tricks.length > 0 || st.trick.length > 0;
   // every seat says where it is and who is in it: West · Amy, North · Computer, You
@@ -396,59 +437,145 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   // dummy, you play both), and dummy for everyone once the opening lead is made
   const yours = SEAT_ORDER.filter((s) => s === mySeat || (controls(s) && (s !== dummy || dummyDown)));
   const faceUp: Seat[] = [...new Set([...yours, ...(dummyDown ? [dummy] : [])])];
-  const ns = sideOf(declarer) === 'NS' ? st.declarerTricks : st.defenderTricks;
-  const ew = sideOf(declarer) === 'NS' ? st.defenderTricks : st.declarerTricks;
+
+  // your side's goal and tricks, whichever seat you sit in
+  const defending = sideOf(viewer) !== sideOf(declarer);
+  const need = tricksNeeded(setup.level);
+  const us = defending ? st.defenderTricks : st.declarerTricks;
+  const them = defending ? st.declarerTricks : st.defenderTricks;
+  const goal = defending ? 14 - need : need;
+  // the coach (the bulb) helps whoever plays declarer's cards: the plan before trick one, a tip each turn, the trump count
+  const hints = p.tips;
+  const forDeclarer = controls(declarer);
+  const played = st.tricks.length * 4 + st.trick.length;
+  const declarerTurn = myTurn && sideOf(st.turn) === sideOf(declarer);
+  const plan = hints && forDeclarer && dummyDown && st.tricks.length === 0 && planSeen !== handKey ? planText(setup.strain, declarer, need, sureWinners(setup.deal[declarer], setup.deal[dummy]), losersBySuit(setup.deal[declarer], setup.deal[dummy])) : null;
+  const turnTip = hints && declarerTurn ? tipFor(st) : null;
+  const tip = plan ?? turnTip;
+  const tipShown = plan ? true : !!turnTip && tipClosedAt !== `${handKey}-${played}`;
+  const tipEl = tipShown ? <TipBubble key={plan ? 'plan' : played} text={tip!} onClose={() => (plan ? setPlanSeen(handKey) : setTipClosedAt(`${handKey}-${played}`))} /> : null;
+  // declarer claims the rest once every card left is a sure winner; the host checks it before anything happens
+  const claim = () => (host ? commit(applyClaim(tableRef.current, me.id)) : send({ t: 'claim', from: me.id }));
+  const claimEl = declarerTurn && canClaimAll(st) ? <Btn title={t('play.claim')} kind="ghost" small onPress={claim} style={{ backgroundColor: '#FFFFFF' }} /> : null;
+
+  // the running total from your side, when you keep count
+  const score = table.score;
+  const mineNS = sideOf(viewer) === 'NS';
+  const header = (column: boolean) => (
+    <TableHeader
+      column={column}
+      level={setup.level}
+      strain={setup.strain}
+      doubled={setup.doubled ?? 0}
+      by={nameOf(declarer)}
+      onExit={askLeave}
+      exitLabel={t('room.leave')}
+      chips={[
+        { text: t('room.table', { code }) },
+        ...(score ? [{ text: gameChip(score, viewer, done) }] : []),
+        ...(p.showScore && score?.hands ? [{ text: t('score.totalLine', { we: mineNS ? score.we : score.they, they: mineNS ? score.they : score.we }) }] : []),
+      ]}
+      right={<GameControls />}
+      inline={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+          {upTop && tipEl ? <View style={{ flexShrink: 1 }}>{tipEl}</View> : <GoalBar inline us={us} them={them} goal={goal} beat={defending} strain={setup.strain} />}
+          {upTop ? claimEl : null}
+        </View>
+      }
+      below={
+        <View style={{ gap: 8, alignSelf: 'stretch' }}>
+          <GoalBar us={us} them={them} goal={goal} beat={defending} strain={setup.strain} />
+          {hints && forDeclarer ? <CountStrip count={liveCount(st, setup.level)} column={column} /> : null}
+          {upTop && (tipEl || claimEl) ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              {tipEl}
+              {claimEl}
+            </View>
+          ) : null}
+        </View>
+      }
+    />
+  );
+
+  // Review this hand scores best play on the sheet as it stood before the hand, from your side
+  const before = sheetBefore.current.key === handKey ? sheetBefore.current.score : undefined;
+  const fresh = table.fresh;
+  const pointsFor: PointsFor | undefined =
+    before && fresh
+      ? (tricks, alt) => {
+          const sign = mineNS ? 1 : -1;
+          const full = { ...setup, deal: fresh.deal };
+          if (!alt) return sign * bestPoints(before, fresh.board, full, tricks);
+          const by = alt.declarer ?? declarer;
+          const vul = ['Both', sideOf(by)].includes(vulOf(fresh));
+          return sign * bestPoints(before, fresh.board, { ...full, level: alt.level ?? setup.level, strain: alt.strain ?? setup.strain, declarer: by, vul, doubled: alt.doubled ?? 0 }, tricks);
+        }
+      : undefined;
+
   return (
     <View style={{ flex: 1 }}>
-    <RoomTable setup={setup} by={nameOf(declarer)} code={code} game={table.score ? gameChip(table.score, viewer, done) : undefined} tricks={p.showScore ? `${t('side.NS')} ${ns}  ·  ${t('side.EW')} ${ew}` : undefined} onExit={onExit}>
-      <GameTable
-        vignette
-        trump={setup.strain}
-        showTrump
-        {...tableProps({
-          st,
-          viewer,
-          faceUp,
-          seats: seatInfo(nameOf, avatarOf),
-          trick: showTrick,
-          winner: lastWinner,
-          turn: !done && !pause ? st.turn : null,
-          active: myTurn ? st.turn : null,
-          legal,
-          onPlay: tap,
-        })}
-        center={
-          <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, textAlign: 'center' }}>
-            {done ? '' : pause ? t('room.wonTrick', { name: nameOf(lastWinner ?? 'S') }) : myTurn ? (st.turn !== viewer ? t('room.yourTurnDummy') : t('bid.yourTurn')) : t('room.toPlay', { name: nameOf(st.turn) })}
-          </Text>
-        }
-      />
-      {notice ? (
-        <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' }}>
-          <View style={{ backgroundColor: c.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14, maxWidth: 360 }}>
-            <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{notice}</Text>
-          </View>
-        </View>
-      ) : null}
-      {!done && prompt(true) ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', top: notice ? 48 : 8, left: 12, right: 12, alignItems: 'center', zIndex: 50 }}>
-          {prompt(true)}
-        </View>
-      ) : null}
-      {done && !table.score ? (
-        <RoomResult
-          setup={setup}
-          declarer={declarer}
-          by={nameOf(declarer)}
-          tricks={st.declarerTricks}
-          ours={sideOf(viewer) === sideOf(declarer)}
-          showScore={p.showScore}
-          host={host}
-          onDeal={start}
-          onReview={() => setReview({ hand: table.hand, setup, final: st })}
-        />
-      ) : null}
-    </RoomTable>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        <TableFrame side={header(true)} details={header(false)}>
+          <GameTable
+            vignette
+            trump={setup.strain}
+            {...tableProps({
+              st,
+              viewer,
+              faceUp,
+              // each seat carries its side's tricks, beside the pair that won them, as against the computer
+              seats: withTricks(seatInfo(nameOf, avatarOf), st, declarer, viewer),
+              trick: showTrick,
+              winner: lastWinner,
+              turn: !done && !pause ? st.turn : null,
+              active: myTurn ? st.turn : null,
+              legal,
+              onPlay: tap,
+            })}
+            bottomInset={8}
+            keepAbove
+            initials
+            aboveHand={
+              !upTop && (tipEl || claimEl) ? (
+                <View style={{ width: '100%', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 8 }} pointerEvents="box-none">
+                  {tipEl ? <View style={{ flex: 1, minWidth: 0, maxWidth: 440 + UNDO_SLOT }}>{tipEl}</View> : null}
+                  {claimEl}
+                </View>
+              ) : null
+            }
+            center={
+              <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, textAlign: 'center' }}>
+                {done ? '' : pause ? t('room.wonTrick', { name: nameOf(lastWinner ?? 'S') }) : myTurn ? (st.turn !== viewer ? t('room.yourTurnDummy') : t('bid.yourTurn')) : t('room.toPlay', { name: nameOf(st.turn) })}
+              </Text>
+            }
+          />
+          {notice ? (
+            <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' }}>
+              <View style={{ backgroundColor: c.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14, maxWidth: 360 }}>
+                <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.ink, textAlign: 'center' }}>{notice}</Text>
+              </View>
+            </View>
+          ) : null}
+          {!done && prompt(true) ? (
+            <View pointerEvents="box-none" style={{ position: 'absolute', top: notice ? 48 : 8, left: 12, right: 12, alignItems: 'center', zIndex: 50 }}>
+              {prompt(true)}
+            </View>
+          ) : null}
+          {done && !table.score ? (
+            <RoomResult
+              setup={setup}
+              declarer={declarer}
+              by={nameOf(declarer)}
+              tricks={st.declarerTricks}
+              ours={sideOf(viewer) === sideOf(declarer)}
+              showScore={p.showScore}
+              host={host}
+              onDeal={start}
+              onReview={() => setReview({ hand: table.hand, setup, final: st })}
+            />
+          ) : null}
+        </TableFrame>
+      </View>
       {done && table.score && !pause ? (
         // the same end-of-hand screen as against the computer: what the hand was worth, why, and the score sheet, from your side
         <ResultScreen
@@ -460,13 +587,13 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
           onNew={host ? start : undefined}
           waiting={t('room.waitDeal')}
           onDebrief={() => setReview({ hand: table.hand, setup, final: st })}
-          onExit={onExit}
+          onExit={askLeave}
           exitTitle={t('room.leave')}
         />
       ) : null}
       {review && review.hand === table.hand ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 200 }}>
-          <Debrief setup={review.setup} final={review.final} decisions={[]} reviews={[]} you={viewer} onBack={() => setReview(null)} />
+          <Debrief setup={review.setup} final={review.final} decisions={study.current.decisions} reviews={study.current.reviews} pointsFor={pointsFor} you={viewer} onBack={() => setReview(null)} />
         </View>
       ) : null}
     </View>
@@ -475,7 +602,10 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
 
   return (
     <ThemeContext.Provider value={c}>
-      <View style={{ flex: 1, backgroundColor: c.bg }}>{stage()}</View>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        {stage()}
+        {leaving ? <LeaveTable host={host} onLeave={onExit} onStay={() => setLeaving(false)} /> : null}
+      </View>
     </ThemeContext.Provider>
   );
 }
@@ -541,14 +671,17 @@ function gameChip(s: Session, viewer: Seat, handOver: boolean): string {
   return t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, Math.max(1, dealsPlayed(s) + (handOver ? 0 : 1))), of: CHICAGO_DEALS });
 }
 
-function RoomTable({ setup, by, code, game, tricks, onExit, children }: { setup: { level: number; strain: Strain; doubled?: 0 | 1 | 2 }; by: string; code: string; game?: string; tricks?: string; onExit: () => void; children: React.ReactNode }) {
+/** Asked before leaving a table that is under way. */
+function LeaveTable({ host, onLeave, onStay }: { host: boolean; onLeave: () => void; onStay: () => void }) {
   const c = useTheme();
-  const header = (column: boolean) => <TableHeader column={column} level={setup.level} strain={setup.strain} doubled={setup.doubled ?? 0} by={by} onExit={onExit} exitLabel={t('room.leave')} chips={[{ text: t('room.table', { code }) }, ...(game ? [{ text: game }] : []), ...(tricks ? [{ text: tricks }] : [])]} />;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <TableFrame side={header(true)} details={header(false)}>
-        {children}
-      </TableFrame>
-    </View>
+    <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 300 }}>
+      <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
+        <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('room.leaveTitle')}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4, marginBottom: 8 }}>{t(host ? 'room.leaveHost' : 'room.leaveGuest')}</Text>
+        <Btn title={t('room.leave')} onPress={onLeave} />
+        <Btn title={t('play.keepPlaying')} kind="ghost" onPress={onStay} />
+      </View>
+    </FadeIn>
   );
 }

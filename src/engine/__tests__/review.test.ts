@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dealHands, makeRng } from '../cards';
+import { dealHands, makeRng, sideOf } from '../cards';
 import { auctionOver, robotCall, toCall, type Auction } from '../auction';
 import { freshDeal, setupFromAuction } from '../setup';
 import { botCard, isOver, newPlay, playCard, type PlayState } from '../play';
@@ -97,5 +97,43 @@ describe('defender reviews', () => {
     const r: DecisionReview = { trickIndex: 3, seat: 'S', card: card('S2'), bestTotal: 10, afterTotal: 9 };
     expect(tricksCost(r)).toBe(1);
     expect(explainReview(r, 10)).toContain('cost a trick');
+  });
+});
+
+describe('hands played from any seat', () => {
+  it('turns a hand so the player sits South, and it replays the same', async () => {
+    const { asSouth } = await import('../review');
+    const { seatAt } = await import('../auction');
+    for (let seed = 1; seed < 20; seed++) {
+      const f = { ...freshDeal(1), deal: dealHands(makeRng(seed)) };
+      let a: Auction = { dealer: 'E', calls: [] };
+      while (!auctionOver(a)) a = { ...a, calls: [...a.calls, robotCall(f.deal[toCall(a)], a)] };
+      const setup = setupFromAuction(f, a);
+      if (!setup) continue;
+      let st = newPlay(setup.deal, setup.strain, setup.declarer!);
+      while (!isOver(st)) st = playCard(st, botCard(st));
+      const cards = st.tricks.flatMap((tr) => tr.cards.map((pc) => pc.card));
+      for (const you of ['W', 'N', 'E'] as const) {
+        const turned = asSouth(setup, you);
+        expect(turned.deal.S).toEqual(setup.deal[you]);
+        expect(turned.vul).toBe(setup.vul);
+        // the player's own calls are South's now
+        const mine = a.calls.filter((_, i) => seatAt(a, i) === you);
+        expect(turned.auction!.calls.filter((_, i) => seatAt(turned.auction!, i) === 'S')).toEqual(mine);
+        // your side declares in the turned hand exactly when it did at the table
+        expect(sideOf(turned.declarer!) === 'NS').toBe(sideOf(setup.declarer!) === sideOf(you));
+        const back = replayHand({ date: '2026-12-16', setup: turned, cards, score: 0 });
+        expect(back.final.declarerTricks).toBe(st.declarerTricks);
+      }
+      expect(asSouth(setup, 'S')).toBe(setup);
+    }
+  });
+
+  it('counts trumps out from declarer\'s two hands when East-West declare', async () => {
+    const { liveCount } = await import('../coach');
+    const deal = dealHands(makeRng(3));
+    const st = newPlay(deal, 'S', 'E');
+    const theirs = [...deal.N, ...deal.S].filter((c) => c.suit === 'S').length;
+    expect(liveCount(st, 4).trumpsOut).toBe(theirs);
   });
 });

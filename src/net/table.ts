@@ -4,7 +4,8 @@
  * runs the robots for empty seats, and sends the whole Table to everyone after each change.
  */
 import { auctionOver, legalCalls, robotCall, toCall, type Auction, type Call } from '../engine/auction';
-import { partnerOf, sameCard, type Card, type Seat } from '../engine/cards';
+import { partnerOf, sameCard, sideOf, type Card, type Seat } from '../engine/cards';
+import { canClaimAll, playOutClaim } from '../engine/coach';
 import { isOver, legalCards, newPlay, playCard, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
 import type { BiddingSystem } from '../engine/bidding';
@@ -119,6 +120,19 @@ export function applyPlay(t: Table, seat: Seat, card: Card, from: string): Table
   const play = playCard(t.play, card);
   // the last card of the hand: the host writes it on the score sheet, once, for everyone
   const score = t.score && isOver(play) && t.setup && t.fresh ? addPlayed(t.score, t.fresh.board, { ...t.setup, deal: t.fresh.deal }, play.declarerTricks) : t.score;
+  return bump(t, { slow: null, play, ...(score ? { score } : {}) });
+}
+
+/**
+ * Declarer (or whoever plays declarer's cards) claims the rest. The host only lets it through when every card
+ * declarer's side holds is a sure winner, then plays the hand out and writes it on the score sheet like a last card.
+ */
+export function applyClaim(t: Table, from: string): Table | null {
+  if (t.phase !== 'play' || !t.play || isOver(t.play)) return null;
+  const seat = seatToAct(t);
+  if (!seat || controllerOf(t, seat) !== from || sideOf(seat) !== sideOf(t.play.declarer) || !canClaimAll(t.play)) return null;
+  const play = playOutClaim(t.play);
+  const score = t.score && t.setup && t.fresh ? addPlayed(t.score, t.fresh.board, { ...t.setup, deal: t.fresh.deal }, play.declarerTricks) : t.score;
   return bump(t, { slow: null, play, ...(score ? { score } : {}) });
 }
 
