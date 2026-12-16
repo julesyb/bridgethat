@@ -611,13 +611,21 @@ function ourScore(setup: PlaySetup, declarerTricks: number): number {
   return (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, declarerTricks, setup.vul);
 }
 
-/** The end of a hand: a clean full screen with the result, three numbers, and one clear next step. */
-function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { setup: PlaySetup; final: PlayState; session: Session; onDebrief?: () => void; onNew: () => void; onExit: () => void }) {
+/**
+ * The end of a hand: a clean full screen with the result, three numbers, and one clear next step.
+ * Against the computer you are South; at a table with friends `you` is your own seat, `nameOf` names the others,
+ * and only the host deals the next hand (`onNew` left out shows `waiting` instead).
+ */
+export function ResultScreen({ setup, final, session, onDebrief, onNew, onExit, you = 'S', nameOf, waiting, exitTitle }: { setup: PlaySetup; final: PlayState; session: Session; onDebrief?: () => void; onNew?: () => void; onExit: () => void; you?: Seat; nameOf?: (s: Seat) => string; waiting?: string; exitTitle?: string }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const need = tricksNeeded(setup.level);
   const made = final.declarerTricks >= need;
-  const defending = sideOf(setup.declarer ?? 'S') === 'EW';
+  const us = sideOf(you);
+  const defending = sideOf(setup.declarer ?? 'S') !== us;
+  const byText = (s: Seat) => (s === you ? t('bid.byYou') : t('bid.by', { seat: nameOf ? nameOf(s) : seatName(s) }));
+  // the sheet keeps North-South first; everything said here is from your side
+  const ours = (ns: number, ew: number) => (us === 'NS' ? ns : ew);
   const good = defending ? !made : made;
   // Chicago: which deal this was, and after deal 4 who won the round
   const chicago = session.mode === 'chicago';
@@ -629,9 +637,9 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
   const red = setup.strain !== 'NT' && isRed(setup.strain);
   const rows = session.rows ?? [];
   const row = rows[rows.length - 1];
-  const pts = row ? row.we - row.they : null;
+  const pts = row ? ours(row.we, row.they) - ours(row.they, row.we) : null;
   const result = final.declarerTricks - need;
-  const diff = session.we - session.they;
+  const diff = ours(session.we, session.they) - ours(session.they, session.we);
   const lead = rubber
     ? diff === 0 ? t('rubber.tied') : diff > 0 ? t('rubber.wonBy', { n: diff }) : t('rubber.lostBy', { n: -diff })
     : diff === 0 ? t(over ? 'chicago.roundTied' : 'chicago.level') : diff > 0 ? t(over ? 'chicago.wonBy' : 'chicago.leadBy', { n: diff }) : t(over ? 'chicago.lostBy' : 'chicago.behindBy', { n: -diff });
@@ -643,8 +651,8 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
     const c0 = { level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 };
     const hon = row?.honors;
     // the contract's own points, with any honors taken back out
-    const total = Math.abs(pts - (hon ? (hon.side === 'NS' ? hon.points : -hon.points) : 0));
-    const by = (setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') });
+    const total = Math.abs(pts - (hon ? (hon.side === us ? hon.points : -hon.points) : 0));
+    const by = byText(setup.declarer ?? 'S');
     const k = Math.abs(result);
     const out: [string, string][] = [
       [t('explain.contract'), `${setup.level}${strainText(setup.strain)}${c0.doubled === 2 ? 'XX' : c0.doubled === 1 ? 'X' : ''} ${by}`],
@@ -659,14 +667,14 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
       if (m.insult) out.push([t('explain.madeInsult'), String(m.insult)]);
       if (m.bonus > 0) out.push([t(chicago || rubber ? 'explain.bonus' : setup.level >= 6 ? 'explain.bonusSlam' : m.tricks >= 100 ? 'explain.bonusGame' : 'explain.bonusPart'), String(m.bonus)]);
     }
-    if (hon) out.push([t('explain.honors', { seat: hon.seat === 'S' ? t('explain.honorsYou') : seatName(hon.seat) }), t(hon.side === 'NS' ? 'explain.toYou' : 'explain.toThem', { pts: hon.points })]);
+    if (hon) out.push([t('explain.honors', { seat: hon.seat === you ? t('explain.honorsYou') : nameOf ? nameOf(hon.seat) : seatName(hon.seat) }), t(hon.side === us ? 'explain.toYou' : 'explain.toThem', { pts: hon.points })]);
     if (pts) out.push([t('explain.total'), t(pts > 0 ? 'explain.toYou' : 'explain.toThem', { pts: Math.abs(pts) })]);
     return out;
   })();
   return (
     // above everything on the table, the table's own buttons included, so they don't show through the sheet
     <FadeIn style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg, zIndex: 100, elevation: 10 }}>
-      <Header onBack={onExit} title={t('common.home')} soft />
+      <Header onBack={onExit} title={exitTitle ?? t('common.home')} soft />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 24 }}>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
           <View style={{ backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
@@ -684,7 +692,7 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
               {rows.length ? null : <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>
                 {label} · <Text style={{ color: c.ink }}>{setup.level}</Text>
                 <Text style={{ color: red ? c.heart : c.ink }}>{setup.strain === 'NT' ? strainText(setup.strain) : SUIT_TEXT[setup.strain]}</Text>
-                <Text style={{ color: c.ink }}>{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}</Text> {(setup.declarer ?? 'S') === 'S' ? t('bid.byYou') : t('bid.by', { seat: seatName(setup.declarer ?? 'S') })} <Text style={{ color: c.ink }}>{resultText(result)}</Text>
+                <Text style={{ color: c.ink }}>{setup.doubled === 2 ? 'XX' : setup.doubled === 1 ? 'X' : ''}</Text> {byText(setup.declarer ?? 'S')} <Text style={{ color: c.ink }}>{resultText(result)}</Text>
               </Text>}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Text accessibilityLabel={good ? t('play.youWon') : t('play.youLost')} style={{ fontFamily: font.display, fontSize: size.heading + 4, color: good ? c.good : c.bad, fontVariant: ['tabular-nums'], marginTop: rows.length ? 0 : 6, flex: 1 }}>
@@ -710,11 +718,11 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
             {/* the score pad after every hand, with this deal written in and the totals at the foot */}
             {rows.length ? (
               <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 18 }}>
-                <ScoreCard rows={rows} chicago={chicago} rubber={rubber} maxRows={chicago || rubber ? 6 : 4} total={{ we: session.we, they: session.they }} />
+                <ScoreCard rows={rows} chicago={chicago} rubber={rubber} maxRows={chicago || rubber ? 6 : 4} you={you} total={{ we: ours(session.we, session.they), they: ours(session.they, session.we) }} />
                 {rubber ? (
                   <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft, marginTop: -4, marginBottom: 14 }}>
-                    {t('rubber.games', { we: session.games?.NS ?? 0, they: session.games?.EW ?? 0 })}
-                    {over ? '' : ` \u00b7 ${t('rubber.parts', { we: session.parts?.NS ?? 0, they: session.parts?.EW ?? 0 })}`}
+                    {t('rubber.games', { we: ours(session.games?.NS ?? 0, session.games?.EW ?? 0), they: ours(session.games?.EW ?? 0, session.games?.NS ?? 0) })}
+                    {over ? '' : ` \u00b7 ${t('rubber.parts', { we: ours(session.parts?.NS ?? 0, session.parts?.EW ?? 0), they: ours(session.parts?.EW ?? 0, session.parts?.NS ?? 0) })}`}
                   </Text>
                 ) : null}
               </View>
@@ -726,7 +734,11 @@ function ResultScreen({ setup, final, session, onDebrief, onNew, onExit }: { set
             </Text>
           ) : null}
           <View style={{ gap: 10, marginTop: 18 }}>
-            <Pill title={over ? t(rubber ? 'rubber.another' : 'chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
+            {onNew ? (
+              <Pill title={over ? t(rubber ? 'rubber.another' : 'chicago.anotherRound') : chicago ? t('chicago.dealOf', { n: dealNo + 1, of: CHICAGO_DEALS }) : t('play.nextHand')} onPress={onNew} />
+            ) : waiting ? (
+              <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', paddingVertical: 10 }}>{waiting}</Text>
+            ) : null}
             {onDebrief ? <Pill kind="ghost" title={t('play.review')} onPress={onDebrief} /> : null}
           </View>
         </View>

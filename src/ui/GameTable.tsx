@@ -286,9 +286,10 @@ function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: 
       </Text>
       {info.tricks !== undefined ? (
         // the side's tricks as a card on the table: standing up for your side, lying sideways for theirs, the way
-        // players turn their tricks toward the side that won them
-        <View style={{ width: info.ours ? 20 : 27, height: info.ours ? 27 : 20, borderRadius: 3, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(20,22,26,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.semibold, fontSize: 12, lineHeight: 14, color: '#14161A', fontVariant: ['tabular-nums'], textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' }}>{info.tricks}</Text>
+        // players turn their tricks toward the side that won them. Drawn as a card back, like the hands on the table,
+        // with the count on it; a white edge keeps it apart from the chip when the chip itself is navy (that seat's turn).
+        <View style={{ width: info.ours ? 20 : 28, height: info.ours ? 28 : 20, borderRadius: 4, backgroundColor: c.cardBack, borderWidth: 1.5, borderColor: turn ? 'rgba(255,255,255,0.9)' : c.cardBack, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 13, lineHeight: 15, color: '#FFFFFF', fontVariant: ['tabular-nums'], textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' }}>{info.tricks}</Text>
         </View>
       ) : null}
     </View>

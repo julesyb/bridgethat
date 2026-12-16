@@ -7,7 +7,10 @@ import { auctionOver, legalCalls, robotCall, toCall, type Auction, type Call } f
 import { partnerOf, sameCard, type Card, type Seat } from '../engine/cards';
 import { isOver, legalCards, newPlay, playCard, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
-import { dealerFor, freshDeal, setupFromAuction, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { dealerOf, freshDeal, setupFromAuction, type FreshDeal, type PlaySetup } from '../engine/setup';
+import { chicagoFresh } from '../engine/chicago';
+import { rubberFresh } from '../engine/rubber';
+import { addPassedOut, addPlayed, dealsPlayed, newSession, roundOver, type Session } from '../engine/scorePad';
 import type { SeatMap } from './seating';
 
 /** The controller of a seat with nobody in it. */
@@ -39,7 +42,12 @@ export interface Table {
   slow?: string | null;
   /** players the computer is playing for, until they take their seat back */
   away?: string[];
+  /** the score sheet, Chicago or rubber, kept by the host like the rest of the table; a table from before it existed has none */
+  score?: Session;
 }
+
+/** The two ways a table keeps score with friends, as against the computer. */
+export type RoomGame = 'chicago' | 'rubber';
 
 export const emptyTable = (epoch: string): Table => ({ epoch, rev: 0, hand: 0, phase: 'lobby', seats: null, fresh: null, auction: null, setup: null, play: null });
 
@@ -47,11 +55,24 @@ export const nextBoard = (board: number) => (board % 16) + 1;
 
 const bump = (t: Table, change: Partial<Table>): Table => ({ ...t, ...change, rev: t.rev + 1 });
 
-/** Deal a new hand and open the auction. */
-export function dealTable(t: Table, seats: SeatMap, fresh: FreshDeal = freshDeal(t.fresh ? nextBoard(t.fresh.board) : undefined)): Table {
+/** The next deal for a score sheet: Chicago's dealer and vulnerability for its place in the round, or the rubber's. */
+export function freshFor(score: Session): FreshDeal {
+  if (score.mode === 'rubber') return rubberFresh(score.hands, (score.rows ?? []).length + 1, score.games ?? { NS: 0, EW: 0 });
+  return chicagoFresh(dealsPlayed(score));
+}
+
+/** Start the game: the first deal, with a fresh score sheet for the chosen game. */
+export function startTable(t: Table, seats: SeatMap, game: RoomGame): Table {
+  return dealTable({ ...t, score: newSession(game) }, seats);
+}
+
+/** Deal a new hand and open the auction. A finished Chicago round or rubber starts a new one. */
+export function dealTable(t: Table, seats: SeatMap, given?: FreshDeal): Table {
   // anyone who has left the table is forgotten; someone the computer plays for stays that way until they say they're back
   const here = (id: string) => (['N', 'E', 'S', 'W'] as Seat[]).some((s) => seats[s]?.id === id);
-  return bump(t, { phase: 'auction', hand: t.hand + 1, seats, fresh, auction: { dealer: dealerFor(fresh.board), calls: [] }, setup: null, play: null, slow: null, away: (t.away ?? []).filter(here) });
+  const score = t.score && roundOver(t.score) ? newSession(t.score.mode) : t.score;
+  const fresh = given ?? (score ? freshFor(score) : freshDeal(t.fresh ? nextBoard(t.fresh.board) : undefined));
+  return bump(t, { phase: 'auction', hand: t.hand + 1, seats, fresh, ...(score ? { score } : {}), auction: { dealer: dealerOf(fresh), calls: [] }, setup: null, play: null, slow: null, away: (t.away ?? []).filter(here) });
 }
 
 /**
@@ -92,14 +113,18 @@ export function applyCall(t: Table, seat: Seat, call: Call, from: string): Table
 export function applyPlay(t: Table, seat: Seat, card: Card, from: string): Table | null {
   if (t.phase !== 'play' || !t.play || seatToAct(t) !== seat || controllerOf(t, seat) !== from) return null;
   if (!legalCards(t.play.hands[seat], t.play.trick).some((c) => sameCard(c, card))) return null;
-  return bump(t, { slow: null, play: playCard(t.play, card) });
+  const play = playCard(t.play, card);
+  // the last card of the hand: the host writes it on the score sheet, once, for everyone
+  const score = t.score && isOver(play) && t.setup && t.fresh ? addPlayed(t.score, t.fresh.board, { ...t.setup, deal: t.fresh.deal }, play.declarerTricks) : t.score;
+  return bump(t, { slow: null, play, ...(score ? { score } : {}) });
 }
 
 /** After the last pass: play the contract, or deal the next board if all four passed. */
 export function finishAuction(t: Table): Table | null {
   if (t.phase !== 'auction' || !t.auction || !t.fresh || !t.seats || !auctionOver(t.auction)) return null;
   const s = setupFromAuction(t.fresh, t.auction);
-  if (!s) return dealTable(t, t.seats);
+  // all four passed: at Chicago the same dealer deals again, at rubber the deal moves on (the sheet knows which)
+  if (!s) return dealTable({ ...t, ...(t.score ? { score: addPassedOut(t.score, t.fresh.board) } : {}) }, t.seats);
   return bump(t, { phase: 'play', setup: s, play: newPlay(s.deal, s.strain, s.declarer ?? 'S') });
 }
 
