@@ -16,7 +16,7 @@ import { Brackets } from '../ui/Brackets';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
-import { font, onFill, onFillInk, radius, size, softFill, space, useTheme } from '../ui/theme';
+import { font, onFill, onFillInk, paper, radius, size, softFill, space, useTheme } from '../ui/theme';
 import { Felt } from '../ui/Felt';
 import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
 import { auctionOver, contractOf, meaningOf, robotCall, seatAt, toCall, type Auction, type Call } from '../engine/auction';
@@ -357,7 +357,13 @@ export function Bidding({
             {prompt}
             <View>
               <AuctionView maxLines={padLines} written={side ? Math.min(4, padLines) : 2} large fill={split} dense={tight || compact || (split && !roomy)} who={who} board={fresh.board} vul={v} explain={explain} you={live ? you : viewer} onPick={live ? undefined : (i) => setPicked((x) => (x === i ? null : i))} picked={picked} a={{ dealer: a.dealer, calls: myTurn ? [...a.calls, '?'] : a.calls }} />
-              {pinned ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, borderRadius: radius.card, borderWidth: 1, borderColor: c.lineControl }}>{hintBlock ?? meaningBlock}</View> : null}
+              {/* the note sits on the pad's empty lower lines: a strip of the pad's own paper hides the ruled lines around it,
+                  so the card has the same clear gap on every side, and a soft shadow lifts it off the paper */}
+              {pinned ? (
+                <View style={{ position: 'absolute', left: 1, right: 1, bottom: 9, padding: 8, backgroundColor: c.dark ? paper.dark : paper.light, borderBottomLeftRadius: radius.card - 1, borderBottomRightRadius: radius.card - 1 }}>
+                  <View style={{ borderRadius: radius.card, borderWidth: 1, borderColor: c.line, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>{hintBlock ?? meaningBlock}</View>
+                </View>
+              ) : null}
             </View>
             {roomy ? null : meaningBlock && !pinned && !hintBlock ? (
               meaningBlock
