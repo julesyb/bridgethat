@@ -182,7 +182,6 @@ export const fr: Partial<Record<Key, string>> = {
   'sheets.title': 'Feuilles de marque précédentes',
   'pts.trick12': 'Levées 1 et 2',
   'pts.play': 'Le jeu de la carte',
-  'pts.makes': "Levées que votre camp peut faire",
   'pts.bidBest': "{contract} est le meilleur contrat.",
   'pts.bidOther': "{contract} est le meilleur : {pts}. {yours} donne {mine}.",
   'pts.bidCost': "Les enchères ont coûté {n} points.",

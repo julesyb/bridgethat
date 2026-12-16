@@ -184,7 +184,6 @@ export const en = {
   'sheets.title': 'Past score sheets',
   'pts.trick12': 'Tricks 1 and 2',
   'pts.play': 'The play',
-  'pts.makes': "Tricks your side can take",
   'pts.bidBest': "{contract} is the best contract.",
   'pts.bidOther': "{contract} is best: {pts}. {yours} gives {mine}.",
   'pts.bidCost': "The bidding cost {n} points.",

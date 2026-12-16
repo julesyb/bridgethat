@@ -16,7 +16,7 @@ import { isRed, sideOf, tricksNeeded, type Seat, type Strain } from '../engine/c
 import type { PlayState } from '../engine/play';
 import type { PlaySetup } from '../engine/setup';
 import { bestTotal, seatsOf, studyHand, type HandStudy, type ScoreChange } from '../engine/handStudy';
-import { bestContract, STRAINS, studyContracts, type ContractStudy } from '../engine/contracts';
+import { bestContract, studyContracts, type ContractStudy } from '../engine/contracts';
 import { compare, guideFor } from '../engine/guideline';
 import { signed } from '../ui/ScoreCard';
 import { cardText, seatName, strainText, t } from '../i18n';
@@ -251,7 +251,7 @@ export function ScoreStory({
         {label(t('pts.bidding'))}
         {setup.auction ? <AuctionView written a={setup.auction} you={you} /> : null}
         <View style={{ ...box, padding: 16, gap: 14 }}>
-          {/* the same four rows every time: what your side held, what the guideline says, what was bid, what the cards really make */}
+          {/* the same rows every time: what your side held, what the guideline says, what was bid, what was best */}
           <View>
             {bidRows.map(([k, v], i) => (
               <View key={i} style={{ paddingTop: i ? 10 : 0, paddingBottom: i === bidRows.length - 1 ? 0 : 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
@@ -260,22 +260,6 @@ export function ScoreStory({
               </View>
             ))}
           </View>
-            <View>
-              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, marginBottom: 8 }}>{t('pts.makes')}</Text>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {[...STRAINS].reverse().map((st) => {
-                  const n = makes[st];
-                  const isTop = !!top && top.strain === st;
-                  const redSuit = st !== 'NT' && isRed(st);
-                  return (
-                    <View key={st} accessible accessibilityLabel={`${strainText(st)}: ${typeof n === 'number' ? n : ''}`} style={{ flex: 1, alignItems: 'center', paddingVertical: isTop ? 7 : 8, borderRadius: 10, borderWidth: isTop ? 2 : 1, borderColor: isTop ? c.good : c.line }}>
-                      <Text style={{ fontFamily: font.semibold, fontSize: size.body, lineHeight: 24, height: 24, textAlign: 'center', color: redSuit ? c.heart : c.ink }}>{st === 'NT' ? strainText('NT') : SUIT_TEXT[st]}</Text>
-                      <Text style={{ fontFamily: font.display, fontSize: size.heading, lineHeight: 30, height: 30, textAlign: 'center', color: c.ink, fontVariant: ['tabular-nums'] }}>{typeof n === 'number' ? n : n === null ? '?' : '\u00b7'}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
           {bidCost ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.bad }}>{t('pts.bidCost', { n: bidCost })}</Text> : null}
         </View>
 
