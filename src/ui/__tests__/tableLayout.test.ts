@@ -3,7 +3,7 @@
  * state the table can be in, no seat's cards or name chip may sit on top of another's.
  */
 import { describe, expect, it } from 'vitest';
-import { ABOVE_ROOM, overlaps, tableMetrics, type Rect } from '../tableLayout';
+import { ABOVE_ROOM, SEAT_CHIP_H, overlaps, tableMetrics, trickPlace, type Rect } from '../tableLayout';
 
 const PAIRS: [string, string][] = [
   ['westChip', 'southHand'],
@@ -72,5 +72,19 @@ describe('table layout', () => {
       expect(side.y + side.h).toBeLessThanOrEqual(r.southHand.y);
       expect(overlaps(side, r.southChip)).toBe(false);
     }
+  });
+
+  it('dummy face up at West leaves the trick its full size on an iPhone, clear of the chips', () => {
+    // the play screen from the report: a 374-wide felt about 524 tall, East declaring, so dummy lies down the left side
+    const W = 374;
+    const m = tableMetrics({ W, H: 524, short: false, bigScreen: false, faceUpN: false, trumpTile: false, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials: true, tallies: true });
+    // dummy takes at most 40% of the width; East's backs run down the right
+    const t = trickPlace(m, W * 0.4 + 24, W - (m.small.h * 0.75 + 24));
+    expect(t.tw).toBeGreaterThanOrEqual(m.trickCard.w * 0.75);
+    const chips = [
+      { x: 12, y: m.sideChipTop, w: m.chipW, h: SEAT_CHIP_H },
+      { x: W - 12 - m.chipW, y: m.sideChipTop, w: m.chipW, h: SEAT_CHIP_H },
+    ];
+    for (const p of Object.values(t.pos)) for (const ch of chips) expect(overlaps({ ...p, w: t.tw, h: t.th }, ch)).toBe(false);
   });
 });

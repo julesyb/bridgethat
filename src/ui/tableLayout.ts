@@ -178,32 +178,48 @@ export function tableMetrics(o: TableOpts) {
 /**
  * Where the four cards of a trick lie. `leftEdge` and `rightEdge` are where the side hands end. The trick sits
  * in the middle of the table; only when a side hand would touch it (a narrow phone with dummy at the side) does it
- * move over, and only as far as it must. Where West's and East's name chips sit level with the trick (a short
- * table), the trick keeps clear of them too, its cards a little smaller if that's what it takes.
+ * move over, and only as far as it must. Where a card would land on West's or East's name chip (a short table),
+ * the trick keeps clear of the chips too, its cards a little smaller if that's what it takes. `chipTops` gives
+ * where each side's chip really sits, when that differs from the table's usual place (dummy face up at the side
+ * puts its chip just under its last row).
  */
-export function trickPlace(m: { W: number; short: boolean; trickCard: { w: number; h: number }; cy: number; sideChipTop: number; chipW?: number }, leftEdge: number, rightEdge: number) {
+export function trickPlace(m: { W: number; short: boolean; trickCard: { w: number; h: number }; cy: number; sideChipTop: number; chipW?: number; northChipY?: number }, leftEdge: number, rightEdge: number, chipTops?: { W: number; E: number }) {
   const chipW = m.chipW ?? SEAT_CHIP_W;
   const { W, cy } = m;
-  let tw = m.trickCard.w;
-  const band = (th: number) => !m.short && m.sideChipTop < cy + th * 0.92 + 4 && m.sideChipTop + SEAT_CHIP_H + 4 > cy - th * 0.92;
-  if (band(tw * 1.4)) {
-    // a played card lies a little turned, so its corner reaches past its box: keep a wider gap to the chips
-    leftEdge = Math.max(leftEdge, 12 + chipW + 14);
-    rightEdge = Math.min(rightEdge, W - 12 - chipW - 14);
-    // the middle has to hold three cards across with a little overlap: shrink them to fit
-    tw = Math.max(24, Math.min(tw, (rightEdge - leftEdge) / 2.3));
-  }
-  const th = tw * 1.4;
-  const minHalf = tw * 1.15;
-  const tcx = Math.min(Math.max(W / 2, leftEdge + minHalf), rightEdge - minHalf);
-  const spread = Math.max(1.15, Math.min(1.7, Math.min(tcx - leftEdge, rightEdge - tcx) / tw));
-  const pos = {
-    N: { x: tcx - tw / 2, y: cy - th * 0.92 },
-    S: { x: tcx - tw / 2, y: cy - th * 0.08 },
-    W: { x: tcx - tw * spread, y: cy - th * 0.5 },
-    E: { x: tcx + tw * (spread - 1), y: cy - th * 0.5 },
+  const place = (tw: number, l: number, r: number) => {
+    const th = tw * 1.4;
+    const minHalf = tw * 1.15;
+    const tcx = Math.min(Math.max(W / 2, l + minHalf), r - minHalf);
+    const spread = Math.max(1.15, Math.min(1.7, Math.min(tcx - l, r - tcx) / tw));
+    const pos = {
+      N: { x: tcx - tw / 2, y: cy - th * 0.92 },
+      S: { x: tcx - tw / 2, y: cy - th * 0.08 },
+      W: { x: tcx - tw * spread, y: cy - th * 0.5 },
+      E: { x: tcx + tw * (spread - 1), y: cy - th * 0.5 },
+    };
+    return { tw, th, tcx, spread, pos };
   };
-  return { tw, th, tcx, spread, pos };
+  const full = place(m.trickCard.w, leftEdge, rightEdge);
+  if (m.short) return full;
+  // a played card lies a little turned, so its corner reaches past its box: test with a margin around each card
+  const chips: Rect[] = [
+    { x: 12, y: chipTops?.W ?? m.sideChipTop, w: chipW, h: SEAT_CHIP_H },
+    { x: W - 12 - chipW, y: chipTops?.E ?? m.sideChipTop, w: chipW, h: SEAT_CHIP_H },
+  ];
+  // North's chip, under its row: the trick's room starts below it, but a bigger card must not reach up into it
+  const north: Rect | null = m.northChipY !== undefined ? { x: W / 2 - chipW / 2, y: m.northChipY, w: chipW, h: SEAT_CHIP_H } : null;
+  const pad = 6;
+  const clear = (t: ReturnType<typeof place>) =>
+    !Object.values(t.pos).some((p) => chips.some((ch) => overlaps({ x: p.x - pad, y: p.y - pad, w: t.tw + 2 * pad, h: t.th + 2 * pad }, ch)) || (north && overlaps({ ...p, w: t.tw, h: t.th }, north)));
+  // the cards give up only as much size as it takes to clear the chips, down to three quarters of their size
+  for (let tw = m.trickCard.w; tw >= Math.max(24, m.trickCard.w * 0.75); tw -= 1) {
+    const t = place(tw, leftEdge, rightEdge);
+    if (clear(t)) return t;
+  }
+  // otherwise the middle has to hold three cards across with a little overlap, between the chips: shrink them to fit
+  const l = Math.max(leftEdge, 12 + chipW + 14);
+  const r = Math.min(rightEdge, W - 12 - chipW - 14);
+  return place(Math.min(m.trickCard.w, Math.max(24, (r - l) / 2.3)), l, r);
 }
 
 export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
