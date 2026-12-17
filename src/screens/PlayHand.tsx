@@ -32,6 +32,7 @@ import { addXp, recordResult, today, useProgress, type HandResult } from '../pro
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 import { FadeIn } from '../ui/motion';
+import { SuitShower } from '../ui/Celebration';
 import { useLayout } from '../ui/layout';
 import { seatInfo, tableProps, useTrickPause, TRICK_PAUSE_MS } from './useTable';
 import { clearHand, saveHand, type SavedHand } from '../savedHand';
@@ -60,7 +61,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const rubberDeal = (s: Session) => rubberFresh(s.hands, (s.rows ?? []).length + 1, s.games ?? { NS: 0, EW: 0 });
   /** the deal after this sitting's last: Chicago follows its round (a new round after deal 4), single hands the board cycle */
   const freshAfter = (s: Session, board: number) => (mode === 'chicago' ? chicagoFresh(roundOver(s) ? 0 : dealsPlayed(s)) : mode === 'rubber' ? rubberDeal(roundOver(s) ? newSession('rubber') : s) : freshDeal((board % 16) + 1));
-  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null; /** the bidding to pick up at, after Undo takes the play back into it */ auction?: Auction }>(() =>
+  const [game, setGame] = useState<{ id: number; setup: PlaySetup | null; fresh: FreshDeal | null; /** the bidding to pick up at, after Undo takes the play back into it */ auction?: Auction; /** the same deal played again for practice: nothing is scored or kept */ replay?: boolean }>(() =>
     resume
       ? { id: 0, setup: resume.setup ?? null, fresh: resume.fresh }
       : {
@@ -122,6 +123,8 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     return bestPoints(a.before, a.board, { ...a.setup, level: alt.level ?? a.setup.level, strain: alt.strain ?? a.setup.strain, declarer, vul, doubled: alt.doubled ?? 0 }, tricks);
   };
   const passedOut = () => {
+    // a replay that ends passed out scores nothing: the board was already scored the first time
+    if (game.replay) return next();
     const s = addPassedOut(sessionNow.current, game.fresh?.board ?? sessionNow.current.hands + 1);
     setSession(s);
     keepSitting(s);
@@ -131,7 +134,7 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const lastAuction = useRef<Auction | null>(null);
   const keepAuction = (a: Auction) => {
     lastAuction.current = a;
-    if (keep) saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
+    if (keep && !game.replay) saveHand({ level, session: sessionNow.current, fresh: game.fresh!, auction: a });
   };
   /**
    * Undo past the first card: back into the bidding, to just before your last call (and the robots' calls after it),
@@ -142,10 +145,19 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
     if (!a) return;
     const mine = a.calls.reduce((last, _, i) => (seatAt(a, i) === 'S' ? i : last), -1);
     if (mine < 0) return;
-    setGame((g) => ({ id: g.id + 1, setup: null, fresh: g.fresh, auction: { ...a, calls: a.calls.slice(0, mine) } }));
+    setGame((g) => ({ id: g.id + 1, setup: null, fresh: g.fresh, auction: { ...a, calls: a.calls.slice(0, mine) }, replay: g.replay }));
   };
-  const keepPlay = (st: PlayState) => keep && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
+  const keepPlay = (st: PlayState) => keep && !game.replay && !isOver(st) && saveHand({ level, session: sessionNow.current, fresh: game.fresh!, setup: game.setup!, play: st });
   const restart = () => next();
+  /**
+   * Play the hand just finished again, from the first call (or the first card when the deal came with its contract).
+   * It is practice: the score sheet, your record and the hand kept for later are left as the first play left them,
+   * so you can try other calls and cards, with Undo and hints, and see what the computer recommends.
+   */
+  const replay = () => {
+    lastAuction.current = null;
+    setGame((g) => ({ id: g.id + 1, setup: bidFirst ? null : g.setup, fresh: g.fresh, replay: true }));
+  };
   /**
    * Settings > Allow redeal, against the computer only: throw the hand in and get a new one, nothing scored.
    * New cards only: the board keeps its number, its dealer and who is vulnerable.
@@ -171,11 +183,11 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
   const exit = keep ? () => setLeaving(true) : onExit;
   const body = !game.setup ? (
     <FadeIn key={game.id} style={{ flex: 1 }}>
-      <Bidding fresh={game.fresh!} initial={game.auction ?? resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal !== false ? redeal : undefined} allowUndo={p.undo !== false} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
+      <Bidding fresh={game.fresh!} initial={game.auction ?? resumed?.auction} onChange={keepAuction} onExit={exit} onRedeal={p.redeal !== false && !game.replay ? redeal : undefined} allowUndo={p.undo !== false} onDone={(s) => (s ? setGame((g) => ({ ...g, setup: s })) : passedOut())} />
     </FadeIn>
   ) : (
     <FadeIn key={`play-${game.id}`} style={{ flex: 1 }}>
-      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={pointsFor} onExit={exit} onRestart={restart} onRedeal={bidFirst && p.redeal !== false ? () => setRedealing(true) : undefined} allowUndo={bidFirst && p.undo !== false} onRebid={bidFirst && p.undo !== false && lastAuction.current ? rebid : undefined} />
+      <Game setup={game.setup} level={level} session={session} initialPlay={resumed?.play} onChange={keepPlay} onScored={scored} pointsFor={game.replay ? undefined : pointsFor} onExit={exit} onRestart={restart} onReplay={replay} practice={game.replay} onRedeal={bidFirst && !game.replay && p.redeal !== false ? () => setRedealing(true) : undefined} allowUndo={(bidFirst || !!game.replay) && p.undo !== false} onRebid={bidFirst && p.undo !== false && lastAuction.current ? rebid : undefined} />
     </FadeIn>
   );
   return (
@@ -236,7 +248,7 @@ function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => 
   );
 }
 
-function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onRedeal, allowUndo, onRebid }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; onRedeal?: () => void; allowUndo?: boolean; /** Undo with no card of yours left to take back: back into the bidding */ onRebid?: () => void }) {
+function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onReplay, practice, onRedeal, allowUndo, onRebid }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; /** play this deal again, for practice */ onReplay?: () => void; /** a replay: the result is shown but not scored or recorded */ practice?: boolean; onRedeal?: () => void; allowUndo?: boolean; /** Undo with no card of yours left to take back: back into the bidding */ onRebid?: () => void }) {
   const c = useTheme();
   const { short: layoutShort } = useLayout();
   const { p, update } = useProgress();
@@ -280,6 +292,11 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     if (!over) return;
     const made = st.declarerTricks >= need;
     cue(made !== defending ? 'complete' : 'wrong', p);
+    if (practice) {
+      setPhase('ending');
+      const timer = setTimeout(() => setPhase((ph) => (ph === 'ending' ? 'done' : ph)), TRICK_PAUSE_MS + 1800);
+      return () => clearTimeout(timer);
+    }
     // against a friend's challenge you win by taking more tricks than they did; otherwise your side wins by making or beating the contract
     const ch = setup.challenge;
     const result: HandResult = ch ? (st.declarerTricks > ch.tricks ? 'won' : st.declarerTricks === ch.tricks ? 'tied' : 'lost') : made !== defending ? 'won' : 'lost';
@@ -395,7 +412,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       by={nameOf(declarer)}
       onExit={onExit}
       chips={[
-        ...(session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'play' ? 1 : 0)), of: CHICAGO_DEALS }) }] : session.mode === 'rubber' ? [{ text: t('rubber.games', { we: session.games?.NS ?? 0, they: session.games?.EW ?? 0 }) }] : []),
+        ...(practice ? [{ text: t('play.replayChip') }] : session.mode === 'chicago' ? [{ text: t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, dealsPlayed(session) + (phase === 'play' ? 1 : 0)), of: CHICAGO_DEALS }) }] : session.mode === 'rubber' ? [{ text: t('rubber.games', { we: session.games?.NS ?? 0, they: session.games?.EW ?? 0 }) }] : []),
         ...(setup.daily ? [{ text: t('play.today') }] : []),
         ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
         ...(p.showScore && session.hands ? [{ text: t('score.totalLine', { we: session.we, they: session.they }) }] : []),
@@ -466,7 +483,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             phase === 'ending' ? (
               <Pressable onPress={() => setPhase('done')} accessibilityRole="button" style={{ backgroundColor: '#FFFFFF', borderRadius: 18, paddingVertical: 14, paddingHorizontal: 22, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
                 <Text style={{ fontFamily: font.display, fontSize: size.title, color: (st.declarerTricks >= need) !== defending ? '#1E7F4E' : '#C0392B' }}>
-                  {st.declarerTricks >= need ? (st.declarerTricks > need ? t('play.madePlus', { n: st.declarerTricks - need }) : t('play.made')) : t('play.down', { n: need - st.declarerTricks })}
+                  {grandSlam(setup, st.declarerTricks, defending) ? t('play.grandSlam') : st.declarerTricks >= need ? (st.declarerTricks > need ? t('play.madePlus', { n: st.declarerTricks - need }) : t('play.made')) : t('play.down', { n: need - st.declarerTricks })}
                 </Text>
                 <Text style={{ fontFamily: font.medium, fontSize: size.small, color: '#3A3F45', marginTop: 2 }}>{t('play.tricksOf', { n: st.declarerTricks, need })}</Text>
               </Pressable>
@@ -490,14 +507,26 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
         <ResultScreen
           setup={setup}
           final={st}
-          session={session}
+          session={practice ? practiceSheet(setup, st) : session}
+          practice={practice}
           onDebrief={() => setPhase('debrief')}
           onNew={() => onRestart()}
+          onReplay={onReplay}
           onExit={onExit}
         />
       ) : null}
     </View>
   );
+}
+
+/** your side bid seven and took all thirteen tricks: worth a celebration */
+export function grandSlam(setup: PlaySetup, declarerTricks: number, defending: boolean): boolean {
+  return setup.level === 7 && declarerTricks >= 13 && !defending;
+}
+
+/** a replay's own one-line sheet, so its result reads like any other while the real sheet is left alone */
+function practiceSheet(setup: PlaySetup, final: PlayState): Session {
+  return addPlayed(newSession('single'), setup.board ?? 1, setup, final.declarerTricks);
 }
 
 /** the room kept for Undo at the right of the strip over your hand (its button is 44 across, 52 on a big screen) */
@@ -617,7 +646,7 @@ export function ourScore(setup: PlaySetup, declarerTricks: number): number {
  * Against the computer you are South; at a table with friends `you` is your own seat, `nameOf` names the others,
  * and only the host deals the next hand (`onNew` left out shows `waiting` instead).
  */
-export function ResultScreen({ setup, final, session, onDebrief, onNew, onExit, you = 'S', nameOf, waiting, exitTitle }: { setup: PlaySetup; final: PlayState; session: Session; onDebrief?: () => void; onNew?: () => void; onExit: () => void; you?: Seat; nameOf?: (s: Seat) => string; waiting?: string; exitTitle?: string }) {
+export function ResultScreen({ setup, final, session, onDebrief, onNew, onReplay, practice, onExit, you = 'S', nameOf, waiting, exitTitle }: { setup: PlaySetup; final: PlayState; session: Session; onDebrief?: () => void; onNew?: () => void; /** play the same deal again, for practice */ onReplay?: () => void; /** this was a replay: say it was not scored */ practice?: boolean; onExit: () => void; you?: Seat; nameOf?: (s: Seat) => string; waiting?: string; exitTitle?: string }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const need = tricksNeeded(setup.level);
@@ -628,6 +657,12 @@ export function ResultScreen({ setup, final, session, onDebrief, onNew, onExit, 
   // the sheet keeps North-South first; everything said here is from your side
   const ours = (ns: number, ew: number) => (us === 'NS' ? ns : ew);
   const good = defending ? !made : made;
+  const grand = grandSlam(setup, final.declarerTricks, defending);
+  // a grand slam gets its own cheer, on top of the one at the end of the play
+  const { p } = useProgress();
+  useEffect(() => {
+    if (grand) cue('complete', p);
+  }, [grand]); // eslint-disable-line react-hooks/exhaustive-deps
   // Chicago: which deal this was, and after deal 4 who won the round
   const chicago = session.mode === 'chicago';
   const dealNo = dealsPlayed(session);
@@ -678,6 +713,14 @@ export function ResultScreen({ setup, final, session, onDebrief, onNew, onExit, 
       <Header onBack={onExit} title={exitTitle ?? t('common.home')} soft />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 24 }}>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
+          {grand ? (
+            <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: 14 }}>
+              <Text style={{ fontFamily: font.display, fontSize: size.heading + 10, color: c.good, textAlign: 'center' }}>
+                {SUIT_TEXT.S} {t('play.grandSlam')} {SUIT_TEXT.H}
+              </Text>
+              <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginTop: 4 }}>{t('play.grandSlamSub')}</Text>
+            </View>
+          ) : null}
           <View style={{ backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
             {/* what this deal was worth to you, then the contract and result as a scorecard writes them */}
             {over ? (
@@ -740,10 +783,13 @@ export function ResultScreen({ setup, final, session, onDebrief, onNew, onExit, 
             ) : waiting ? (
               <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, textAlign: 'center', paddingVertical: 10 }}>{waiting}</Text>
             ) : null}
+            {onReplay ? <Pill kind="ghost" title={t('play.replay')} onPress={onReplay} /> : null}
             {onDebrief ? <Pill kind="ghost" title={t('play.review')} onPress={onDebrief} /> : null}
+            {practice ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, textAlign: 'center' }}>{t('play.replayNote')}</Text> : null}
           </View>
         </View>
       </ScrollView>
+      {grand ? <SuitShower /> : null}
     </FadeIn>
   );
 }
