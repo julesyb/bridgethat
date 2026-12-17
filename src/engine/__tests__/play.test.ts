@@ -105,5 +105,5 @@ describe('advanced robots: no peeking', () => {
       }
     }
     expect(worst).toBeLessThan(400); // typically a few ms; generous for slow CI machines
-  });
+  }, 60_000); // whole hands: a Hard declarer simulates every card (up to 300 ms each), so the hand takes seconds
 });

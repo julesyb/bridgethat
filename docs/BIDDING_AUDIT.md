@@ -101,7 +101,7 @@ The same function powers the after-hand bidding review (`reviewAuction`), so the
 - **Leads** (`leads.ts`): top of a sequence, broken and interior sequences, ace from AK, top of a doubleton, fourth best from an honour, top/second from small cards, never underlead an ace against a suit.
 - **Opening lead choice** (`play.ts:316`): vs notrump, longest suit; vs a suit, a scored choice (AK +10, touching honours +8, low singleton +6, penalties for leading away from A, K, Q or from Qx), with a passive trump lead when everything is unattractive.
 - **Defence** (`play.ts:125`): second hand low but cover an honour, third hand high, attitude signals (high spot with Q or better), return partner's suit, hold up the ace once against dummy's long suit in notrump, avoid giving a ruff-sluff.
-- **Declarer robot**: in a suit, ruff into dummy's void first when ruffs are needed, then draw trumps, cash masters, and lead the longest suit. In notrump it counts its sure tricks against the contract: if they make it, it cashes them; if not, it sets up its longest suit first (low toward the honours, or the top of a sequence), and it holds up a lone stopper by the Rule of 7.
+- **Declarer robot** (Medium; Hard and Expert plan by simulation, section 9): in a suit, ruff into dummy's void first when ruffs are needed, then draw trumps, cash masters, and lead the longest suit. In notrump it counts its sure tricks against the contract: if they make it, it cashes them; if not, it sets up its longest suit first (low toward the honours, or the top of a sequence), and it holds up a lone stopper by the Rule of 7.
 - **Difficulty**: Easy plays a random legal card 30% of the time; Medium is the rules above; Hard switches to sampled double-dummy (8 layouts) at 7 cards; Expert at 8 cards with 10 layouts. None of them look at hidden cards.
 
 ---
@@ -222,3 +222,37 @@ Against double dummy (120 deals, seed 2024, the 64 the solver finished): makeabl
 
 Tried and dropped because they lost tricks in the sweep: third-hand finesses (AQ over a low lead), leading toward a singleton as well as a void for a ruff, and unblocking honours from the short hand. The finesse in particular needs a proper plan (which finesse, from which hand, with entries) to beat simply cashing; left for later.
 
+
+## 9. Hard and Expert declarers plan by simulation
+
+On Hard and Expert, the robot declarer (and dummy) now chooses every card by simulation from trick one, in `robots.ts` (`plannedCard`). Before, only the last 7 or 8 cards were solved; the rest was the standard play of section 8.
+
+For each card:
+
+1. Deal the cards it can't see at random, many times, consistent with the voids shown so far (`sampleHidden`, as the ending solver already did). It never looks at the real hidden hands.
+2. On each layout, try every distinct card (touching cards count once, `distinctCards`), play the hand out with standard play in all four seats down to 7 cards, then solve those last tricks exactly.
+3. Play the card that makes the contract on the most layouts, then the one that takes most tricks. It only leaves the natural card for a clear gain (two more layouts made, or half a trick a layout), so noise doesn't produce odd plays.
+
+12 layouts for Hard, 16 for Expert, within 300 ms a card (at least 3 layouts if they fit, never past 800 ms). In the ending the existing double-dummy sampling takes over as before.
+
+**Why not a full double-dummy solve from trick one?** Measured in Node: a full 52-card solve takes 0.2 to several seconds with this solver, and notrump positions often don't finish. Twelve layouts times each candidate card would be tens of seconds a card on a laptop, more on a phone. Exact solving becomes affordable from about 9 cards left (170 ms a decision in Node, 6 layouts). Rollouts with an exact ending get most of the benefit at a few milliseconds a card.
+
+Results, robots in every seat, declarer's side as named, defenders as stated (seed 31, contract from `chooseContract`):
+
+| Declarer | vs standard defenders (300 deals) | vs Hard defenders (200 deals) |
+|---|---|---|
+| Standard play (Medium) | 178 made | 103 made |
+| Old Hard (solver in the last 7 cards only) | 203 | 118 |
+| New Hard | 221 | 135 |
+| New Expert | | 134 |
+
+Expert and Hard are level here (within noise); Expert's edge is in its earlier ending solve.
+
+Time a card in Node for the new declarer: median 3 ms, 95th percentile 150 ms (Hard) and 195 ms (Expert), worst 372 ms (Hard) and 870 ms (Expert, from its existing 8-card ending solver). Phones are slower; the planner works to wall-clock limits, so it uses fewer layouts there rather than taking longer.
+
+Test hand (`plannedDeclarer.test.ts`): 5NT where dummy's AK5432 of clubs has no outside entry, so declarer must duck a club first. Standard play cashes the clubs and goes down; Hard makes it on 10 of 10 random seeds, Expert on 9 of 10.
+
+Limits:
+- The rollouts assume standard play in the early tricks, from both sides. Plays that only pay off with later skill the standard robot lacks can be missed or misjudged; solving the ending exactly removed the worst of this (an odd duck of A-K-x at trick one).
+- Sampling uses the voids shown, not the bidding's point counts or suit lengths. Reading the auction into the layouts (an opener holds their points, an overcaller their suit) is the next improvement.
+- Defenders are unchanged: they still use standard play until the ending.
