@@ -261,6 +261,8 @@ export const fr: Partial<Record<Key, string>> = {
   'play.keepPlaying': 'Continuer à jouer',
   'play.made': 'Réussi',
   'play.madePlus': 'Réussi +{n}',
+  'play.grandSlam': 'Grand chelem !',
+  'play.grandSlamSub': 'Les treize levées, demandées et réalisées.',
   'play.down': 'Chute de {n}',
   'play.turnHintsOff': 'Désactiver les conseils',
   'play.claim': 'Réclamer le reste',

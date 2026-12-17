@@ -32,6 +32,7 @@ import { addXp, recordResult, today, useProgress, type HandResult } from '../pro
 import { cue } from '../ui/feedback';
 import { Debrief, type Review } from './Debrief';
 import { FadeIn } from '../ui/motion';
+import { SuitShower } from '../ui/Celebration';
 import { useLayout } from '../ui/layout';
 import { seatInfo, tableProps, useTrickPause, TRICK_PAUSE_MS } from './useTable';
 import { clearHand, saveHand, type SavedHand } from '../savedHand';
@@ -482,7 +483,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             phase === 'ending' ? (
               <Pressable onPress={() => setPhase('done')} accessibilityRole="button" style={{ backgroundColor: '#FFFFFF', borderRadius: 18, paddingVertical: 14, paddingHorizontal: 22, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
                 <Text style={{ fontFamily: font.display, fontSize: size.title, color: (st.declarerTricks >= need) !== defending ? '#1E7F4E' : '#C0392B' }}>
-                  {st.declarerTricks >= need ? (st.declarerTricks > need ? t('play.madePlus', { n: st.declarerTricks - need }) : t('play.made')) : t('play.down', { n: need - st.declarerTricks })}
+                  {grandSlam(setup, st.declarerTricks, defending) ? t('play.grandSlam') : st.declarerTricks >= need ? (st.declarerTricks > need ? t('play.madePlus', { n: st.declarerTricks - need }) : t('play.made')) : t('play.down', { n: need - st.declarerTricks })}
                 </Text>
                 <Text style={{ fontFamily: font.medium, fontSize: size.small, color: '#3A3F45', marginTop: 2 }}>{t('play.tricksOf', { n: st.declarerTricks, need })}</Text>
               </Pressable>
@@ -516,6 +517,11 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       ) : null}
     </View>
   );
+}
+
+/** your side bid seven and took all thirteen tricks: worth a celebration */
+export function grandSlam(setup: PlaySetup, declarerTricks: number, defending: boolean): boolean {
+  return setup.level === 7 && declarerTricks >= 13 && !defending;
 }
 
 /** a replay's own one-line sheet, so its result reads like any other while the real sheet is left alone */
@@ -651,6 +657,12 @@ export function ResultScreen({ setup, final, session, onDebrief, onNew, onReplay
   // the sheet keeps North-South first; everything said here is from your side
   const ours = (ns: number, ew: number) => (us === 'NS' ? ns : ew);
   const good = defending ? !made : made;
+  const grand = grandSlam(setup, final.declarerTricks, defending);
+  // a grand slam gets its own cheer, on top of the one at the end of the play
+  const { p } = useProgress();
+  useEffect(() => {
+    if (grand) cue('complete', p);
+  }, [grand]); // eslint-disable-line react-hooks/exhaustive-deps
   // Chicago: which deal this was, and after deal 4 who won the round
   const chicago = session.mode === 'chicago';
   const dealNo = dealsPlayed(session);
@@ -701,6 +713,14 @@ export function ResultScreen({ setup, final, session, onDebrief, onNew, onReplay
       <Header onBack={onExit} title={exitTitle ?? t('common.home')} soft />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 24 }}>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
+          {grand ? (
+            <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: 14 }}>
+              <Text style={{ fontFamily: font.display, fontSize: size.heading + 10, color: c.good, textAlign: 'center' }}>
+                {SUIT_TEXT.S} {t('play.grandSlam')} {SUIT_TEXT.H}
+              </Text>
+              <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkSoft, textAlign: 'center', marginTop: 4 }}>{t('play.grandSlamSub')}</Text>
+            </View>
+          ) : null}
           <View style={{ backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
             {/* what this deal was worth to you, then the contract and result as a scorecard writes them */}
             {over ? (
@@ -769,6 +789,7 @@ export function ResultScreen({ setup, final, session, onDebrief, onNew, onReplay
           </View>
         </View>
       </ScrollView>
+      {grand ? <SuitShower /> : null}
     </FadeIn>
   );
 }

@@ -263,6 +263,8 @@ export const en = {
   'play.keepPlaying': 'Keep playing',
   'play.made': 'Made',
   'play.madePlus': 'Made +{n}',
+  'play.grandSlam': 'Grand slam!',
+  'play.grandSlamSub': 'All thirteen tricks, bid and made.',
   'play.down': 'Down {n}',
   'play.turnHintsOff': 'Turn hints off',
   'play.claim': 'Claim the rest',
