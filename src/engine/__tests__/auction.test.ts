@@ -74,7 +74,10 @@ describe('robot bidding', () => {
         if (c.level >= 6) expect(side).toBeGreaterThanOrEqual(28);
         // (an eight-card suit preempts at the four level whatever the points)
         const eight = [d[c.declarer], d[c.declarer === 'N' ? 'S' : c.declarer === 'S' ? 'N' : c.declarer === 'E' ? 'W' : 'E']].some((h) => c.strain !== 'NT' && h.filter((x) => x.suit === c.strain).length >= 8);
-        if (side <= 16 && !eight) expect(c.level).toBeLessThanOrEqual(3);
+        // (nor does a ten-card fit after a weak two: the preemptive raise to game, by the Law of Total Tricks)
+        const partner = c.declarer === 'N' ? 'S' : c.declarer === 'S' ? 'N' : c.declarer === 'E' ? 'W' : 'E';
+        const ten = c.strain !== 'NT' && [d[c.declarer], d[partner]].reduce((n, h) => n + h.filter((x) => x.suit === c.strain).length, 0) >= 10;
+        if (side <= 16 && !eight && !ten) expect(c.level).toBeLessThanOrEqual(3);
         if ((c.level >= 3 && c.strain === 'NT') || (c.level >= 4 && (c.strain === 'H' || c.strain === 'S'))) games++;
       }
     }

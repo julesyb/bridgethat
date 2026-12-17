@@ -449,7 +449,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   const forDeclarer = controls(declarer);
   const played = st.tricks.length * 4 + st.trick.length;
   const declarerTurn = myTurn && sideOf(st.turn) === sideOf(declarer);
-  const plan = hints && forDeclarer && dummyDown && st.tricks.length === 0 && planSeen !== handKey ? planText(setup.strain, declarer, need, sureWinners(setup.deal[declarer], setup.deal[dummy]), losersBySuit(setup.deal[declarer], setup.deal[dummy])) : null;
+  const plan = hints && forDeclarer && dummyDown && st.tricks.length === 0 && planSeen !== handKey ? planText(setup.strain, declarer, need, sureWinners(setup.deal[declarer], setup.deal[dummy]), losersBySuit(setup.deal[declarer], setup.deal[dummy], setup.strain === 'NT' ? undefined : setup.strain)) : null;
   const turnTip = hints && declarerTurn ? tipFor(st) : null;
   const tip = plan ?? turnTip;
   const tipShown = plan ? true : !!turnTip && tipClosedAt !== `${handKey}-${played}`;

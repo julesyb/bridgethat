@@ -17,11 +17,23 @@ export interface PlayState {
   tricks: { cards: PlayedCard[]; winner: Seat }[];
   declarerTricks: number;
   defenderTricks: number;
+  /** suits each player showed in the auction (four or more cards), when the hand was bid: the opening lead reads them */
+  shown?: Partial<Record<Seat, Suit[]>>;
+  /** the contract's level, when known: a robot declarer counts its tricks against it */
+  level?: number;
 }
 
-export function newPlay(deal: Deal, strain: Strain, declarer: Seat): PlayState {
+/** What else the robots may know about the hand: the suits shown in the bidding and the contract's level. */
+export interface PlayInfo {
+  shown?: Partial<Record<Seat, Suit[]>>;
+  level?: number;
+}
+
+export function newPlay(deal: Deal, strain: Strain, declarer: Seat, info: PlayInfo = {}): PlayState {
   const leader = nextSeat(declarer);
   return {
+    ...(info.shown ? { shown: info.shown } : {}),
+    ...(info.level ? { level: info.level } : {}),
     hands: { N: [...deal.N], E: [...deal.E], S: [...deal.S], W: [...deal.W] },
     trump: strain === 'NT' ? null : strain,
     declarer,
@@ -161,10 +173,12 @@ export function botCard(s: PlayState): Card {
       const fromDummySequence = s.trick[0].seat === dummy && dummyHolds(win.card.rank - 1);
       if (win.card.rank >= JACK && !fromDummySequence) return lowest(winners);
       const master = winners.find((c) => isMaster(s, c, hand));
+      if (holdUp(s, seat, legal)) return lowest(legal);
       if (master && (led === s.trump || s.tricks.length > 0)) return lowest(winners.filter((c) => isMaster(s, c, hand)));
       return lowest(legal);
     }
-    if (position === 3) return cheapestOfTop(winners); // third hand high, only as high as needed
+    if (position === 3) return defending ? cheapestOfTop(winners) : cheapestOfTop(winners); // third hand high, only as high as needed
+    if (holdUp(s, seat, legal)) return lowest(legal);
     // fourth hand in notrump: hold up the ace once against dummy's long running suit, to cut declarer off from it
     const dummyLength = s.hands[dummy].filter((c) => c.suit === led).length;
     const firstRound = !s.tricks.some((t) => t.cards[0].card.suit === led);
@@ -186,6 +200,92 @@ function cheapestOfTop(cards: Card[]): Card {
   let pick = sorted[0];
   for (let i = 1; i < sorted.length && sorted[i].rank === pick.rank - 1; i++) pick = sorted[i];
   return pick;
+}
+
+/**
+ * Declarer's sure tricks in a suit: cards of ours with no unplayed higher card outside our two hands,
+ * capped by the longer holding (we can't cash more rounds than that).
+ */
+function topTricks(s: PlayState, x: Suit, a: Hand, b: Hand): number {
+  const both = [...a, ...b].filter((c) => c.suit === x);
+  const tops = both.filter((c) => isMaster(s, c, both)).length;
+  return Math.min(tops, Math.max(suitCards(a, x).length, suitCards(b, x).length));
+}
+
+/** Declarer's sure tricks in all suits, from what declarer can see: their own hand and dummy. */
+function sureTricks(s: PlayState, a: Hand, b: Hand): number {
+  return SUITS.reduce((n, x) => n + topTricks(s, x, a, b), 0);
+}
+
+/**
+ * Can declarer's side make the contract by cashing its sure tricks? With no level known
+ * (a hand played without a contract), treat it as yes, which keeps the simple cash-out play.
+ */
+function enoughTricks(s: PlayState, seat: Seat): boolean {
+  if (!s.level) return true;
+  const sure = sureTricks(s, s.hands[seat], s.hands[partnerOf(seat)]);
+  return s.declarerTricks + sure >= s.level + 6;
+}
+
+/**
+ * Notrump hold-up: with a single stopper in the defenders' suit, duck until the hand that may hold
+ * the rest of their suit is likely out of it (the Rule of 7: hold up 7 minus our combined length times).
+ */
+function holdUp(s: PlayState, seat: Seat, legal: Card[]): boolean {
+  if (s.trump || sideOf(seat) !== sideOf(s.declarer) || !s.level) return false;
+  const led = s.trick[0].card.suit;
+  if (sideOf(s.trick[0].seat) === sideOf(seat)) return false;
+  const mine = s.hands[seat], other = s.hands[partnerOf(seat)];
+  const both = [...mine, ...other].filter((c) => c.suit === led);
+  if (both.filter((c) => isMaster(s, c, both)).length !== 1) return false;
+  if (legal.filter((c) => c.suit === led).length < 2) return false;
+  if (enoughTricks(s, seat)) return false;
+  const playedOurs = s.tricks.flatMap((t) => t.cards).filter((p) => sideOf(p.seat) === sideOf(seat) && p.card.suit === led).length;
+  const rounds = s.tricks.filter((t) => t.cards[0].card.suit === led).length + 1;
+  return rounds <= 7 - (both.length + playedOurs);
+}
+
+/**
+ * A suit for notrump declarer to set up when cashing out won't make: the longest combined holding
+ * that isn't all sure tricks already. Leads toward the hand with the honors, or the top of a sequence.
+ */
+function developLead(s: PlayState, seat: Seat): Card | null {
+  const hand = s.hands[seat], other = s.hands[partnerOf(seat)];
+  const options = SUITS.filter((x) => suitCards(hand, x).length > 0).map((x) => {
+    const len = suitCards(hand, x).length + suitCards(other, x).length;
+    return { x, len, spare: len - topTricks(s, x, hand, other), hcp: suitHcp(hand, x) + suitHcp(other, x) };
+  }).filter((o) => o.spare > 0 && o.len >= 5);
+  if (!options.length) return null;
+  options.sort((a, b) => b.len - a.len || b.hcp - a.hcp);
+  const x = options[0].x;
+  const mine = suitCards(hand, x).sort((a, b) => b.rank - a.rank);
+  const theirs = suitCards(other, x).sort((a, b) => b.rank - a.rank);
+  const both = [...mine, ...theirs];
+  // the honors are opposite: lead low toward them
+  if (theirs.length && theirs[0].rank > mine[0].rank && theirs[0].rank >= 10) return mine[mine.length - 1];
+  // cash a master from the long hand first
+  if (isMaster(s, mine[0], both) && mine.length >= theirs.length) return mine[0];
+  // knock out their stopper with the top of a sequence
+  if (mine.length >= 2 && mine[0].rank >= 10 && mine[1].rank === mine[0].rank - 1) return mine[0];
+  return mine[mine.length - 1];
+}
+
+/**
+ * A suit contract where the short-trump hand has ruffs to take: lead a loser from the long hand
+ * in a suit the short hand is void in, so it ruffs before trumps are drawn. (Leading into a singleton
+ * as well lost tricks in testing: it gives the defenders a trick first.)
+ */
+function ruffLead(s: PlayState, seat: Seat): Card | null {
+  const trump = s.trump!;
+  const hand = s.hands[seat], other = s.hands[partnerOf(seat)];
+  if (suitCards(other, trump).length === 0 || suitCards(other, trump).length > suitCards(hand, trump).length) return null;
+  const both = [...hand, ...other];
+  for (const x of SUITS) {
+    if (x === trump || suitCards(other, x).length) continue;
+    const losers = suitCards(hand, x).filter((c) => !isMaster(s, c, both));
+    if (losers.length) return lowest(losers);
+  }
+  return null;
 }
 
 /** Trumps the defenders may still hold: all trumps not yet played and not in declarer's or dummy's hand. */
@@ -288,6 +388,10 @@ function chooseLead(s: PlayState, seat: Seat, hand: Hand): Card {
     const other = s.hands[partnerOf(seat)];
     const masters = hand.filter((c) => isMaster(s, c, hand));
     const out = trumpsOutstanding(s, [...hand, ...other]);
+    if (out > 0 && ruffsNeeded(s, hand, other)) {
+      const r = ruffLead(s, seat);
+      if (r) return r;
+    }
     if (out > 0) {
       const tm = masters.filter((c) => c.suit === trump);
       if (tm.length) return tm[0];
@@ -301,7 +405,11 @@ function chooseLead(s: PlayState, seat: Seat, hand: Hand): Card {
     const side = masters.filter((c) => c.suit !== trump);
     if (side.length) return highest(side);
   } else {
-    // notrump: cash masters
+    // notrump: cash out when that makes the contract, otherwise set up a long suit first
+    if (!enoughTricks(s, seat)) {
+      const dev = developLead(s, seat);
+      if (dev) return dev;
+    }
     const masters = hand.filter((c) => isMaster(s, c, hand));
     if (masters.length) return highest(masters);
   }
@@ -312,13 +420,23 @@ function chooseLead(s: PlayState, seat: Seat, hand: Hand): Card {
   return leadCardFromHolding(suitCards(hand, byLen[0]), s.trump === null).card;
 }
 
-/** Opening lead: longest-and-strongest against notrump; safe or sequence leads against a suit. */
+/**
+ * Opening lead: partner's suit when partner bid one; otherwise longest-and-strongest against notrump,
+ * and safe or sequence leads against a suit. Suits declarer's side bid are poor leads.
+ */
 function openingLead(s: PlayState, hand: Hand): Card {
   const L = lengths(hand);
+  const me = s.turn;
+  const partnerSuits = s.shown?.[partnerOf(me)] ?? [];
+  const theirSuits = [...(s.shown?.[s.declarer] ?? []), ...(s.shown?.[partnerOf(s.declarer)] ?? [])];
   const suits = SUITS.filter((x) => L[x] > 0 && x !== s.trump);
   if (!suits.length) return leadCardFromHolding(suitCards(hand, s.trump!), s.trump === null).card;
   if (s.trump === null) {
-    const best = [...suits].sort((a, b) => L[b] - L[a] || suitHcp(hand, b) - suitHcp(hand, a))[0];
+    // partner's suit (the one they bid first), unless they bid one declarer's side also bid
+    const pSuit = partnerSuits.find((x) => L[x] > 0 && !theirSuits.includes(x));
+    if (pSuit) return leadCardFromHolding(suitCards(hand, pSuit), true).card;
+    const len = (x: Suit) => L[x] - (theirSuits.includes(x) ? 2 : 0);
+    const best = [...suits].sort((a, b) => len(b) - len(a) || suitHcp(hand, b) - suitHcp(hand, a))[0];
     return leadCardFromHolding(suitCards(hand, best), true).card;
   }
   const scored = suits.map((x) => {
@@ -333,6 +451,8 @@ function openingLead(s: PlayState, hand: Hand): Card {
     if (r[0] === KING && r[1] !== QUEEN) score -= 4; // or from an unsupported king
     if (r[0] === QUEEN && r[1] !== JACK) score -= 2;
     if (r[0] <= 10) score += 2; // safe, passive
+    if (partnerSuits.includes(x) && !theirSuits.includes(x)) score += 9; // partner's suit
+    else if (theirSuits.includes(x)) score -= 3; // declarer's side bid it: their tricks, not ours
     return { x, score };
   });
   scored.sort((a, b) => b.score - a.score);

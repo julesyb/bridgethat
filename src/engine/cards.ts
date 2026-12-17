@@ -298,14 +298,25 @@ export function sureWinners(n: Hand, s: Hand): Record<Suit, number> {
   return out;
 }
 
-/** Losers per suit for declarer's side: missing aces, kings and queens among the first three cards of the longer holding. */
-export function losersBySuit(n: Hand, s: Hand): Record<Suit, number> {
+/**
+ * Losers per suit for declarer's side: missing aces, kings and queens among the first three cards of the longer holding.
+ * With a trump suit, losers are counted in the hand with more trumps, and a side suit where the other hand is shorter
+ * and holds a trump loses only as many rounds as that hand can follow to (the rest are ruffed).
+ */
+export function losersBySuit(n: Hand, s: Hand, trump?: Suit): Record<Suit, number> {
   const out = { S: 0, H: 0, D: 0, C: 0 } as Record<Suit, number>;
+  const [long, short] = trump && suitCards(s, trump).length > suitCards(n, trump).length ? [s, n] : [n, s];
   for (const suit of SUITS) {
     const ns = suitCards(n, suit);
     const ss = suitCards(s, suit);
     const ours = [...ns, ...ss].map((c) => c.rank);
-    out[suit] = [ACE, KING, QUEEN].slice(0, Math.max(ns.length, ss.length)).filter((r) => !ours.includes(r)).length;
+    let rounds = Math.max(ns.length, ss.length);
+    if (trump) {
+      rounds = suitCards(long, suit).length;
+      const sl = suitCards(short, suit).length;
+      if (suit !== trump && sl < rounds && suitCards(short, trump).length > 0) rounds = sl;
+    }
+    out[suit] = [ACE, KING, QUEEN].slice(0, Math.min(3, rounds)).filter((r) => !ours.includes(r)).length;
   }
   return out;
 }

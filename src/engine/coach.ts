@@ -45,8 +45,11 @@ export function tipFor(s: PlayState): string | null {
       // declarer may be North or South; dummy is declarer's partner
       const decl = s.declarer;
       const dum = partnerOf(decl);
-      const ruffsNeeded = SUITS.some((x) => x !== s.trump && suitCards(s.hands[dum], x).length <= 1 && suitCards(s.hands[decl], x).filter((c) => !isMaster(s, c, ours)).length >= 2);
-      if (!onlyTheirMasterLeft && !ruffsNeeded && ourTrumps.length > trumpsOut)
+      // (only while dummy still has trumps to ruff with)
+      const ruffsNeeded = suitCards(s.hands[dum], s.trump).length > 0 && SUITS.some((x) => x !== s.trump && suitCards(s.hands[dum], x).length <= 1 && suitCards(s.hands[decl], x).filter((c) => !isMaster(s, c, ours)).length >= 2);
+      // drawing trumps needs a trump in the hand on lead
+      const canDraw = suitCards(hand, s.trump).length > 0;
+      if (!onlyTheirMasterLeft && !ruffsNeeded && canDraw && ourTrumps.length > trumpsOut)
         return t(trumpsOut > 1 ? 'coach.tip.drawMany' : 'coach.tip.drawOne', { n: trumpsOut });
       if (ruffsNeeded) return t('coach.tip.ruffFirst');
     }

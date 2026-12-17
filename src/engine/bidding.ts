@@ -23,6 +23,15 @@ export function goodSuit(hand: Hand, s: Suit): boolean {
 }
 
 /**
+ * The Suit Quality Test for an overcall: the suit's length plus its honours (A K Q J T) should be at least
+ * the tricks the bid contracts for, 7 at the one level and 8 at the two. KJ8754 (6 + 2) overcalls at the one level.
+ */
+export function overcallQuality(hand: Hand, s: Suit, level: number): boolean {
+  const n = lengths(hand)[s];
+  return n >= 5 && n + honorsIn(hand, s, 5) >= level + 6;
+}
+
+/**
  * The system the robots bid and the coach explains: 'standard' (Standard American / 2-over-1, the app's default)
  * or 'acol' (as taught by the English Bridge Union: weak 1NT, four-card majors, weak twos). docs/BRIDGE_RULES.md.
  */
@@ -166,7 +175,12 @@ export function respondToMajor(hand: Hand, major: 'H' | 'S', system: BiddingSyst
   if (sup >= 3) {
     if (p < 5 && dp < 6) return { call: 'P', accept: [], reason: t('coach.maj.tooWeak', { p }) };
     if (p >= 13 && sup >= 4) return { call: '2NT', accept: [], reason: t('coach.maj.jacoby', { p }) };
-    if (p >= 13) return { call: '2NT', accept: [], reason: '', ambiguous: true };
+    if (p >= 13) {
+      // Jacoby 2NT promises four trumps: with three, bid a new suit first (forcing) and support the major next
+      if (major === 'H' && L.S >= 4) return { call: '1S', accept: [], reason: '', ambiguous: true };
+      const lower = (['D', 'C', ...(major === 'S' && L.H >= 5 ? ['H'] : [])] as Suit[]).sort((a, b) => L[b] - L[a] || (a === 'C' ? -1 : b === 'C' ? 1 : 0));
+      return { call: '2' + lower[0], accept: [], reason: '', ambiguous: true };
+    }
     // five trumps and shortness on a weak hand: the preemptive jump to game is standard
     if (sup >= 5 && p <= 9 && shortestOutside(hand, major) <= 1) return { call: '2' + major, accept: ['4' + major], reason: '', ambiguous: true };
     if (dp === 10 && p < 10) return { call: '2' + major, accept: ['3' + major], reason: '', ambiguous: true }; // the 10-point overlap
@@ -184,7 +198,8 @@ export function respondToMajor(hand: Hand, major: 'H' | 'S', system: BiddingSyst
   }
   if (major === 'H' && L.S >= 4 && p <= 16) return { call: '1S', accept: [], reason: t('coach.maj.oneSpade') };
   if (p <= 9) return { call: '1NT', accept: [], reason: t('coach.maj.1nt', { p, spades: major === 'H' ? t('coach.maj.noSpades') : '' }) };
-  if (p >= 11 && p <= 16) {
+  // two over one: 10 or more, as the lessons teach (docs/BRIDGE_RULES.md 13.1)
+  if (p >= 10 && p <= 16) {
     const lower = (['D', 'C', ...(major === 'S' ? ['H'] : [])] as Suit[]).filter((s) => L[s] >= (s === 'H' ? 5 : 4));
     if (lower.length === 1 || (lower.length > 1 && L[lower[0]] !== L[lower[1]])) {
       const s = lower.sort((a, b) => L[b] - L[a])[0];
@@ -207,15 +222,18 @@ export function directAction(hand: Hand, opened: Suit, balancing = 0): Advice {
   const unbid = SUITS.filter((s) => s !== opened);
   if (isBalanced(hand) && p >= 15 && p <= 18 && hasStopper(hand, opened))
     return { call: '1NT', accept: [], reason: t('coach.dir.1nt', { p }) };
-  const overcallSuits = unbid.filter((s) => L[s] >= 5 && goodSuit(hand, s));
-  if (p >= 12 && L[opened] <= 1 && unbid.every((s) => L[s] >= 3) && overcallSuits.length === 0)
+  const levelFor = (s: Suit) => (SUITS.indexOf(s) < SUITS.indexOf(opened) ? 1 : 2); // a higher-ranking suit fits at the one level
+  const overcallSuits = unbid.filter((s) => overcallQuality(hand, s, levelFor(s)));
+  // a takeout double: shortness in their suit (a doubleton needs a little more) and support for every other suit
+  const short = L[opened] <= 1 || (L[opened] === 2 && p >= 13);
+  if (p >= 12 && short && unbid.every((s) => L[s] >= 3) && overcallSuits.length === 0)
     return { call: 'X', accept: [], reason: t('coach.dir.double', { p }) };
   const longest = Math.max(...Object.values(L));
   if (unbid.filter((x) => L[x] >= 5).length >= 2) return { call: 'P', accept: [], reason: '', ambiguous: true }; // two-suiters: Michaels/Unusual 2NT or the higher suit
   if (longest >= 7 && p >= 14) return { call: 'X', accept: [], reason: '', ambiguous: true }; // too strong for a simple overcall
   if (p >= 8 && p <= 16 && overcallSuits.length === 1) {
     const s = overcallSuits[0];
-    const level = SUITS.indexOf(s) < SUITS.indexOf(opened) ? 1 : 2; // higher-ranking suit fits at 1 level
+    const level = levelFor(s);
     if (level === 2 && p < 11) return { call: 'P', accept: [], reason: '', ambiguous: true };
     return { call: `${level}${s}`, accept: [], reason: t('coach.dir.overcall', { p, suit: suitWord(s, true), level, sym: sym(s) }) };
   }

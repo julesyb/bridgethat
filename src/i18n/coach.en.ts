@@ -151,7 +151,7 @@ export const coachEn = {
   'coach.plan.nt': '{seat} has led and dummy is down. Before you play a card, count.\n\nYou need **{need} tricks**. Sure winners (top cards you can cash right now): **{total}** ({list}). {verdict}',
   'coach.plan.ntEnough': 'Enough on top: take them safely and don’t give the lead away needlessly.',
   'coach.plan.ntShort': 'You need {n} more. Which suit can you set up, and do you have the entries to reach it?',
-  'coach.plan.suit': '{seat} has led and dummy is down. In a suit contract, count **losers**.\n\nYou can afford **{canLose}**. Quick count, top three cards of each suit: **{losers}** ({list}). {verdict}',
+  'coach.plan.suit': '{seat} has led and dummy is down. In a suit contract, count **losers**.\n\nYou can afford **{canLose}**. Quick count, from the hand with more trumps, top three cards of each suit, less the rounds the short hand can ruff: **{losers}** ({list}). {verdict}',
   'coach.plan.suitOk': 'Within budget: draw trumps when it’s safe and take your tricks.',
   'coach.plan.suitOver': "That's {n} too many. Look for losers to ruff in dummy, to throw on extra winners, or a finesse.",
   // the review of a card, all four hands visible
