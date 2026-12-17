@@ -472,7 +472,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     ) : null;
   };
   const midMode = !!p.middle;
-  const { tw, th, pos } = trickPlace(m, leftEdge, rightEdge);
+  const { tw, th, pos } = trickPlace(m, leftEdge, rightEdge, { W: sideChipTop('W'), E: sideChipTop('E') });
 
   /** where a card comes from when it wasn't in a visible fan: the seat's edge of the table */
   const edge: Record<Seat, Box> = {
