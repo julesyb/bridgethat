@@ -91,7 +91,8 @@ const TRUMP_ORDER: Record<string, readonly ('S' | 'H' | 'D' | 'C')[]> = {
 /** Each trick card rests at a slight, fixed angle, like cards dropped on a real table. */
 const REST_ANGLE: Record<Seat, number> = { N: 3, E: -4, S: -2, W: 4 };
 
-type Box = { x: number; y: number; w: number };
+/** where a card sits: its top-left, its width, and (in a fan) its tilt */
+type Box = { x: number; y: number; w: number; rot?: number };
 
 const CardBack = memo(function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) {
   const c = useTheme();
@@ -157,14 +158,18 @@ type FanCardProps = { card: Card; seat: Seat; x: number; y: number; rot: number;
 const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, dim, inline, raised, ring }: FanCardProps) {
   const onPress = onPick ? () => onPick(seat, card) : undefined;
   const ax = useRef(new Animated.Value(x)).current;
+  // the fan is a curve, so closing it up moves each card down or up and changes its tilt too: all three glide together
+  const ay = useRef(new Animated.Value(y)).current;
+  const ar = useRef(new Animated.Value(rot)).current;
   const lift = useRef(new Animated.Value(0)).current;
   const up = useRef(new Animated.Value(raised ? 1 : 0)).current;
   useEffect(() => {
     Animated.timing(up, { toValue: raised ? 1 : 0, duration: dur(motion.base), easing: ease, useNativeDriver: native }).start();
   }, [raised, up]);
   useEffect(() => {
-    Animated.timing(ax, { toValue: x, duration: dur(motion.card), easing: ease, useNativeDriver: native }).start();
-  }, [x, ax]);
+    const go = (v: Animated.Value, to: number) => Animated.timing(v, { toValue: to, duration: dur(motion.card), easing: ease, useNativeDriver: native });
+    Animated.parallel([go(ax, x), go(ay, y), go(ar, rot)]).start();
+  }, [x, y, rot, ax, ay, ar]);
   const raise = (on: boolean) => Animated.timing(lift, { toValue: on ? 1 : 0, duration: dur(motion.fast), easing: ease, useNativeDriver: native }).start();
   return (
     <Animated.View
@@ -173,7 +178,7 @@ const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, 
         left: 0,
         top: 0,
         zIndex: z,
-        transform: [{ translateX: ax }, { translateY: Animated.add(Animated.add(y, Animated.multiply(up, -h * 0.12)), Animated.multiply(lift, -h * 0.08)) }, { rotate: `${rot}deg` }],
+        transform: [{ translateX: ax }, { translateY: Animated.add(Animated.add(ay, Animated.multiply(up, -h * 0.12)), Animated.multiply(lift, -h * 0.08)) }, { rotate: ar.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }) }],
       }}
     >
       <Pressable
@@ -219,6 +224,11 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
     return () => a.stop();
   }, [sweeping, gone]);
   const scale0 = from.w / w;
+  // the card scales about its middle, so its start is the middle of where it was, not the corner: no jump as it leaves
+  const fromX = from.x + (from.w - w) / 2 - to.x;
+  const fromY = from.y + (from.w / w - 1) * h / 2 - to.y;
+  // from a fan it keeps the tilt it had there; from a seat's edge it turns in
+  const rot0 = from.rot ?? REST_ANGLE[seat] * 3;
   const dx = sweep ? sweep.x - to.x : 0;
   const dy = sweep ? sweep.y - to.y : 0;
   return (
@@ -231,10 +241,10 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
         zIndex: 20,
         opacity: gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
         transform: [
-          { translateX: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [from.x - to.x, 0] }), Animated.multiply(gone, dx)) },
-          { translateY: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [from.y - to.y, 0] }), Animated.multiply(gone, dy)) },
+          { translateX: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] }), Animated.multiply(gone, dx)) },
+          { translateY: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [fromY, 0] }), Animated.multiply(gone, dy)) },
           { scale: t.interpolate({ inputRange: [0, 1], outputRange: [scale0, 1] }) },
-          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`${REST_ANGLE[seat] * 3}deg`, `${REST_ANGLE[seat]}deg`] }) },
+          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`${rot0}deg`, `${REST_ANGLE[seat]}deg`] }) },
         ],
       }}
     >
@@ -243,7 +253,7 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
   );
 }, (a: TrickCardProps, b: TrickCardProps) =>
   sameCard(a.card, b.card) && a.seat === b.seat && a.w === b.w && a.h === b.h && a.ring === b.ring &&
-  a.from.x === b.from.x && a.from.y === b.from.y && a.from.w === b.from.w && a.to.x === b.to.x && a.to.y === b.to.y &&
+  a.from.x === b.from.x && a.from.y === b.from.y && a.from.w === b.from.w && a.from.rot === b.from.rot && a.to.x === b.to.x && a.to.y === b.to.y &&
   (a.sweep && b.sweep ? a.sweep.x === b.sweep.x && a.sweep.y === b.sweep.y : !a.sweep === !b.sweep));
 
 /** What a lesson adds to a seat chip: a glow and a tap. */
@@ -359,8 +369,9 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
           const k = n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0;
           const x = start + xs[i];
           const y = ch * 0.18 + (arc ? k * k * lift : 0);
-          seen.set(cardId(cd), { x, y: top + y, w: cw });
           const legal = p.isLegal ? p.isLegal(seat, cd) : true;
+          // a playable card stands raised out of the hand, so the card that leaves starts from there
+          seen.set(cardId(cd), { x, y: top + y - (mixed && legal ? ch * 0.12 : 0), w: cw, rot: arc ? k * 7 : 0 });
           return (
             <FanCard
               key={cardId(cd)}
@@ -411,7 +422,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
           const y = top + r * L.dy;
           return row.map((cd, k) => {
             const x = x0 + k * L.dx;
-            seen.set(cardId(cd), { x, y, w: L.cw });
+            seen.set(cardId(cd), { x, y, w: L.cw, rot: 0 });
             const legal = p.isLegal ? p.isLegal(seat, cd) : true;
             return (
               <FanCard key={cardId(cd)} card={cd} x={x} y={y} rot={0} w={L.cw} h={L.ch} z={z++} seat={seat} dim={!!mine && !legal} onPick={mine && legal ? pick : undefined} ring={p.ringFor?.(seat, cd)} />
