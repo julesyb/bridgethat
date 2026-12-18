@@ -118,7 +118,8 @@ export function ScoreStory({
   const makes = contracts?.tricks ?? {};
   // the taught guideline: your side's points and trump fit, what they call for, and how the contract compares
   const guide = useMemo(() => guideFor(setup.deal, you), [setup, you]);
-  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }, guide.contract) : null;
+  // shown once every denomination is known from its natural declarer; a check from the other partner can still raise it
+  const top = contracts?.ready ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }, guide.contract) : null;
   // the contract that was played, at its best for your side, to set beside the best contract
   // (with the declarer who played it: the best of both partners is for the best contract, not this one)
   const mineTricks = earlyKnown ? (best[0] as number) : ours ? contracts?.tricksFor(setup.strain, declarer) : null;
@@ -130,7 +131,7 @@ export function ScoreStory({
   const bidCost = options.length && mineBest !== null ? Math.max(0, Math.max(...options) - mineBest) : 0;
   // what seeing all four hands says about the contract
   const seen = (() => {
-    if (!contracts || !contracts.done) return t('pts.bidWorking');
+    if (!contracts || !contracts.ready || (ours && mineTricks === undefined && !contracts.done)) return t('pts.bidWorking');
     const yours = contractText(setup.level, setup.strain);
     const mine = mineBest === null ? '?' : signed(mineBest);
     // the best contract, with the partner who should declare it when that is not who the study was about
