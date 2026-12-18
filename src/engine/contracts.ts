@@ -4,7 +4,7 @@
  *
  * Each denomination is a whole deal to solve, so the work runs in the background in short slices.
  */
-import type { Deal, Seat, Strain } from './cards';
+import { partnerOf, type Deal, type Seat, type Strain } from './cards';
 import { newPlay, type PlayState } from './play';
 import { DDSession } from './dds';
 
@@ -16,17 +16,32 @@ const WORK_MS = 12;
 const REST_MS = 12;
 
 export class ContractStudy {
-  /** tricks for declarer's side in each denomination. Missing: not yet known; null: too slow to work out */
+  /**
+   * tricks for declarer's side in each denomination, with whichever partner declares it better (the opening
+   * lead comes from a different seat, which often moves a trick). Missing: not yet known; null: too slow to work out
+   */
   tricks: Partial<Record<Strain, number | null>> = {};
+  /** which partner declares each denomination best (the seat the study was asked about wins a tie) */
+  by: Partial<Record<Strain, Seat>> = {};
   done = false;
   private at = 0;
   private dd: DDSession | null = null;
   private pos: PlayState | null = null;
   private from = 0;
   private listeners = new Set<() => void>();
+  /** each denomination solved from both seats: [the seat asked about, its partner] */
+  private seats: [Seat, Seat];
+  private got: Partial<Record<Strain, [number | null | undefined, number | null | undefined]>> = {};
 
-  constructor(private deal: Deal, private declarer: Seat, known: Partial<Record<Strain, number>> = {}) {
-    this.tricks = { ...known };
+  constructor(private deal: Deal, declarer: Seat, known: Partial<Record<Strain, number>> = {}) {
+    this.seats = [declarer, partnerOf(declarer)];
+    for (const [k, v] of Object.entries(known) as [Strain, number][]) this.got[k] = [v, undefined];
+  }
+
+  /** Tricks in `strain` with `seat` (one of the two partners) as declarer: undefined until known, null if too slow. */
+  tricksFor(strain: Strain, seat: Seat): number | null | undefined {
+    const i = this.seats.indexOf(seat);
+    return i < 0 ? undefined : this.got[strain]?.[i];
   }
 
   /** Watch for news. The study only runs in the background while someone is watching it. */
@@ -47,32 +62,49 @@ export class ContractStudy {
   run(ms: number): boolean {
     const end = Date.now() + ms;
     while (!this.done && Date.now() < end) {
-      const strain = STRAINS[this.at];
+      // jobs in order: each denomination from the seat asked about, then from its partner
+      const strain = STRAINS[this.at >> 1];
+      const side = (this.at & 1) as 0 | 1;
       if (strain === undefined) {
         this.done = true;
         break;
       }
-      if (this.tricks[strain] !== undefined) {
-        this.at++;
+      const pair = (this.got[strain] ??= [undefined, undefined]);
+      if (pair[side] !== undefined) {
+        this.next(strain);
         continue;
       }
+      const seat = this.seats[side];
       if (!this.dd || !this.pos) {
-        this.dd = new DDSession(strain === 'NT' ? null : strain, this.declarer);
-        this.pos = newPlay(this.deal, strain, this.declarer);
+        this.dd = new DDSession(strain === 'NT' ? null : strain, seat);
+        this.pos = newPlay(this.deal, strain, seat);
         this.from = this.dd.nodes;
       }
-      const v = this.dd.tricks(this.pos, SLICE);
-      const slow = v === undefined && this.dd.nodes - this.from > CAP;
+      // the partner's answer is nearly always within a trick of the first seat's, which makes a good first guess
+      const first = side === 1 ? pair[0] : undefined;
+      const v = this.dd.tricks(this.pos, SLICE, typeof first === 'number' ? first : undefined);
+      // the partner's solve gets half the time: if it runs out, the first seat's answer stands
+      const slow = v === undefined && this.dd.nodes - this.from > (side === 1 ? CAP / 2 : CAP);
       if (v !== undefined || slow) {
-        this.tricks = { ...this.tricks, [strain]: v ?? null };
+        pair[side] = v ?? null;
         this.dd = null;
         this.pos = null;
-        this.at++;
-        this.listeners.forEach((fn) => fn());
+        this.next(strain);
       }
     }
     if (this.done) this.listeners.forEach((fn) => fn());
     return this.done;
+  }
+
+  /** Move to the next job; once both seats of a denomination are settled, publish the better of the two. */
+  private next(strain: Strain) {
+    this.at++;
+    const [a, b] = this.got[strain]!;
+    if (a === undefined || b === undefined || this.tricks[strain] !== undefined) return;
+    const best = a === null ? b : b === null ? a : Math.max(a, b);
+    this.tricks = { ...this.tricks, [strain]: best };
+    if (best !== null) this.by = { ...this.by, [strain]: a !== null && a === best ? this.seats[0] : this.seats[1] };
+    this.listeners.forEach((fn) => fn());
   }
 }
 
