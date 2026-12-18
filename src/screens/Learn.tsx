@@ -31,7 +31,7 @@ function Fold({ open, onToggle, eyebrow, badge, title, right, bar, children }: {
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         style={({ pressed }) => ({ backgroundColor: pressed ? c.surfaceAlt : c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.line, paddingVertical: 14, paddingHorizontal: 16, minHeight: 64 })}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -136,7 +136,7 @@ export function Learn({ go, onBack }: { go: (a: NavIntent) => void; onBack: () =
             <Pressable
               onPress={() => toggle(unit.id)}
               accessibilityRole="button"
-              accessibilityState={{ expanded }}
+              aria-expanded={expanded}
               accessibilityLabel={unit.title}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16, minHeight: 64, backgroundColor: pressed || hovered ? c.surfaceAlt : 'transparent' })}
             >

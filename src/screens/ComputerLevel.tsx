@@ -71,7 +71,7 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (
               key={l.id}
               onPress={() => setLevel(l.id)}
               accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
+              aria-selected={on}
               accessibilityLabel={t(`level.${l.id}`)}
               style={({ pressed }) => ({ flex: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 4, borderRadius: 16, borderWidth: 1, borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : pressed ? c.surfaceAlt : c.surface })}
             >

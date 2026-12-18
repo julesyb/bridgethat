@@ -3,6 +3,7 @@
  * Made on the device from a short seed string, so nothing is fetched and nothing leaves the phone.
  * The same seed always draws the same avatar, so a seed is all that needs storing or sending to friends.
  */
+import { decorative } from './a11y';
 import { memo, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Rect } from 'react-native-svg';
@@ -53,14 +54,14 @@ export const Avatar = memo(function Avatar({ seed, size: S = 40, ring }: { seed:
   const ch = characterById(seed);
   if (ch)
     return (
-      <View accessibilityLabel={ch.label} style={{ width: S, height: S, borderRadius: S * 0.3, overflow: 'hidden', borderWidth: ring ? 2.5 : 0, borderColor: ring }}>
+      <View {...decorative} style={{ width: S, height: S, borderRadius: S * 0.3, overflow: 'hidden', borderWidth: ring ? 2.5 : 0, borderColor: ring }}>
         <Svg width="100%" height="100%" viewBox="0 0 100 100">
           <CharacterArt ch={ch} />
         </Svg>
       </View>
     );
   return (
-    <View style={{ width: S, height: S, borderRadius: S * 0.3, overflow: 'hidden', borderWidth: ring ? 2.5 : 0, borderColor: ring }}>
+    <View {...decorative} style={{ width: S, height: S, borderRadius: S * 0.3, overflow: 'hidden', borderWidth: ring ? 2.5 : 0, borderColor: ring }}>
       <Svg width="100%" height="100%" viewBox="0 0 100 100">
         <Defs>
           <ClipPath id={id}>

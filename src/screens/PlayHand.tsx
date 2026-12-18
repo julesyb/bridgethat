@@ -568,11 +568,11 @@ export function TipBubble({ text, onClose }: { text: string; onClose: () => void
           <Rich text={open ? text : head} style={{ fontSize: fs, lineHeight: fs * 1.35 }} />
         </View>
         {more && !open ? (
-          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8} style={{ paddingLeft: 6 }}>
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={12} style={{ paddingLeft: 6, minHeight: 32, justifyContent: 'center' }}>
             <Text style={{ fontFamily: font.semibold, fontSize: fs, color: c.primary }}>{t('play.more')}</Text>
           </Pressable>
         ) : null}
-        <Pressable onPress={onClose} accessibilityLabel={t('play.closeTip')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('play.closeTip')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <IconClose color={c.inkSoft} size={16} />
         </Pressable>
       </View>
@@ -759,7 +759,7 @@ export function ResultScreen({ setup, final, session, onDebrief, onNew, onReplay
                 {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : pts > 0 ? t('play.youScored', { n: pts }) : pts < 0 ? t('play.theyScored', { n: -pts }) : t('play.noScore')}
               </Text>
               {why.length ? (
-                <Pressable onPress={() => setExplained((x) => !x)} accessibilityRole="button" accessibilityState={{ expanded: explained }} hitSlop={8} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: explained ? c.surfaceAlt : 'transparent', borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.7 : 1 })}>
+                <Pressable onPress={() => setExplained((x) => !x)} accessibilityRole="button" aria-expanded={explained} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: explained ? c.surfaceAlt : 'transparent', borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.7 : 1 })}>
                   <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t(explained ? 'explain.hide' : 'explain.button')}</Text>
                 </Pressable>
               ) : null}

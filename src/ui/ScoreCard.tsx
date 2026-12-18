@@ -8,11 +8,11 @@ import { SUIT_TEXT } from './glyph';
  */
 import { ScrollView, Text, View } from 'react-native';
 import { font, lean, paper, size, useTheme } from './theme';
-import { isRed, sideOf, type Seat } from '../engine/cards';
+import { isRed, sideOf, type Seat, type Strain } from '../engine/cards';
 import type { ScoreRow } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoDeal, type Vul } from '../engine/chicago';
 import { rubberPad, type PadEntry } from '../engine/rubber';
-import { seatName, strainText, t } from '../i18n';
+import { seatName, strainText, suitWord, t } from '../i18n';
 
 /** Vulnerability as players write it: None, N-S, E-W, Both. */
 export const vulText = (v: Vul) => (v === 'None' ? t('chicago.vulNone') : v === 'Both' ? t('chicago.vulBoth') : v === 'NS' ? 'N-S' : 'E-W');
@@ -63,7 +63,7 @@ export function ScoreCard({ rows, maxRows = 6, chicago, rubber, total, you = 'S'
           const pts = rw - rt;
           return (
             <Fragment key={i}>
-            <View accessible accessibilityLabel={`${chicago ? i + 1 : r.board}. ${k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })} ${resultText(r.result)}` : t('bid.passedOut')}. ${signed(pts)}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: i ? 1 : 0, borderTopColor: RULE }}>
+            <View accessible accessibilityLabel={`${chicago ? i + 1 : r.board}. ${k ? `${contractSpoken(k)} ${k.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })} ${resultText(r.result)}` : t('bid.passedOut')}. ${signed(pts)}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: rowH, borderTopWidth: i ? 1 : 0, borderTopColor: RULE }}>
               <Text style={[printed, { width: numW, textAlign: 'center', letterSpacing: 0 }]}>{chicago ? i + 1 : r.board}</Text>
               <Text numberOfLines={1} style={[written, lean(i), { flex: 1 }]}>
                 {k ? (
@@ -80,7 +80,7 @@ export function ScoreCard({ rows, maxRows = 6, chicago, rubber, total, you = 'S'
               <View style={col}>{points(they, i + 2)}</View>
             </View>
             {extras.map((x, j) => (
-              <View key={j} accessible accessibilityLabel={`${x.label}: ${x.we || x.they}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH, borderTopWidth: 1, borderTopColor: RULE }}>
+              <View key={j} accessible accessibilityLabel={`${x.label}: ${x.we || x.they}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: rowH, borderTopWidth: 1, borderTopColor: RULE }}>
                 <View style={{ width: numW }} />
                 <Text numberOfLines={1} style={[written, lean(i + j + 1), { flex: 1 }]}>{x.label}</Text>
                 <View style={col}>{points(x.we, i + j + 1)}</View>
@@ -102,7 +102,7 @@ export function ScoreCard({ rows, maxRows = 6, chicago, rubber, total, you = 'S'
       </ScrollView>
       {/* the totals, under a heavy rule at the foot of the pad */}
       {total ? (
-        <View accessible accessibilityLabel={`${t('score.total')}: ${t('score.totalLine', { we: total.we, they: total.they })}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH + 6, borderTopWidth: 2, borderTopColor: PRINT }}>
+        <View accessible accessibilityLabel={`${t('score.total')}: ${t('score.totalLine', { we: total.we, they: total.they })}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: rowH + 6, borderTopWidth: 2, borderTopColor: PRINT }}>
           <Text style={[printed, { flex: 1, paddingLeft: numW }]}>{t('score.total').toUpperCase()}</Text>
           <View style={col}><Text style={[written, lean(1), { fontSize: hand + 4, lineHeight: hand + 8, fontVariant: ['tabular-nums'] }]}>{total.we}</Text></View>
           <View style={col}><Text style={[written, lean(2), { fontSize: hand + 4, lineHeight: hand + 8, fontVariant: ['tabular-nums'] }]}>{total.they}</Text></View>
@@ -142,10 +142,10 @@ function RubberSheet({ rows, total, you }: { rows: ScoreRow[]; total?: { we: num
   };
   const contractLabel = (e: PadEntry) => {
     const k = rows[e.row]?.contract;
-    return k ? `${k.level}${strainText(k.strain)}${k.doubled === 2 ? 'XX' : k.doubled === 1 ? 'X' : ''} ${k.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })}` : '';
+    return k ? `${contractSpoken(k)} ${k.declarer === you ? t('bid.byYou') : t('bid.by', { seat: seatName(k.declarer) })}` : '';
   };
   const line = (e: PadEntry, label: React.ReactNode, spoken: string, i: number, key: string) => (
-    <View key={key} accessible accessibilityLabel={`${spoken}: ${e.points} ${e.side === us ? t('score.we') : t('score.they')}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH }}>
+    <View key={key} accessible accessibilityLabel={`${spoken}: ${e.points} ${e.side === us ? t('score.we') : t('score.they')}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: rowH }}>
       <Text numberOfLines={1} style={[note, { flex: 1, paddingLeft: 6 }]}>{label}</Text>
       <View style={col()}>{e.side === us ? <Text style={[written, lean(i), { fontVariant: ['tabular-nums'] }]}>{e.points}</Text> : null}</View>
       <View style={col(true)}>{e.side !== us ? <Text style={[written, lean(i + 2), { fontVariant: ['tabular-nums'] }]}>{e.points}</Text> : null}</View>
@@ -177,7 +177,7 @@ function RubberSheet({ rows, total, you }: { rows: ScoreRow[]; total?: { we: num
         </View>
       ))}
       {total ? (
-        <View accessible accessibilityLabel={`${t('score.total')}: ${t('score.totalLine', { we: total.we, they: total.they })}`} style={{ flexDirection: 'row', alignItems: 'center', height: rowH + 10, borderTopWidth: 2, borderTopColor: PRINT }}>
+        <View accessible accessibilityLabel={`${t('score.total')}: ${t('score.totalLine', { we: total.we, they: total.they })}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: rowH + 10, borderTopWidth: 2, borderTopColor: PRINT }}>
           <Text style={[printed, { flex: 1, paddingLeft: 6 }]}>{t('score.total').toUpperCase()}</Text>
           <View style={col()}><Text style={[written, lean(1), { fontSize: hand + 4, lineHeight: hand + 8, fontVariant: ['tabular-nums'] }]}>{total.we}</Text></View>
           <View style={col(true)}><Text style={[written, lean(2), { fontSize: hand + 4, lineHeight: hand + 8, fontVariant: ['tabular-nums'] }]}>{total.they}</Text></View>
@@ -189,3 +189,10 @@ function RubberSheet({ rows, total, you }: { rows: ScoreRow[]; total?: { we: num
 
 /** A block below the line that reached game: 100 trick points for one side. */
 const done = (g: PadEntry[]) => (['NS', 'EW'] as const).some((s) => g.filter((e) => e.side === s).reduce((n, e) => n + e.points, 0) >= 100);
+
+/** A contract as a screen reader should say it: "4 spades doubled", not "4♠X". */
+function contractSpoken(k: { level: number; strain: Strain; doubled?: number }): string {
+  const strain = k.strain === 'NT' ? t('table.noTrumps') : suitWord(k.strain);
+  const dbl = k.doubled === 2 ? ` ${t('call.redoubleSpoken')}` : k.doubled === 1 ? ` ${t('call.doubleSpoken')}` : '';
+  return `${k.level} ${strain}${dbl}`;
+}

@@ -160,7 +160,7 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
                 onPress={() => go(i)}
                 accessibilityRole="button"
                 accessibilityLabel={t('debrief.goToNote', { n: i + 1 })}
-                style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: i === trick ? c.badMark : c.badSoft, opacity: pressed ? 0.85 : 1 })}
+                style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: i === trick ? c.badMark : c.badSoft, opacity: pressed ? 0.85 : 1 })}
               >
                 <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: i === trick ? '#FFFFFF' : c.bad }}>{t('debrief.trickN', { n: i + 1 })}</Text>
               </Pressable>
@@ -180,9 +180,9 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {arrow(-1)}
-            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2 }}>
+            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}>
               {final.tricks.map((_, i) => (
-                <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: i + 1 }) + (flagged.has(i) ? t('debrief.betterPossible') : '')} hitSlop={8} style={{ width: 16, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: i + 1 }) + (flagged.has(i) ? t('debrief.betterPossible') : '')} aria-selected={i === trick} style={{ flex: 1, maxWidth: 30, minWidth: 18, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ width: i === trick ? 14 : 9, height: i === trick ? 14 : 9, borderRadius: 7, backgroundColor: flagged.has(i) ? c.badMark : i === trick ? c.cardBack : c.line }} />
                 </Pressable>
               ))}

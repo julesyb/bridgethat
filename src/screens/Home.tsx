@@ -40,7 +40,7 @@ export function Home({ go, saved, onResume }: { go: (a: NavIntent) => void; save
     <Screen tabs={false}>
       <View style={{ alignItems: 'center' }}>
         <View style={{ position: 'absolute', right: 0, top: 0 }}>
-          <Pressable onPress={() => go({ type: 'me' })} accessibilityLabel={t('home.you')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => go({ type: 'me' })} accessibilityRole="button" accessibilityLabel={t('home.you')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
             {p.avatar ? <Avatar seed={p.avatar} size={36} /> : <IconPerson color={c.ink} />}
           </Pressable>
         </View>

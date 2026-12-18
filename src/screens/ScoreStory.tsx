@@ -281,7 +281,7 @@ export function ScoreStory({
             const r = rows.find((x) => x.k === k);
             const net = r ? (ours ? r.after - r.before : r.before - r.after) : 0;
             return (
-              <Pressable key={k} onPress={() => onTrick(k)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: k + 1 })} hitSlop={4} style={({ pressed }) => ({ flex: 1, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: net > 0 ? c.good : net < 0 ? c.bad : c.surfaceAlt, opacity: pressed ? 0.7 : 1 })}>
+              <Pressable key={k} onPress={() => onTrick(k)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: k + 1 })} style={({ pressed }) => ({ flex: 1, minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: net > 0 ? c.good : net < 0 ? c.bad : c.surfaceAlt, opacity: pressed ? 0.7 : 1 })}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: net ? '#FFFFFF' : c.inkSoft, fontVariant: ['tabular-nums'] }}>{k + 1}</Text>
               </Pressable>
             );

@@ -91,7 +91,7 @@ export function PlayMenu({ go, onBack }: { go: (a: NavIntent) => void; onBack: (
                   <Pressable
                     onPress={() => setOpen(open === i ? null : i)}
                     accessibilityRole="button"
-                    accessibilityState={{ expanded: open === i }}
+                    aria-expanded={open === i}
                     style={({ pressed }) => ({
                       flexDirection: 'row',
                       alignItems: 'center',

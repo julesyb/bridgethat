@@ -443,7 +443,7 @@ function TableStage(props: {
   const top = (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable onPress={props.onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
+        <Pressable onPress={props.onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
           <Text style={{ fontFamily: font.regular, fontSize: size.body + 2, color: c.inkSoft, marginTop: -2 }}>×</Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t('common.close')}</Text>
         </Pressable>

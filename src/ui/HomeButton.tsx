@@ -17,7 +17,7 @@ export function HomeButton({ onPress, label = t('common.home'), compact }: { onP
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({ height: 44, minWidth: 44, borderRadius: radius.chip, backgroundColor: softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: compact ? 10 : 14, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ minHeight: 44, minWidth: 44, borderRadius: radius.chip, backgroundColor: softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: compact ? 10 : 14, opacity: pressed ? 0.8 : 1 })}
     >
       <IconBack color={c.ink} size={20} />
       {compact ? null : <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{label}</Text>}

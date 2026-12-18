@@ -18,7 +18,8 @@ import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, onFill, onFillInk, paper, radius, size, softFill, space, useTheme } from '../ui/theme';
 import { Felt } from '../ui/Felt';
-import { hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
+import { decorative } from '../ui/a11y';
+import { handSpoken, hcp, isRed, partnerOf, sideOf, suitCards, type Card, type Seat } from '../engine/cards';
 import { auctionOver, contractOf, meaningOf, robotCall, seatAt, toCall, type Auction, type Call } from '../engine/auction';
 import { hintFor } from '../engine/review';
 import type { BiddingSystem } from '../engine/bidding';
@@ -46,12 +47,12 @@ function HandRow({ cards, maxCard = 104, counted = false }: { cards: Card[]; max
   list.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
   const start = (w - (cw + (xs[n - 1] ?? 0))) / 2;
   return (
-    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ height: cw * 1.4, width: '100%' }}>
+    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} accessible accessibilityRole="image" accessibilityLabel={handSpoken(cards)} style={{ height: cw * 1.4, width: '100%' }}>
       {list.map((cd, i) => {
         const shown = i < n - 1 ? xs[i + 1] - xs[i] : cw;
         const badge = Math.max(14, Math.min(22, Math.min(shown, cw) - 4));
         return (
-          <View key={`${cd.suit}${cd.rank}`} style={{ position: 'absolute', left: start + xs[i], top: 0, zIndex: i }}>
+          <View key={`${cd.suit}${cd.rank}`} {...decorative} style={{ position: 'absolute', left: start + xs[i], top: 0, zIndex: i }}>
             <PlayingCard card={cd} w={cw} h={cw * 1.4} />
             {counted && HCP_OF[cd.rank] ? (
               // the card's points, in the strip of the card that stays visible
@@ -217,7 +218,7 @@ export function Bidding({
                 <Pressable
                   onPress={() => update((x) => ({ ...x, countPoints: !x.countPoints }))}
                   accessibilityRole="switch"
-                  accessibilityState={{ checked: !!p.countPoints }}
+                  aria-checked={!!p.countPoints}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: p.countPoints ? onFill(c) : softFill(c), opacity: pressed ? 0.8 : 1 })}
                 >
                   <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: p.countPoints ? onFillInk(c) : c.ink }}>{'\u2211'}</Text>
@@ -250,8 +251,8 @@ export function Bidding({
   );
   const waitWords = !myTurn && !over ? <Text style={{ fontFamily: font.medium, fontSize: size.body, color: c.inkFaint }}>{t('bid.theirTurn', { seat: who?.[turn] ?? seatName(turn) })}</Text> : null;
   const turnLine = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: small ? 40 : 48, marginBottom: small ? 4 : 8 }}>
-      <View style={{ flex: 1 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: small ? 40 : 48, marginBottom: small ? 4 : 8 }}>
+      <View style={{ flex: 1, minWidth: '30%' }}>
         {myTurn ? (
           <FadeIn key={a.calls.length} rise={4}>
             {turnWords}
@@ -261,14 +262,16 @@ export function Bidding({
         )}
       </View>
       {humans.length ? (
-        <View style={{ width: '58%', flexDirection: 'row', gap: 8 }}>
+        // with large text the two buttons take their own full-width line, so "Annoncer" never breaks or cuts off
+        <View style={{ width: p.textScale >= 1.3 ? '100%' : '58%', flexDirection: 'row', gap: 8 }}>
           <Pressable
             testID="call-P"
             onPress={() => call('P')}
             disabled={!myTurn}
             accessibilityRole="button"
             accessibilityLabel={t('call.pass')}
-            style={({ pressed }) => ({ flex: 1, paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: hintPass ? 2.5 : 1, borderColor: hintPass ? c.accent : c.line, opacity: !myTurn ? 0.45 : pressed ? 0.8 : 1 })}
+            aria-disabled={!myTurn}
+            style={({ pressed }) => ({ flex: 1, minHeight: 44, justifyContent: 'center', paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.surface, borderWidth: hintPass ? 2.5 : 1, borderColor: hintPass ? c.accent : c.line, opacity: !myTurn ? 0.6 : pressed ? 0.8 : 1 })}
           >
             <Text style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: c.ink }}>{t('call.pass')}</Text>
           </Pressable>
@@ -278,9 +281,11 @@ export function Bidding({
             onPress={() => chosen && call(chosen)}
             disabled={!myTurn || !chosen}
             accessibilityRole="button"
-            style={({ pressed }) => ({ flex: 1.2, paddingVertical: small ? 9 : 12, borderRadius: 12, alignItems: 'center', backgroundColor: c.primary, borderWidth: 1, borderColor: c.primary, opacity: !myTurn || !chosen ? 0.35 : pressed ? 0.8 : 1 })}
+            aria-disabled={!myTurn || !chosen}
+            // off: an outline with readable text rather than a faded green, which all but vanished in dark mode
+            style={({ pressed }) => ({ flex: 1.2, minHeight: 44, justifyContent: 'center', paddingVertical: small ? 9 : 12, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', backgroundColor: !myTurn || !chosen ? 'transparent' : c.primary, borderWidth: 1, borderColor: !myTurn || !chosen ? c.lineControl : c.primary, opacity: pressed ? 0.8 : 1 })}
           >
-            <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: c.onPrimary }}>
+            <Text numberOfLines={2} style={{ textAlign: 'center', fontFamily: font.semibold, fontSize: small ? size.body - 1 : size.body + 1, color: !myTurn || !chosen ? c.inkSoft : c.onPrimary }}>
               {chosen === 'X' ? t('call.double') : chosen === 'XX' ? t('call.redouble') : chosen ? t('bid.placeCall', { call: textSuits(callText(chosen)) }) : t('bid.place')}
             </Text>
           </Pressable>
@@ -449,7 +454,7 @@ export function Bidding({
               <View style={split ? { backgroundColor: c.surface, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, marginVertical: 8 } : undefined}>
               {turnLine}
               <Brackets color={myTurn ? c.primary : 'transparent'} arm={24} weight={3} pad={short ? 8 : 12} style={{ marginHorizontal: short ? -8 : -12 }}>
-                <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.45 }}>
+                <View pointerEvents={myTurn ? 'auto' : 'none'} style={{ opacity: myTurn ? 1 : 0.6 }}>
                   <BidBox noPass large={!tight && !compact && !(split && !roomy)} key={`box-${a.calls.length}`} auction={{ dealer: a.dealer, calls: a.calls }} chosen={chosen} onBid={(x) => { setPicked(null); setChosen((cur) => (cur === x ? null : x)); }} glow={showHint ? hint!.call : undefined} />
                 </View>
               </Brackets>
