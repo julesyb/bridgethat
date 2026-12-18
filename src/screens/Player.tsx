@@ -14,6 +14,7 @@ import { useLayout } from '../ui/layout';
 import { GameTable, type SeatInfo } from '../ui/GameTable';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { Header } from '../ui/Header';
+import { useBack } from '../ui/back';
 import { Coach, type CoachTone } from '../ui/Coach';
 import { Pill } from '../ui/Tiles';
 import { Btn, Choice, Rich, Progress as Bar, Title } from '../ui/kit';
@@ -329,6 +330,8 @@ function TableStage(props: {
 }) {
   const { stepKey, step, onRecord, onCue, onReady } = props;
   const c = useTheme();
+  // back closes the lesson the way the Close button does, keeping your place
+  useBack(props.onClose);
   const { p } = useProgress();
   const { width, height, landscape, short } = useLayout();
   // tablets, desktops and phones held sideways: the table on the left, the lesson in a panel on the right

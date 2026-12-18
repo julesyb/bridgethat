@@ -12,6 +12,7 @@ import { font, size, useTheme } from '../ui/theme';
 import { AuctionView, CardFace } from '../ui/bridge';
 import { Progress as Bar, Rich } from '../ui/kit';
 import { Pill } from '../ui/Tiles';
+import { useBack } from '../ui/back';
 import { isRed, sideOf, tricksNeeded, type Seat, type Strain } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import type { PlaySetup } from '../engine/setup';
@@ -70,6 +71,7 @@ export function ScoreStory({
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  useBack(onBack);
   const study = useStudy(setup, final, you);
   const { best, changes, done } = study;
   const declarer = setup.declarer ?? 'S';
@@ -174,9 +176,29 @@ export function ScoreStory({
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* the way back stays at the top while the review scrolls: a clear button, never a faint link */}
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 8, maxWidth: 560, width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          hitSlop={8}
+          style={({ pressed }) => ({ minHeight: 44, paddingLeft: 12, paddingRight: 18, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}
+        >
+          <Text style={{ fontFamily: font.semibold, fontSize: size.heading, lineHeight: size.heading * 1.1, color: c.ink, marginTop: -2 }}>{'‹'}</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('common.back')}</Text>
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        {setup.board ? <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>{t('bid.explainBoard', { n: setup.board })}</Text> : null}
+        {onHome ? (
+          <Pressable onPress={onHome} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('common.home')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <ScrollView
         contentContainerStyle={{
-          paddingTop: insets.top + 8,
+          paddingTop: 4,
           paddingHorizontal: 18,
           paddingBottom: insets.bottom + 24,
           maxWidth: 560,
@@ -184,43 +206,6 @@ export function ScoreStory({
           alignSelf: 'center',
         }}
       >
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            minHeight: 44,
-          }}
-        >
-          <Pressable onPress={onBack} accessibilityRole="button" hitSlop={8}>
-            <Text
-              style={{
-                fontFamily: font.regular,
-                fontSize: size.body,
-                color: c.inkSoft,
-              }}
-            >
-              {'‹ '}
-              {t('common.back')}
-            </Text>
-          </Pressable>
-          {setup.board ? (
-            <Text
-              style={{
-                fontFamily: font.regular,
-                fontSize: size.body,
-                color: c.inkSoft,
-              }}
-            >
-              {t('bid.explainBoard', { n: setup.board })}
-            </Text>
-          ) : null}
-          {onHome ? (
-            <Pressable onPress={onHome} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('common.home')}</Text>
-            </Pressable>
-          ) : null}
-        </View>
 
         <Text
           style={{

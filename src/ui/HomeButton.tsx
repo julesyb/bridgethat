@@ -6,9 +6,12 @@ import { Pressable, Text } from 'react-native';
 import { IconBack } from './icons';
 import { font, radius, size, softFill, useTheme } from './theme';
 import { t } from '../i18n';
+import { useBack } from './back';
 
 export function HomeButton({ onPress, label = t('common.home'), compact }: { onPress: () => void; label?: string; compact?: boolean }) {
   const c = useTheme();
+  // at a table, the back button leaves the way this button does (asking first where there is something to lose)
+  useBack(onPress);
   return (
     <Pressable
       onPress={onPress}

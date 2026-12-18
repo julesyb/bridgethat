@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Linking, Platform, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -23,6 +23,7 @@ import { Friends } from './src/screens/Friends';
 import { loadRoom, type SavedRoom } from './src/net/saved';
 // from seating, not room: room pulls in the realtime client, which loads only when a live table opens
 import { newRoomCode } from './src/net/seating';
+import { goBack } from './src/ui/back';
 import { clearHand, loadHand, type SavedHand } from './src/savedHand';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
@@ -81,20 +82,35 @@ function Main() {
     if (!overlay) loadHand().then(setSavedHand);
   }, [overlay]);
 
+  // Back (Android's button, the browser's back) does what the screen's own way out does: closing a lesson keeps
+  // your place, leaving a table asks first, a review goes back to the result. Only screens without one fall back here.
+  const back = useRef<() => boolean>(() => false);
+  back.current = () => {
+    if (goBack()) return true;
+    if (overlay) {
+      setOverlay(null);
+      return true;
+    }
+    if (page !== 'home') {
+      setPage('home');
+      return true;
+    }
+    return false;
+  };
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (overlay) {
-        setOverlay(null);
-        return true;
-      }
-      if (page !== 'home') {
-        setPage('home');
-        return true;
-      }
-      return false;
-    });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => back.current());
     return () => sub.remove();
-  }, [overlay, page]);
+  }, []);
+  useEffect(() => {
+    // the web: one spare history entry catches the browser's back, so it steps back in the app instead of leaving
+    // the site mid-lesson. On the home screen, with nowhere to go back to in the app, back leaves as usual.
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.history?.pushState) return;
+    const arm = () => window.history.pushState({ bridgeThat: true }, '');
+    arm();
+    const onPop = () => (back.current() ? arm() : window.history.back());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const start = useCallback((make: () => Session) => {
     const s = make();

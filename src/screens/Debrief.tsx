@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { textSuits } from '../ui/glyph';
 import { Pressable, Text, View } from 'react-native';
+import { useBack } from '../ui/back';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Progress as Bar, Rich } from '../ui/kit';
 import { font, radius, size, ThemeContext, useAppTheme, useTheme } from '../ui/theme';
@@ -57,6 +58,7 @@ export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: 
 
 function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, you }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void; start: number; you: Seat }) {
   const c = useTheme();
+  useBack(onBack);
   const insets = useSafeAreaInsets();
   const { big, landscape, width } = useLayout();
   // landscape screens put the panel beside the table, so the table keeps the full height for all four hands
@@ -126,7 +128,7 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
     <View style={{ flex: 1, backgroundColor: c.table }}>
       {/* top bar: back, and where you are in the hand */}
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('common.back')} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.chip, backgroundColor: 'rgba(255,255,255,0.55)', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('common.back')} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.chip, backgroundColor: '#FFFFFF', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
           <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{'‹'} {t('common.back')}</Text>
         </Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>

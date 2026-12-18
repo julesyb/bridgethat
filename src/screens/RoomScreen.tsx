@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUIT_TEXT } from '../ui/glyph';
+import { useBack } from '../ui/back';
 import { Text, View } from 'react-native';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
@@ -746,6 +747,8 @@ function gameChip(s: Session, viewer: Seat, handOver: boolean): string {
 /** Asked before leaving a table that is under way. */
 function LeaveTable({ host, onLeave, onStay }: { host: boolean; onLeave: () => void; onStay: () => void }) {
   const c = useTheme();
+  // back on the question keeps playing
+  useBack(onStay);
   return (
     <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 300 }}>
       <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>

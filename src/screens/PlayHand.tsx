@@ -14,6 +14,7 @@ import { TableHeader } from '../ui/TableHeader';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
+import { useBack } from '../ui/back';
 import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, type Strain, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
@@ -220,6 +221,8 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
 /** Asked when you leave a game against the computer: save it for later, end it, or keep playing. */
 function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () => void; onStay: () => void }) {
   const c = useTheme();
+  // back on a question closes it and keeps playing
+  useBack(onStay);
   return (
     <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
       <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
@@ -236,6 +239,7 @@ function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () =>
 /** Asked when you redeal in the middle of the play. */
 function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => void }) {
   const c = useTheme();
+  useBack(onStay);
   return (
     <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
       <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
