@@ -65,7 +65,13 @@
           "data": [
             {
               "scheme": "https",
-              "host": "bridgethat.app"
+              "host": "bridgethat.app",
+              "pathPrefix": "/r/"
+            },
+            {
+              "scheme": "https",
+              "host": "bridgethat.app",
+              "pathPrefix": "/c/"
             }
           ],
           "category": [

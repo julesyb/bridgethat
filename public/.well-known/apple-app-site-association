@@ -2,10 +2,25 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["3F3D6DY5HC.com.jbi.bridgethat"],
-        "components": [{ "/": "/*", "comment": "Open Bridge That links in the app" }]
+        "appIDs": [
+          "3F3D6DY5HC.com.jbi.bridgethat"
+        ],
+        "components": [
+          {
+            "/": "/r/*",
+            "comment": "Live tables with friends"
+          },
+          {
+            "/": "/c/*",
+            "comment": "Deal challenges"
+          }
+        ]
       }
     ]
   },
-  "webcredentials": { "apps": ["3F3D6DY5HC.com.jbi.bridgethat"] }
+  "webcredentials": {
+    "apps": [
+      "3F3D6DY5HC.com.jbi.bridgethat"
+    ]
+  }
 }

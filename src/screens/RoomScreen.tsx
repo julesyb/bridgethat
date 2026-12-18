@@ -54,7 +54,11 @@ const WAKE_AFTER_MS = 3000;
 const HOST_GONE_MS = 60_000;
 
 /** `resume`: this device's seat from before a reload or a dropped connection. `onCodeTaken`: a new table's code is already in use. */
-export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume, appTheme, onCodeTaken }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom; appTheme?: Palette; onCodeTaken?: () => void }) {
+/**
+ * `link`: a link opened while at this table (another table, or a challenge). The table asks first, then calls
+ * `onLink(true)` once it has been left properly, or `onLink(false)` to stay.
+ */
+export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume, appTheme, onCodeTaken, link, onLink }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom; appTheme?: Palette; onCodeTaken?: () => void; link?: string | null; onLink?: (leave: boolean) => void }) {
   const game = useTheme();
   const { p, update } = useProgress();
   const back = resume?.code === code && resume.host === host ? resume : undefined;
@@ -714,7 +718,18 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         {stage()}
         {leaving ? <LeaveTable host={host} onLeave={onExit} onStay={() => setLeaving(false)} /> : null}
-        {hostGone && !leaving ? (
+        {link && onLink ? (
+          <LeaveForLink
+            host={host}
+            lobby={table.phase === 'lobby'}
+            onLeave={() => {
+              onExit();
+              onLink(true);
+            }}
+            onStay={() => onLink(false)}
+          />
+        ) : null}
+        {hostGone && !leaving && !link ? (
           <HostGone
             onLeave={onExit}
             onWait={() => {
@@ -787,6 +802,22 @@ function gameChip(s: Session, viewer: Seat, handOver: boolean): string {
   }
   // the deal being played goes on the sheet with its last card, so a finished hand is already counted
   return t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, Math.max(1, dealsPlayed(s) + (handOver ? 0 : 1))), of: CHICAGO_DEALS });
+}
+
+/** A link was opened while at this table: leave the table for it, or stay. */
+function LeaveForLink({ host, lobby, onLeave, onStay }: { host: boolean; lobby: boolean; onLeave: () => void; onStay: () => void }) {
+  const c = useTheme();
+  useBack(onStay);
+  return (
+    <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 310 }}>
+      <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('room.linkTitle')}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4, marginBottom: 8 }}>{t(lobby ? 'room.linkLobby' : host ? 'room.leaveHost' : 'room.leaveGuest')}</Text>
+        <Btn title={t('room.stayHere')} onPress={onStay} />
+        <Btn title={t('room.leaveAndOpen')} kind="ghost" onPress={onLeave} />
+      </View>
+    </FadeIn>
+  );
 }
 
 /** The host has been away long enough that the game may not come back: leave, or keep waiting. */
