@@ -29,11 +29,18 @@ export class ContractStudy {
     this.tricks = { ...known };
   }
 
+  /** Watch for news. The study only runs in the background while someone is watching it. */
   subscribe(fn: () => void) {
     this.listeners.add(fn);
+    if (!this.done) wanted(this);
     return () => {
       this.listeners.delete(fn);
     };
+  }
+
+  /** someone is watching */
+  get watched(): boolean {
+    return this.listeners.size > 0;
   }
 
   /** Work for about `ms` milliseconds. True once every denomination is settled. */
@@ -75,21 +82,29 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 
 function pump() {
   timer = null;
+  // a study nobody watches any more waits where it stopped, so it does not slow down the next hand
+  while (queue.length && (queue[0].done || !queue[0].watched)) queue.shift();
   const s = queue[0];
   if (!s) return;
   if (s.run(WORK_MS)) queue.shift();
   if (queue.length) timer = setTimeout(pump, REST_MS);
 }
 
-/** The contract study of a deal, started in the background. The same deal always gets the same study. */
+function wanted(s: ContractStudy) {
+  if (!queue.includes(s)) queue.push(s);
+  if (!timer) timer = setTimeout(pump, REST_MS);
+}
+
+/**
+ * The contract study of a deal. It runs in the background while it is subscribed to, and picks up where it
+ * stopped when it is watched again. The same deal always gets the same study.
+ */
 export function studyContracts(deal: Deal, declarer: Seat, known: Partial<Record<Strain, number>> = {}): ContractStudy {
   let s = studies.get(deal);
   if (!s) {
     s = new ContractStudy(deal, declarer, known);
     studies.set(deal, s);
-    queue.push(s);
   }
-  if (!s.done && !timer) timer = setTimeout(pump, REST_MS);
   return s;
 }
 

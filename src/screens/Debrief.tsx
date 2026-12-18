@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { textSuits } from '../ui/glyph';
 import { Pressable, Text, View } from 'react-native';
 import { useBack } from '../ui/back';
+import { runInSlices } from '../engine/slice';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Progress as Bar, Rich } from '../ui/kit';
 import { font, radius, size, ThemeContext, useAppTheme, useTheme } from '../ui/theme';
@@ -19,7 +20,7 @@ import { useLayout } from '../ui/layout';
 import { useProgress } from '../progress';
 import { sameCard, sideOf, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
 import type { PlayState } from '../engine/play';
-import { reviewDecision, explainReview, tricksCost, type Decision, type DecisionReview } from '../engine/coach';
+import { reviewThink, explainReview, tricksCost, type Decision, type DecisionReview } from '../engine/coach';
 import type { PlaySetup } from '../engine/setup';
 import { cardText, seatName, t } from '../i18n';
 
@@ -68,22 +69,25 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
   const [trick, setTrick] = useState(start);
   const [reviews, setReviews] = useState<Review[]>(() => decisions.map((_, i) => cache[i]));
 
-  // Study decisions from the end of the hand backwards (endings are quick), one at a time so the screen stays smooth.
+  // Study decisions from the end of the hand backwards (endings are quick). The study runs in short slices so taps
+  // and scrolling stay smooth, and it stops when the screen closes; what it finished is kept for next time.
   useEffect(() => {
-    let cancelled = false;
-    let i = decisions.length - 1;
-    let timer: ReturnType<typeof setTimeout>;
-    const step = () => {
-      if (cancelled) return;
-      if (i >= 0 && cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 1_000_000);
-      i--;
-      setReviews(decisions.map((_, k) => cache[k]));
-      if (i >= 0) timer = setTimeout(step, 0);
-    };
-    timer = setTimeout(step, 300);
+    let stop = () => {};
+    const timer = setTimeout(() => {
+      stop = runInSlices(
+        function* () {
+          for (let i = decisions.length - 1; i >= 0; i--) {
+            if (cache[i] === undefined) cache[i] = yield* reviewThink(decisions[i], 1_000_000);
+            setReviews(decisions.map((_, k) => cache[k]));
+            yield;
+          }
+        },
+        () => {},
+      );
+    }, 300);
     return () => {
-      cancelled = true;
       clearTimeout(timer);
+      stop();
     };
   }, [decisions, cache]);
 

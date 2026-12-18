@@ -15,10 +15,14 @@
  * It plays the card that makes the contract on the most layouts, then the one that takes most tricks.
  * A full double-dummy solve from trick one is too slow for a phone (seconds per card), and the rollouts,
  * at a few milliseconds a card, take almost all of the gain: see docs/BIDDING_AUDIT.md, section 9.
+ *
+ * The thinking is a generator (robotThink) that stops after every solve and rollout, so a screen can run it
+ * a few milliseconds at a time (runInSlices) and keep moving while a robot thinks. robotCard runs it straight through.
  */
 import { type Card, type Deal, type Seat, type Suit, SEATS, SUITS, partnerOf, sideOf } from './cards';
 import { type PlayState, botCard, legalCards, playCard, playedCards, knownVoids, isOver } from './play';
-import { ddTricks } from './dds';
+import { solveSliced } from './dds';
+import { runToEnd } from './slice';
 
 export type Level = 'beginner' | 'intermediate' | 'advanced' | 'expert';
 
@@ -33,6 +37,9 @@ export const LEVELS: { id: Level; title: string; blurb: string }[] = [
 const PERFECT_ENDING = 7;
 /** Random layouts of the hidden cards solved per decision. */
 const SAMPLES = 8;
+/** In the ending, the time a robot may spend on one card once it has solved this many layouts. */
+const MIN_SAMPLES = 3;
+const ENDING_MS = 600;
 /** Expert robots start solving with more cards left, over more layouts. */
 const EXPERT_ENDING = 8;
 const EXPERT_SAMPLES = 10;
@@ -119,11 +126,11 @@ const ROLLOUT_ENDING = 7;
  * Play the hand out from here with standard play in all four seats, then solve the last few tricks exactly
  * (standard play is weakest in the ending: discards and squeezes). Declarer's total tricks.
  */
-function rollout(s: PlayState): number {
+function* rollout(s: PlayState): Generator<void, number, void> {
   let st = s;
   while (!isOver(st) && (st.trick.length > 0 || st.hands[st.turn].length > ROLLOUT_ENDING)) st = playCard(st, botCard(st));
   if (isOver(st)) return st.declarerTricks;
-  const v = ddTricks(st, 60_000);
+  const v = yield* solveSliced(st, 60_000);
   if (v !== null) return st.declarerTricks + v;
   while (!isOver(st)) st = playCard(st, botCard(st));
   return st.declarerTricks;
@@ -134,7 +141,7 @@ function rollout(s: PlayState): number {
  * try each distinct card on each layout, play it out, and keep the card that makes the contract most
  * often, then takes most tricks. Among equals, the natural card. Stops early when out of time.
  */
-function plannedCard(s: PlayState, level: Level, rng: () => number, now: () => number): Card {
+function* plannedCard(s: PlayState, level: Level, rng: () => number, now: () => number): Generator<void, Card, void> {
   const legal = legalCards(s.hands[s.turn], s.trick);
   const options = distinctCards(s, legal);
   const usual = botCard(s);
@@ -153,7 +160,8 @@ function plannedCard(s: PlayState, level: Level, rng: () => number, now: () => n
     const got: number[] = [];
     for (const c of options) {
       if (k > 0 && now() - start > HARD_MS) break layouts;
-      got.push(rollout(playCard({ ...s, hands }, c)));
+      got.push(yield* rollout(playCard({ ...s, hands }, c)));
+      yield;
     }
     options.forEach((c, i) => {
       tricks.set(c, tricks.get(c)! + got[i]);
@@ -175,7 +183,16 @@ function plannedCard(s: PlayState, level: Level, rng: () => number, now: () => n
   return dMade >= 2 || (dMade === 0 && dTricks >= done / 2) ? best : usual;
 }
 
+/**
+ * The robot's card. `now` is the clock its time limits read: pass () => 0 for no limit (tests), or the
+ * time spent working when the thinking is run in slices.
+ */
 export function robotCard(s: PlayState, level: Level, rng: () => number = Math.random, now: () => number = Date.now): Card {
+  return runToEnd(robotThink(s, level, rng, now));
+}
+
+/** robotCard as a generator: it stops after each solve and rollout, so the thinking can be spread out. */
+export function* robotThink(s: PlayState, level: Level, rng: () => number = Math.random, now: () => number = Date.now): Generator<void, Card, void> {
   const legal = legalCards(s.hands[s.turn], s.trick);
   if (legal.length === 1) return legal[0];
   if (level === 'beginner' && rng() < 0.3) return legal[Math.floor(rng() * legal.length)];
@@ -183,24 +200,35 @@ export function robotCard(s: PlayState, level: Level, rng: () => number = Math.r
   const samples = level === 'expert' ? EXPERT_SAMPLES : SAMPLES;
   if ((level === 'advanced' || level === 'expert') && s.hands[s.turn].length <= ending) {
     const declarerSide = sideOf(s.turn) === sideOf(s.declarer);
-    const score = new Map<Card, number>(legal.map((c) => [c, 0]));
-    for (let k = 0; k < samples; k++) {
+    // touching cards take the same tricks with all cards seen: solve one of each group
+    const options = distinctCards(s, legal);
+    const score = new Map<Card, number>(options.map((c) => [c, 0]));
+    const start = now();
+    let done = 0;
+    layouts: for (let k = 0; k < samples; k++) {
+      if (k >= MIN_SAMPLES && now() - start > ENDING_MS) break;
       const hands = sampleHidden(s, rng);
-      if (!hands) return botCard(s);
-      for (const c of legal) {
+      if (!hands) break;
+      // a layout counts only once every option is solved on it; a solve too big to finish ends the search
+      const got: number[] = [];
+      for (const c of options) {
         const next = playCard({ ...s, hands }, c);
-        const v = ddTricks(next, 150_000);
-        if (v === null) return botCard(s);
-        score.set(c, score.get(c)! + next.declarerTricks + v);
+        const v = yield* solveSliced(next, 150_000);
+        if (v === null) break layouts;
+        got.push(next.declarerTricks + v);
+        yield;
       }
+      options.forEach((c, i) => score.set(c, score.get(c)! + got[i]));
+      done++;
     }
-    let best = legal[0];
-    for (const c of legal) if (declarerSide ? score.get(c)! > score.get(best)! : score.get(c)! < score.get(best)!) best = c;
+    if (done === 0) return botCard(s);
+    let best = options[0];
+    for (const c of options) if (declarerSide ? score.get(c)! > score.get(best)! : score.get(c)! < score.get(best)!) best = c;
     // among equally good cards, play the natural one (it carries the usual signals)
     const usual = botCard(s);
-    const same = legal.find((c) => c.suit === usual.suit && c.rank === usual.rank);
-    return same && score.get(same) === score.get(best) ? same : best;
+    const natural = options.find((c) => c.suit === usual.suit && distinctCards(s, [c, usual]).length === 1);
+    return natural && score.get(natural) === score.get(best) ? usual : best;
   }
-  if ((level === 'advanced' || level === 'expert') && sideOf(s.turn) === sideOf(s.declarer)) return plannedCard(s, level, rng, now);
+  if ((level === 'advanced' || level === 'expert') && sideOf(s.turn) === sideOf(s.declarer)) return yield* plannedCard(s, level, rng, now);
   return botCard(s);
 }

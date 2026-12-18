@@ -17,7 +17,8 @@ import { IconClose } from '../ui/icons';
 import { useBack } from '../ui/back';
 import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, type Strain, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
-import { robotCard, type Level } from '../engine/robots';
+import { robotThink, type Level } from '../engine/robots';
+import { runInSlices } from '../engine/slice';
 import { duplicateScore, madeParts } from '../engine/scoring';
 import { addPassedOut, addPlayed, bestPoints, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
@@ -288,8 +289,19 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     if (phase !== 'play' || over) return;
     if (holding) return;
     if (controller(st.turn)) return;
-    const t = setTimeout(() => setSt((s) => playCard(s, robotCard(s, level))), 650);
-    return () => clearTimeout(t);
+    // the robot thinks a few milliseconds at a time, so the table keeps moving and answering taps while it does;
+    // its card goes down once it has decided and the usual short pause has passed
+    const from = st;
+    const shown = Date.now() + 650;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const stop = runInSlices(
+      (clock) => robotThink(from, level, Math.random, clock),
+      (card) => (wait = setTimeout(() => setSt((s) => (s === from ? playCard(s, card) : s)), Math.max(0, shown - Date.now()))),
+    );
+    return () => {
+      stop();
+      clearTimeout(wait);
+    };
   }, [st, pause, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

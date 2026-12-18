@@ -3,7 +3,8 @@
  */
 import { type Card, type Seat, type Suit, SUITS, SUIT_SYMBOL, nextSeat, partnerOf, sideOf, suitCards, sameCard, tricksNeeded, JACK } from './cards';
 import { type PlayState, beats, currentWinner, legalCards, playCard, playedCards, isMaster, isOver } from './play';
-import { ddTricks } from './dds';
+import { solveSliced } from './dds';
+import { runToEnd } from './slice';
 import { t, cardText, seatName } from '../i18n';
 
 const sym = (s: Suit) => SUIT_SYMBOL[s];
@@ -134,9 +135,9 @@ const TOTAL = (s: PlayState, fromHere: number) => s.declarerTricks + fromHere;
 const CLAIM_BUDGET = 200_000;
 
 /** Declarer's final trick total if `card` is played now and everyone plays perfectly afterwards. */
-function valueAfter(s: PlayState, card: Card, budget: number): number | null {
+function* valueAfter(s: PlayState, card: Card, budget: number): Generator<void, number | null, void> {
   const next = playCard(s, card);
-  const v = ddTricks(next, budget);
+  const v = yield* solveSliced(next, budget);
   return v === null ? null : TOTAL(next, v);
 }
 
@@ -148,11 +149,16 @@ export const MAX_STUDY_CARDS = 11;
  * the debrief covers trick 3 onward.
  */
 export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | null {
+  return runToEnd(reviewThink(d, budget));
+}
+
+/** reviewDecision as a generator that stops often, so a screen can study a hand without freezing (see slice.ts). */
+export function* reviewThink(d: Decision, budget = 400_000): Generator<void, DecisionReview | null, void> {
   const s = d.before;
   if (s.hands[s.turn].length > MAX_STUDY_CARDS) return null;
-  const best = ddTricks(s, budget);
+  const best = yield* solveSliced(s, budget);
   if (best === null) return null;
-  const after = valueAfter(s, d.card, budget);
+  const after = yield* valueAfter(s, d.card, budget);
   if (after === null) return null;
   const defending = sideOf(s.turn) !== sideOf(s.declarer);
   const review: DecisionReview = { trickIndex: s.tricks.length, seat: s.turn, card: d.card, bestTotal: TOTAL(s, best), afterTotal: after };
@@ -160,7 +166,7 @@ export function reviewDecision(d: Decision, budget = 400_000): DecisionReview | 
   if (tricksCost(review) > 0) {
     for (const c of legalCards(s.hands[s.turn], s.trick)) {
       if (sameCard(c, d.card)) continue;
-      if (valueAfter(s, c, budget) === review.bestTotal) {
+      if ((yield* valueAfter(s, c, budget)) === review.bestTotal) {
         review.better = c;
         break;
       }
@@ -229,7 +235,7 @@ export function playOutPerfectly(s: PlayState): PlayState {
     let best = legal[0];
     let bestV = declSide ? -1 : 99;
     for (const c of legal) {
-      const v = valueAfter(st, c, CLAIM_BUDGET) ?? 0;
+      const v = runToEnd(valueAfter(st, c, CLAIM_BUDGET)) ?? 0;
       if (declSide ? v > bestV : v < bestV) {
         bestV = v;
         best = c;

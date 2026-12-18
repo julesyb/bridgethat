@@ -109,9 +109,16 @@ export class HandStudy {
     return this;
   }
 
+  /** Watch for news. The study only runs in the background while someone is watching it. */
   subscribe(f: () => void): () => void {
     this.listeners.add(f);
+    if (!this.done) wanted(this);
     return () => this.listeners.delete(f);
+  }
+
+  /** someone is watching */
+  get watched(): boolean {
+    return this.listeners.size > 0;
   }
 
   private finish() {
@@ -320,7 +327,7 @@ export function bestTotal(s: HandStudy): number | null {
 // ---------- running studies in the background ----------
 
 const studies = new WeakMap<PlayState, HandStudy>();
-/** unfinished studies, the most recently asked for first */
+/** unfinished studies someone is watching, the most recently asked for first */
 const queue: HandStudy[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -330,27 +337,32 @@ const REST_MS = 12;
 
 function pump() {
   timer = null;
+  // a study nobody watches any more waits where it stopped, so it does not slow down the next hand
+  while (queue.length && (queue[0].done || !queue[0].watched)) queue.shift();
   const s = queue[0];
   if (!s) return;
   if (s.run(WORK_MS)) queue.shift();
   if (queue.length) timer = setTimeout(pump, REST_MS);
 }
 
+/** Put a study at the front of the queue and make sure the queue is running. */
+function wanted(s: HandStudy) {
+  const i = queue.indexOf(s);
+  if (i > 0) queue.splice(i, 1);
+  if (i !== 0) queue.unshift(s);
+  if (!timer) timer = setTimeout(pump, REST_MS);
+}
+
 /**
- * The study of a finished hand, started (or moved to the front) and run in the background until it is done.
- * The same hand always gets the same study, so leaving and coming back does not start it again.
+ * The study of a finished hand. It runs in the background while it is subscribed to, and picks up where it
+ * stopped when it is watched again. The same hand always gets the same study, so leaving and coming back does
+ * not start it again.
  */
 export function studyHand(setup: PlaySetup, final: PlayState, you: Seat = 'S'): HandStudy {
   let s = studies.get(final);
   if (!s) {
     s = new HandStudy(setup, final, you);
     studies.set(final, s);
-  }
-  if (!s.done) {
-    const i = queue.indexOf(s);
-    if (i > 0) queue.splice(i, 1);
-    if (i !== 0) queue.unshift(s);
-    if (!timer) timer = setTimeout(pump, REST_MS);
   }
   return s;
 }

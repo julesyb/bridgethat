@@ -204,7 +204,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   const hostHere = people.some((x) => x.host);
   const [hostAway, setHostAway] = useState(false);
   /** the finished hand being reviewed: kept as it was, so syncs from the table do not restart the study */
-  const [review, setReview] = useState<{ hand: number; setup: RoomSetup; final: PlayState } | null>(null);
+  const [review, setReview] = useState<{ hand: number; setup: RoomSetup; final: PlayState; decisions: Decision[] } | null>(null);
   useEffect(() => {
     if (host || hostHere || status !== 'live') return setHostAway(false);
     const id = setTimeout(() => setHostAway(true), 6000);
@@ -644,7 +644,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
               showScore={p.showScore}
               host={host}
               onDeal={start}
-              onReview={() => setReview({ hand: table.hand, setup, final: st })}
+              onReview={() => setReview({ hand: table.hand, setup, final: st, decisions: reviewDecisions(setup) })}
             />
           ) : null}
         </TableFrame>
@@ -659,14 +659,14 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
           nameOf={(s) => seats?.[s]?.name ?? seatName(s)}
           onNew={host ? start : undefined}
           waiting={t('room.waitDeal')}
-          onDebrief={() => setReview({ hand: table.hand, setup, final: st })}
+          onDebrief={() => setReview({ hand: table.hand, setup, final: st, decisions: reviewDecisions(setup) })}
           onExit={askLeave}
           exitTitle={t('room.leave')}
         />
       ) : null}
       {review && review.hand === table.hand ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 200 }}>
-          <Debrief setup={review.setup} final={review.final} decisions={reviewDecisions(review.setup)} reviews={study.current.reviews} pointsFor={pointsFor} you={viewer} onBack={() => setReview(null)} />
+          <Debrief setup={review.setup} final={review.final} decisions={review.decisions} reviews={study.current.reviews} pointsFor={pointsFor} you={viewer} onBack={() => setReview(null)} />
         </View>
       ) : null}
     </View>
