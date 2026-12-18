@@ -21,6 +21,8 @@ import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
 import { loadRoom, type SavedRoom } from './src/net/saved';
+// from seating, not room: room pulls in the realtime client, which loads only when a live table opens
+import { newRoomCode } from './src/net/seating';
 import { clearHand, loadHand, type SavedHand } from './src/savedHand';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
@@ -190,7 +192,18 @@ function Main() {
       return (
         <GameMode dark={c.dark} light={!c.dark}>
           <Suspense fallback={<View style={{ flex: 1, backgroundColor: c.bg }} />}>
-            <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} appTheme={c} onExit={() => setOverlay(null)} />
+            <RoomScreen
+              key={overlay.code}
+              code={overlay.code}
+              host={overlay.host}
+              name={overlay.name}
+              expect={overlay.expect}
+              resume={overlay.resume}
+              appTheme={c}
+              onExit={() => setOverlay(null)}
+              // someone is already hosting at this code: a new table moves to a fresh one before anyone is invited
+              onCodeTaken={() => setOverlay((o) => (o?.type === 'room' && o.host && !o.resume ? { ...o, code: newRoomCode() } : o))}
+            />
           </Suspense>
         </GameMode>
       );

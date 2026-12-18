@@ -1,7 +1,7 @@
 /**
  * A live table with friends: waiting room, then the auction, then the play.
- * The host's device runs the game (deal, rules, robots for empty seats) and sends the whole table to everyone.
- * Each player calls and plays from their own seat and sees only their own hand (and dummy once the opening lead is made).
+ * The host's device runs the game (deal, rules, robots for empty seats) and sends each player their own view of it,
+ * sealed for them alone: their own hand, and dummy once the opening lead is made. All four hands are shown after the last card.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUIT_TEXT } from '../ui/glyph';
@@ -18,9 +18,12 @@ import { TableFrame } from '../ui/Felt';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
 import { canText, copyText, shareOrCopy, textMessage } from '../ui/share';
 import { SITE } from '../site';
-import { Room, assignSeats, type Player, type RoomMessage, type RoomStatus } from '../net/room';
+import { Room, assignSeats, type Envelope, type GuestMessage, type HostMessage, type Player, type RoomStatus } from '../net/room';
+import { newKeys, open } from '../net/seal';
+import { randomBytes } from '../net/random';
+import { findHost, guestPeople, hostPeople, type HostKey, type Pins } from '../net/trust';
 import { clearRoom, saveRoom, type SavedRoom } from '../net/saved';
-import { applyCall, applyClaim, applyPlay, comeBack, controllerOf, dealTable, emptyTable, startTable, type RoomGame, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, waitingOn, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
+import { applyCall, applyClaim, applyPlay, comeBack, controllerOf, dealTable, emptyTable, startTable, type RoomGame, finishAuction, isNewer, markSlow, replaceWithRobot, robotMove, seatToAct, stepOut, viewFor, waitingOn, withHands, ABSENT_AFTER_MS, ROBOT, SLOW_AFTER_MS, type RoomSetup, type Table } from '../net/table';
 import { Debrief, type Review } from './Debrief';
 import type { PointsFor } from './ScoreStory';
 import { isRed, losersBySuit, partnerOf, sideOf, sureWinners, tricksNeeded, type Card as C, type Seat, type Strain } from '../engine/cards';
@@ -40,20 +43,31 @@ import { CHICAGO_DEALS } from '../engine/chicago';
 import { bestPoints, dealsPlayed, type Session } from '../engine/scorePad';
 
 const SEAT_ORDER: Seat[] = ['S', 'W', 'N', 'E'];
-const newId = () => Math.random().toString(36).slice(2, 10);
+const newId = () => Array.from(randomBytes(6), (b) => b.toString(16).padStart(2, '0')).join('');
 
 /** How often the host sends the whole table again, so a lost message can't leave anyone stuck. */
 const RESEND_MS = 4000;
 
-/** `resume`: this device's seat from before a reload or a dropped connection. */
-export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume, appTheme }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom; appTheme?: Palette }) {
+/** `resume`: this device's seat from before a reload or a dropped connection. `onCodeTaken`: a new table's code is already in use. */
+export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume, appTheme, onCodeTaken }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom; appTheme?: Palette; onCodeTaken?: () => void }) {
   const game = useTheme();
   const { p, update } = useProgress();
   const back = resume?.code === code && resume.host === host ? resume : undefined;
-  const me = useMemo<Player>(() => ({ id: back?.id ?? newId(), name: name || t(host ? 'room.host' : 'room.guest'), host, joinedAt: back?.joinedAt ?? Date.now(), avatar: p.avatar || undefined, seat: back?.seat }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // this device's key pair for the table: kept across a reload, so the others still know it is us
+  const keys = useMemo(() => back?.keys ?? newKeys(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const me = useMemo<Player>(() => ({ id: back?.id ?? newId(), name: name || t(host ? 'room.host' : 'room.guest'), host, joinedAt: back?.joinedAt ?? Date.now(), avatar: p.avatar || undefined, seat: back?.seat, pk: keys.pk }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const room = useRef<Room | null>(null);
   const [status, setStatus] = useState<RoomStatus>('connecting');
+  // who is here, as the host or this guest trusts them (trust.ts): everyone else on the channel is ignored
   const [people, setPeople] = useState<Player[]>([]);
+  const peopleRef = useRef<Player[]>([]);
+  // host: each player's key as first seen. Guest: the one host trusted.
+  const pins = useRef<Pins>(back?.pins ?? {});
+  const hostKey = useRef<HostKey | null>(back?.hostKey ?? null);
+  // host: people whose app is too old to play here. Guest: why there is no host to play with.
+  const [outdated, setOutdated] = useState<Player[]>([]);
+  const [hostTrouble, setHostTrouble] = useState<'clash' | 'outdated' | null>(null);
+  const codeChecked = useRef(!!back);
   // a host coming back carries on with the table it had (as a new session, so every guest takes it)
   const [table, setTable] = useState<Table>(() => (host && back?.table ? { ...back.table, epoch: newId() } : emptyTable(newId())));
   const tableRef = useRef(table);
@@ -62,7 +76,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   // leaving on purpose forgets the seat; a reload or a dropped connection keeps it
   const onExit = () => {
     // a guest who leaves on purpose says so, and the computer takes their seat at once
-    if (!host) room.current?.send({ t: 'leave', from: me.id });
+    if (!host) toHost({ t: 'leave' });
     clearRoom();
     exit();
   };
@@ -71,43 +85,91 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   const [leaving, setLeaving] = useState(false);
   const askLeave = () => (tableRef.current.phase === 'lobby' ? onExit() : setLeaving(true));
 
-  const send = (m: RoomMessage) => room.current?.send(m);
-  // the host applies a change, then sends the whole table to everyone
+  // a guest talks only to the host it trusts, sealed for the host alone
+  const toHost = (m: GuestMessage) => {
+    const h = hostKey.current;
+    if (h) room.current?.sendTo(h.id, h.pk, m);
+  };
+  // the host sends each player their own view of the table, sealed for them: nobody else's cards ever leave the host
+  const toEach = (make: (id: string) => HostMessage, only?: string) => {
+    for (const x of peopleRef.current) if (x.id !== me.id && x.pk && (!only || x.id === only)) room.current?.sendTo(x.id, x.pk, make(x.id));
+  };
+  const sendTable = (tb: Table, only?: string) => toEach((id) => ({ t: 'table', table: viewFor(tb, id) }), only);
+  // the host applies a change, then sends everyone their view of it
   const commit = (next: Table | null) => {
     if (!next) return;
     tableRef.current = next;
     setTable(next);
-    send({ t: 'table', table: next });
+    sendTable(next);
+  };
+
+  const onPeople = (all: Player[]) => {
+    if (host) {
+      const r = hostPeople(all, me, pins.current);
+      pins.current = r.pins;
+      peopleRef.current = r.people;
+      setPeople(r.people);
+      setOutdated(r.outdated);
+      // a new table whose code someone else is already hosting moves to a fresh code before anyone is invited
+      if (!codeChecked.current && all.some((x) => x?.id === me.id)) {
+        codeChecked.current = true;
+        if (all.some((x) => x?.host && x.id !== me.id)) onCodeTaken?.();
+      }
+      return;
+    }
+    const found = findHost(all, hostKey.current);
+    if (found.host && !hostKey.current) {
+      // the host is settled for good: from now on nobody else can speak for them
+      hostKey.current = found.host;
+      toHost({ t: 'sync-request' });
+    }
+    setHostTrouble(hostKey.current ? null : found.clash ? 'clash' : found.outdated ? 'outdated' : null);
+    const ps = guestPeople(all, hostKey.current);
+    peopleRef.current = ps;
+    setPeople(ps);
+  };
+
+  const onMessage = (env: Envelope) => {
+    if (host) {
+      // only a player the host knows, and only sealed with that player's own key: the sender is who the seal says
+      const pk = pins.current[env.from];
+      const m = pk && env.from !== me.id ? open<GuestMessage>(env, pk, keys) : null;
+      if (!m) return;
+      const from = env.from;
+      // the host checks every call and card: right seat, right person, their turn, legal
+      if (m.t === 'sync-request') sendTable(tableRef.current, from);
+      else if (m.t === 'call') commit(applyCall(tableRef.current, m.seat, m.call, from));
+      else if (m.t === 'play') commit(applyPlay(tableRef.current, m.seat, m.card, from));
+      else if (m.t === 'replace') commit(replaceWithRobot(tableRef.current, m.id, from));
+      else if (m.t === 'back') commit(comeBack(tableRef.current, from));
+      else if (m.t === 'leave') commit(stepOut(tableRef.current, from));
+      else if (m.t === 'claim') commit(applyClaim(tableRef.current, from));
+      return;
+    }
+    // a guest takes the table, or the end of it, from the host it trusts and nobody else
+    const h = hostKey.current;
+    const m = h && env.from === h.id ? open<HostMessage>(env, h.pk, keys) : null;
+    if (!m) return;
+    if (m.t === 'table') {
+      if (m.table && isNewer(tableRef.current, m.table)) {
+        tableRef.current = m.table;
+        setTable(m.table);
+      }
+    } else if (m.t === 'end') onExit();
   };
 
   useEffect(() => {
-    room.current = new Room(code, me, {
+    room.current = new Room(code, me, keys, {
       onStatus: (s) => {
         setStatus(s);
-        // every time a guest (re)connects, it asks the host for the whole table
-        if (s === 'live' && !host) room.current?.send({ t: 'sync-request', from: me.id });
+        // every time a guest (re)connects, it asks the host for the table
+        if (s === 'live' && !host) toHost({ t: 'sync-request' });
       },
-      onPeople: setPeople,
-      onMessage: (m: RoomMessage) => {
-        if (m.t === 'sync-request') {
-          if (host) send({ t: 'table', table: tableRef.current });
-        } else if (m.t === 'table') {
-          if (!host && isNewer(tableRef.current, m.table)) {
-            tableRef.current = m.table;
-            setTable(m.table);
-          }
-        } else if (m.t === 'end') onExit();
-        // the host checks every call and card: right seat, right person, their turn, legal
-        else if (host && m.t === 'call') commit(applyCall(tableRef.current, m.seat, m.call, m.from));
-        else if (host && m.t === 'play') commit(applyPlay(tableRef.current, m.seat, m.card, m.from));
-        else if (host && m.t === 'replace') commit(replaceWithRobot(tableRef.current, m.id, m.from));
-        else if (host && m.t === 'back') commit(comeBack(tableRef.current, m.from));
-        else if (host && m.t === 'leave') commit(stepOut(tableRef.current, m.from));
-        else if (host && m.t === 'claim') commit(applyClaim(tableRef.current, m.from));
-      },
+      onPeople,
+      onMessage,
     });
     return () => {
-      if (host) room.current?.send({ t: 'end' });
+      if (host) toEach(() => ({ t: 'end' }));
       room.current?.leave();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -120,21 +182,21 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
 
   // remember the seat (and, for the host, the table) so a reload comes back to it
   useEffect(() => {
-    saveRoom({ code, host, name: me.name, expect, id: me.id, joinedAt: me.joinedAt, seat: mySeat ?? undefined, table: host ? table : undefined });
+    saveRoom({ code, host, name: me.name, expect, id: me.id, joinedAt: me.joinedAt, seat: mySeat ?? undefined, table: host ? table : undefined, keys, ...(host ? { pins: pins.current } : hostKey.current ? { hostKey: hostKey.current } : {}) });
     if (mySeat && mySeat !== me.seat) {
       me.seat = mySeat;
       room.current?.updateMe({ ...me });
     }
-  }, [table, mySeat]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [table, mySeat, people]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the host sends the whole table again every few seconds and whenever someone comes or goes
   useEffect(() => {
     if (!host) return;
-    const id = setInterval(() => tableRef.current.phase !== 'lobby' && send({ t: 'table', table: tableRef.current }), RESEND_MS);
+    const id = setInterval(() => tableRef.current.phase !== 'lobby' && sendTable(tableRef.current), RESEND_MS);
     return () => clearInterval(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (host && tableRef.current.phase !== 'lobby') send({ t: 'table', table: tableRef.current });
+    if (host && tableRef.current.phase !== 'lobby') sendTable(tableRef.current);
   }, [people]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a guest whose host has dropped out waits for them, and can see that's what is happening
@@ -211,8 +273,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     return () => clearTimeout(id);
   }, [table, people, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const replace = (id: string) => (host ? commit(replaceWithRobot(tableRef.current, id, me.id)) : send({ t: 'replace', id, from: me.id }));
-  const takeBack = () => (host ? commit(comeBack(tableRef.current, me.id)) : send({ t: 'back', from: me.id }));
+  const replace = (id: string) => (host ? commit(replaceWithRobot(tableRef.current, id, me.id)) : toHost({ t: 'replace', id }));
+  const takeBack = () => (host ? commit(comeBack(tableRef.current, me.id)) : toHost({ t: 'back' }));
   const away = (seat: Seat) => !!table.seats?.[seat] && !!table.away?.includes(table.seats[seat]!.id);
   const slowName = table.slow ? SEAT_ORDER.map((s) => table.seats?.[s]).find((x) => x?.id === table.slow)?.name : undefined;
   // something to answer, on top of the table: the computer is playing for you, or a friend has kept everyone waiting
@@ -303,7 +365,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   // ---------- the auction ----------
   if (table.phase === 'auction' && table.fresh && table.auction) {
     const over = auctionOver(table.auction);
-    const call = (x: Call) => (host ? commit(applyCall(tableRef.current, viewer, x, me.id)) : send({ t: 'call', seat: viewer, call: x, from: me.id }));
+    const call = (x: Call) => (host ? commit(applyCall(tableRef.current, viewer, x, me.id)) : toHost({ t: 'call', seat: viewer, call: x }));
     return (
       <Bidding
         key={`${table.epoch}-${table.hand}`}
@@ -348,8 +410,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
           <Text accessibilityLabel={t('room.tableCode', { code: code.split('').join(' ') })} style={{ fontFamily: font.bold, fontSize: 48, letterSpacing: 10, color: c.ink, marginVertical: 6 }}>
             {code}
           </Text>
-          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' || (!host && hostAway) ? c.bad : c.inkSoft, textAlign: 'center' }}>
-            {status === 'connecting' ? t('room.connecting') : status === 'error' ? t('room.cantReach') : !host && hostAway ? t('room.noTable') : host ? (friendsIn >= expect ? t('room.everyone') : t(expect === 1 ? 'room.friendsHereOne' : 'room.friendsHere', { n: friendsIn, expect })) : t('room.connected')}
+          <Text style={{ fontFamily: font.regular, fontSize: size.small, color: status === 'error' || (!host && (hostAway || !!hostTrouble)) ? c.bad : c.inkSoft, textAlign: 'center' }}>
+            {status === 'connecting' ? t('room.connecting') : status === 'error' ? t('room.cantReach') : !host && hostTrouble ? t(hostTrouble === 'clash' ? 'room.hostClash' : 'room.hostOutdated') : !host && hostAway ? t('room.noTable') : host ? (friendsIn >= expect ? t('room.everyone') : t(expect === 1 ? 'room.friendsHereOne' : 'room.friendsHere', { n: friendsIn, expect })) : t('room.connected')}
           </Text>
           {host ? (
             <View style={{ alignSelf: 'stretch', marginTop: 16 }}>
@@ -360,6 +422,12 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
                 <Btn small title={t('room.copyCode')} kind="ghost" onPress={() => copy(code, t('room.codeCopied'))} style={{ flex: 1, paddingHorizontal: 8 }} />
               </View>
               {note ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.good, textAlign: 'center', marginTop: 8 }}>{note}</Text> : null}
+              {/* a friend on an older version of the app can't be dealt in: their phone has no key to seal their cards for */}
+              {outdated.map((x) => (
+                <Text key={x.id} style={{ fontFamily: font.medium, fontSize: size.small, color: c.bad, textAlign: 'center', marginTop: 8 }}>
+                  {t('room.friendOutdated', { name: x.name || t('room.guest') })}
+                </Text>
+              ))}
             </View>
           ) : null}
         </Card>
@@ -425,7 +493,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     // every card you choose is studied in Review this hand, as against the computer
     study.current.decisions.push({ before: st, card });
     if (host) commit(applyPlay(tableRef.current, seat, card, me.id));
-    else send({ t: 'play', seat, card, from: me.id });
+    else toHost({ t: 'play', seat, card });
     // a hint is for one turn: the bulb goes off once you've played
     if (p.tips) update((x) => ({ ...x, tips: false }));
   };
@@ -455,7 +523,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   const tipShown = plan ? true : !!turnTip && tipClosedAt !== `${handKey}-${played}`;
   const tipEl = tipShown ? <TipBubble key={plan ? 'plan' : played} text={tip!} onClose={() => (plan ? setPlanSeen(handKey) : setTipClosedAt(`${handKey}-${played}`))} /> : null;
   // declarer claims the rest once every card left is a sure winner; the host checks it before anything happens
-  const claim = () => (host ? commit(applyClaim(tableRef.current, me.id)) : send({ t: 'claim', from: me.id }));
+  const claim = () => (host ? commit(applyClaim(tableRef.current, me.id)) : toHost({ t: 'claim' }));
   const claimEl = declarerTurn && canClaimAll(st) ? <Btn title={t('play.claim')} kind="ghost" small onPress={claim} style={{ backgroundColor: '#FFFFFF' }} /> : null;
 
   // the running total from your side, when you keep count
@@ -496,6 +564,10 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
       }
     />
   );
+
+  // you chose your cards seeing only what a player sees; the review studies each choice with all four hands,
+  // known to everyone once the hand is over
+  const reviewDecisions = (full: RoomSetup): Decision[] => study.current.decisions.map((d) => ({ ...d, before: withHands(d.before, full.deal) }));
 
   // Review this hand scores best play on the sheet as it stood before the hand, from your side
   const before = sheetBefore.current.key === handKey ? sheetBefore.current.score : undefined;
@@ -593,7 +665,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
       ) : null}
       {review && review.hand === table.hand ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 200 }}>
-          <Debrief setup={review.setup} final={review.final} decisions={study.current.decisions} reviews={study.current.reviews} pointsFor={pointsFor} you={viewer} onBack={() => setReview(null)} />
+          <Debrief setup={review.setup} final={review.final} decisions={reviewDecisions(review.setup)} reviews={study.current.reviews} pointsFor={pointsFor} you={viewer} onBack={() => setReview(null)} />
         </View>
       ) : null}
     </View>
