@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUIT_TEXT } from '../ui/glyph';
 import { useBack } from '../ui/back';
-import { Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import { FadeIn } from '../ui/motion';
 import { useLayout } from '../ui/layout';
 import { GameControls } from '../ui/GameControls';
@@ -48,6 +48,10 @@ const newId = () => Array.from(randomBytes(6), (b) => b.toString(16).padStart(2,
 
 /** How often the host sends the whole table again, so a lost message can't leave anyone stuck. */
 const RESEND_MS = 4000;
+/** Away from the app at least this long, and the connection is joined afresh on return. */
+const WAKE_AFTER_MS = 3000;
+/** How long a guest waits on a missing host before being offered the way out. */
+const HOST_GONE_MS = 60_000;
 
 /** `resume`: this device's seat from before a reload or a dropped connection. `onCodeTaken`: a new table's code is already in use. */
 export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume, appTheme, onCodeTaken }: { code: string; host: boolean; name: string; expect?: number; onExit: () => void; resume?: SavedRoom; appTheme?: Palette; onCodeTaken?: () => void }) {
@@ -211,6 +215,15 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     return () => clearTimeout(id);
   }, [hostHere, status]); // eslint-disable-line react-hooks/exhaustive-deps
   const notice = status !== 'live' ? t('room.reconnecting') : hostAway && table.phase !== 'lobby' ? t('room.hostAway') : undefined;
+  // only the host's device runs the game, so if it stays away the table can't go on: after a while a guest is
+  // offered the way out, or can keep waiting (asked again later)
+  const [hostGone, setHostGone] = useState(false);
+  const [waitRound, setWaitRound] = useState(0);
+  useEffect(() => {
+    if (!hostAway || table.phase === 'lobby') return setHostGone(false);
+    const id = setTimeout(() => setHostGone(true), HOST_GONE_MS);
+    return () => clearTimeout(id);
+  }, [hostAway, waitRound, table.phase === 'lobby']); // eslint-disable-line react-hooks/exhaustive-deps
 
   // short pause on each finished trick, everywhere
   const { pause, trick: showTrick, winner: lastWinner } = useTrickPause(st);
@@ -232,6 +245,29 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
 
   // the host times each person's turn: after five minutes without a call or a card, the others may put the computer in
   const turnClock = useRef({ key: '', since: 0 });
+
+  // Back from the background (another app, a locked phone, a hidden tab): the connection is joined again at once
+  // instead of waiting for the relay to notice it died. For the host, time spent away does not count against
+  // whoever's turn it was. `woke` restarts the timers that were set before the app went to sleep.
+  const [woke, setWoke] = useState(0);
+  const awaySince = useRef<number | null>(null);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        awaySince.current ??= Date.now();
+        return;
+      }
+      const since = awaySince.current;
+      awaySince.current = null;
+      if (since === null) return;
+      const gone = Date.now() - since;
+      turnClock.current.since += gone;
+      if (gone >= WAKE_AFTER_MS) room.current?.wake();
+      setWoke((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     if (!host) return;
     const who = waitingOn(table);
@@ -240,7 +276,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     if (turnClock.current.key !== key) turnClock.current = { key, since: Date.now() };
     const id = setTimeout(() => commit(markSlow(tableRef.current, who)), Math.max(0, SLOW_AFTER_MS - (Date.now() - turnClock.current.since)));
     return () => clearTimeout(id);
-  }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [table, woke]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a friend whose connection has gone gets a minute; if the table is still waiting on them then, the computer
   // steps in, and hands the seat straight back when they reconnect
@@ -678,6 +714,15 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         {stage()}
         {leaving ? <LeaveTable host={host} onLeave={onExit} onStay={() => setLeaving(false)} /> : null}
+        {hostGone && !leaving ? (
+          <HostGone
+            onLeave={onExit}
+            onWait={() => {
+              setHostGone(false);
+              setWaitRound((n) => n + 1);
+            }}
+          />
+        ) : null}
       </View>
     </ThemeContext.Provider>
   );
@@ -742,6 +787,22 @@ function gameChip(s: Session, viewer: Seat, handOver: boolean): string {
   }
   // the deal being played goes on the sheet with its last card, so a finished hand is already counted
   return t('chicago.dealOf', { n: Math.min(CHICAGO_DEALS, Math.max(1, dealsPlayed(s) + (handOver ? 0 : 1))), of: CHICAGO_DEALS });
+}
+
+/** The host has been away long enough that the game may not come back: leave, or keep waiting. */
+function HostGone({ onLeave, onWait }: { onLeave: () => void; onWait: () => void }) {
+  const c = useTheme();
+  useBack(onWait);
+  return (
+    <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 300 }}>
+      <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{t('room.hostGoneTitle')}</Text>
+        <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft, lineHeight: size.body * 1.4, marginBottom: 8 }}>{t('room.hostGoneBody')}</Text>
+        <Btn title={t('room.keepWaiting')} onPress={onWait} />
+        <Btn title={t('room.leave')} kind="ghost" onPress={onLeave} />
+      </View>
+    </FadeIn>
+  );
 }
 
 /** Asked before leaving a table that is under way. */

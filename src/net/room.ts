@@ -123,6 +123,14 @@ export class Room {
     this.connect();
   }
 
+  /**
+   * Join again after the app has been in the background. A phone puts the app to sleep, and its connection
+   * usually dies without anyone noticing until the relay's next heartbeat, so the room starts afresh at once.
+   */
+  wake() {
+    if (!this.closed) this.restart();
+  }
+
   /** Update what others see of us (a seat to come back to after a reload). */
   updateMe(me: Player) {
     this.me = me;
