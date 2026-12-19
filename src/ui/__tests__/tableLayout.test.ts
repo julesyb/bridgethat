@@ -103,7 +103,24 @@ describe('table layout', () => {
     for (const size of [...phones, ...large]) {
       for (const initials of [true, false]) {
         const m = tableMetrics({ ...size, short: false, bottomInset: 0, faceUpN: false, trumpTile: true, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials, tallies: true });
-        expect(m.sideTop, `${size.W}x${size.H}`).toBeGreaterThanOrEqual(m.northChipY + SEAT_CHIP_H);
+        expect(m.sideTop, `${size.W}x${size.H}`).toBeGreaterThanOrEqual(m.northChipY + m.chipHt);
+      }
+    }
+  });
+
+  it('a face-up side hand, at its tallest, stays clear of North, your chip and your hand', () => {
+    for (const size of [...phones, ...large]) {
+      for (const initials of [true, false]) for (const faceUpN of [false, true]) {
+        const m = tableMetrics({ ...size, short: false, bottomInset: 0, faceUpN, trumpTile: true, noteWithTrick: false, initials, tallies: true });
+        const r = m.regions as Record<string, Rect>;
+        const side: Rect = { x: 12, y: m.sideTop, w: size.W * 0.4, h: m.sideMaxUp };
+        // (with North face up too, the review: no card rises out of North's row, so its cards are all it takes)
+        const north = faceUpN ? { ...r.northRow, h: m.dH } : r.northRow;
+        expect(overlaps(side, north), `${size.W}x${size.H} north`).toBe(false);
+        for (const k of ['northChip', 'southChip', 'southHand']) expect(overlaps(side, r[k]), `${size.W}x${size.H} ${k}`).toBe(false);
+        // and its chip, just under it, still sits above your chip and your hand
+        const chip: Rect = { x: 12, y: m.chipFloor, w: m.chipW, h: m.chipHt };
+        for (const k of ['southChip', 'southHand']) expect(overlaps(chip, r[k]), `${size.W}x${size.H} chip ${k}`).toBe(false);
       }
     }
   });

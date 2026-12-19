@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUIT_TEXT } from '../ui/glyph';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
 import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
@@ -255,7 +255,6 @@ function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => 
 
 function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScored, pointsFor, onExit, onRestart, onReplay, practice, onRedeal, allowUndo, onRebid }: { setup: PlaySetup; level?: Level; session: Session; initialPlay?: PlayState; onChange?: (st: PlayState) => void; onScored: (setup: PlaySetup, final: PlayState) => void; pointsFor?: PointsFor; onExit: () => void; onRestart: () => void; /** play this deal again, for practice */ onReplay?: () => void; /** a replay: the result is shown but not scored or recorded */ practice?: boolean; onRedeal?: () => void; allowUndo?: boolean; /** Undo with no card of yours left to take back: back into the bidding */ onRebid?: () => void }) {
   const c = useTheme();
-  const { short: layoutShort } = useLayout();
   const { p, update } = useProgress();
   const level: Level = fixedLevel ?? p.robots;
   const declarer: Seat = setup.declarer ?? 'S';
@@ -407,8 +406,9 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   // your own hand, plus dummy once the opening lead is made; when North declares you play North's cards, so you see them throughout
   const faceUp: Seat[] = [viewer, ...(declarer !== viewer && controller(declarer) === viewer ? [declarer] : []), ...(dummyDown ? [dummy] : [])];
 
-  // a phone held sideways has no room on the table for a tip, Claim or Undo: they go up into the header's row
-  const upTop = layoutShort;
+  // the tip, Claim and Undo sit in the header, never on the table: the felt is all for the cards, and nothing
+  // there moves or shrinks when a tip comes and goes
+  const upTop = true;
   const tipEl = tipShown ? (
     <TipBubble
       key={plan ? 'plan' : played}
@@ -444,15 +444,13 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       }
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
-          <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} strain={setup.strain} />
+          {/* one row that never changes height: the goal, or the coach's tip in its place, with Claim and Undo at its end */}
+          <View style={{ height: GOAL_ROW_H, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>{tipEl ?? <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} strain={setup.strain} />}</View>
+            {claimEl}
+            {undoEl}
+          </View>
           {showCounts ? <CountStrip count={count} column={column} /> : null}
-          {upTop && (tipEl || claimEl || undoEl) ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              {tipEl}
-              {claimEl}
-              {undoEl}
-            </View>
-          ) : null}
         </View>
       }
     />
@@ -461,7 +459,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {/* the contract, score and details: beside the table on wide screens, above it on phones */}
-      <TableFrame side={header(true)} details={header(false)}>
+      <TableFrame side={header(true)} details={header(false)} edgeChips>
         <GameTable
           vignette
           trump={setup.strain}
@@ -477,24 +475,10 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             active: myTurn ? st.turn : null,
             legal,
             onPlay: play,
+            dummy,
           })}
           bottomInset={8}
-          keepAbove
           initials
-          aboveHand={
-            !upTop && (tipEl || claimEl || undoEl) ? (
-              // one row, in the strip the table keeps clear above your hand: the tip and Claim centred over your hand,
-              // Undo at the right. An equal slot on the left keeps the middle truly in the middle
-              <View style={{ width: '100%', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }} pointerEvents="box-none">
-                {undoEl ? <View style={{ width: UNDO_SLOT }} /> : null}
-                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 8 }} pointerEvents="box-none">
-                  {tipEl ? <View style={{ flex: 1, minWidth: 0 }}>{tipEl}</View> : null}
-                  {claimEl}
-                </View>
-                {undoEl ? <View style={{ width: UNDO_SLOT, alignItems: 'flex-end' }}>{undoEl}</View> : null}
-              </View>
-            ) : null
-          }
           center={
             phase === 'ending' ? (
               <Pressable onPress={() => setPhase('done')} accessibilityRole="button" style={{ backgroundColor: '#FFFFFF', borderRadius: 18, paddingVertical: 14, paddingHorizontal: 22, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
@@ -546,7 +530,8 @@ function practiceSheet(setup: PlaySetup, final: PlayState): Session {
 }
 
 /** the room kept for Undo at the right of the strip over your hand (its button is 44 across, 52 on a big screen) */
-export const UNDO_SLOT = 52;
+/** the header's goal row: the coach's tip takes its place at the same height, so the table never changes size */
+export const GOAL_ROW_H = 58;
 
 /** A small tip that floats above your hand. Close it for this turn, or turn hints off. */
 export function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff?: () => void }) {
@@ -559,15 +544,17 @@ export function TipBubble({ text, onClose }: { text: string; onClose: () => void
     return m > 0 ? m + 1 : text.length;
   })();
   const head = text.slice(0, firstEnd).trim();
-  const more = text.length - firstEnd > 2;
   const fs = short ? size.tiny : size.small;
+  // it takes the goal's place in the header and never grows past two lines there, so the table keeps its size:
+  // a longer tip opens whole over the screen
+  const more = text.length - firstEnd > 2 || head.length > 70;
   return (
     <FadeIn rise={6} style={{ width: '100%', alignItems: 'center' }}>
-      <View style={{ maxWidth: short ? 340 : 440, backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: 8, paddingLeft: 14, paddingRight: 2, flexDirection: 'row', alignItems: 'center', gap: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
-        <View style={{ flexShrink: 1, paddingVertical: 2 }}>
-          <Rich text={open ? text : head} style={{ fontSize: fs, lineHeight: fs * 1.35 }} />
+      <View style={{ width: '100%', maxWidth: 520, backgroundColor: c.surface, borderRadius: radius.card, paddingVertical: 4, paddingLeft: 14, paddingRight: 2, flexDirection: 'row', alignItems: 'center', gap: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
+        <View style={{ flexShrink: 1, flexGrow: 1, maxHeight: Math.ceil(fs * 1.35 * 2) + 1, overflow: 'hidden' }}>
+          <Rich text={head} style={{ fontSize: fs, lineHeight: fs * 1.35 }} />
         </View>
-        {more && !open ? (
+        {more ? (
           <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={12} style={{ paddingLeft: 6, minHeight: 32, justifyContent: 'center' }}>
             <Text style={{ fontFamily: font.semibold, fontSize: fs, color: c.primary }}>{t('play.more')}</Text>
           </Pressable>
@@ -576,6 +563,13 @@ export function TipBubble({ text, onClose }: { text: string; onClose: () => void
           <IconClose color={c.inkSoft} size={16} />
         </Pressable>
       </View>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel={t('play.closeTip')} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <View style={{ width: '100%', maxWidth: 480, backgroundColor: c.surface, borderRadius: radius.card, padding: 20 }}>
+            <Rich text={text} style={{ fontSize: size.body, lineHeight: size.body * 1.45 }} />
+          </View>
+        </Pressable>
+      </Modal>
     </FadeIn>
   );
 }

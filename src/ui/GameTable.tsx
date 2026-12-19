@@ -10,11 +10,12 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type R
 import { SUIT_TEXT } from './glyph';
 import { Animated, Easing, Platform, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { font, motion, radius, size, useTheme } from './theme';
+import { FELT_RADIUS } from './Felt';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { decorative } from './a11y';
 import { useLayout } from './layout';
-import { ABOVE_ROOM, LETTER_CHIP_W, ROW_DROP, SEAT_CHIP_W, TALLY_ROOM, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
+import { ABOVE_ROOM, LETTER_CHIP_H, LETTER_CHIP_W, ROW_DROP, SEAT_CHIP_W, TALLY_ROOM, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
@@ -74,6 +75,11 @@ export interface GameTableProps {
   vignette?: boolean;
   /** lessons: a ring around a card in a hand (the card to find, or a wrong pick) */
   ringFor?: (seat: Seat, c: Card) => string | undefined;
+  /**
+   * the hand's dummy, once the auction is over. The table is laid out for dummy face up from the first card, so
+   * nothing moves or shrinks when it goes down after the opening lead
+   */
+  dummy?: Seat | null;
 }
 
 const native = Platform.OS !== 'web';
@@ -240,6 +246,7 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
   return (
     <Animated.View
       pointerEvents="none"
+      testID={`trick-${seat}`}
       style={{
         position: 'absolute',
         left: to.x,
@@ -263,19 +270,30 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
   (a.sweep && b.sweep ? a.sweep.x === b.sweep.x && a.sweep.y === b.sweep.y : !a.sweep === !b.sweep));
 
 /** What a lesson adds to a seat chip: a glow and a tap. */
-type ChipExtra = { glow?: boolean; onPress?: () => void; label?: string; testID?: string; /** just the name's first letter, in a narrow chip */ letter?: boolean };
+type ChipExtra = {
+  glow?: boolean;
+  onPress?: () => void;
+  label?: string;
+  testID?: string;
+  /** just the name's first letter, in a narrow chip */
+  letter?: boolean;
+  /** small: no avatar, the name (or letter) and the trick count, so the cards get the felt */
+  compact?: boolean;
+};
 
 /** the extra width a full-name chip may take for its tricks card: full names only show on tablets and sideways phones, where there is room */
 
-function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
+function SeatChip({ info, turn, glow, onPress, label, testID, letter, compact }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
   const c = useTheme();
+  const avatar = compact ? undefined : info.avatar;
   const chip = (
     <View
       accessibilityLabel={letter || info.tricks !== undefined ? `${info.name}${info.tricks !== undefined ? `, ${t('table.sideTricks', { n: info.tricks })}` : ''}` : undefined}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: compact ? 6 : 8,
+        ...(compact ? { height: LETTER_CHIP_H } : null),
         // on the green board: whoever's turn it is shows navy, the others soft white
         backgroundColor: turn ? c.cardBack : 'rgba(255,255,255,0.92)',
         borderRadius: radius.chip,
@@ -286,16 +304,16 @@ function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: 
         elevation: 2,
         // a lesson's glowing seat: solid white with a navy ring (the border is always there, so a glow never shifts the chip)
         ...(glow ? { backgroundColor: '#FFFFFF' } : null),
-        borderWidth: 3,
+        borderWidth: compact ? 2 : 3,
         borderColor: glow ? c.cardBack : 'transparent',
-        paddingVertical: 2,
-        paddingLeft: info.avatar ? 2 : 12,
-        paddingRight: 12,
+        paddingVertical: compact ? 0 : 2,
+        paddingLeft: avatar ? 2 : compact ? 9 : 12,
+        paddingRight: compact ? 4 : 12,
         // the table keeps this much room for a chip, so a long name is cut short rather than run into a hand
         maxWidth: letter ? LETTER_CHIP_W : SEAT_CHIP_W + (info.tricks !== undefined ? TALLY_ROOM : 0),
       }}
     >
-      {info.avatar ? <Avatar seed={info.avatar} size={26} /> : null}
+      {avatar ? <Avatar seed={avatar} size={26} /> : null}
       <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: turn ? '#FFFFFF' : c.tableInk, flexShrink: 1 }} numberOfLines={1}>
         {letter ? info.name.slice(0, 1) : info.name}
       </Text>
@@ -303,8 +321,8 @@ function SeatChip({ info, turn, glow, onPress, label, testID, letter }: { info: 
         // the side's tricks as a card on the table: standing up for your side, lying sideways for theirs, the way
         // players turn their tricks toward the side that won them. Drawn as a card back, like the hands on the table,
         // with the count on it; a white edge keeps it apart from the chip when the chip itself is navy (that seat's turn).
-        <View style={{ width: info.ours ? 20 : 28, height: info.ours ? 28 : 20, borderRadius: 4, backgroundColor: c.cardBack, borderWidth: 1.5, borderColor: turn ? 'rgba(255,255,255,0.9)' : c.cardBack, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: font.bold, fontSize: 13, lineHeight: 15, color: '#FFFFFF', fontVariant: ['tabular-nums'], textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' }}>{info.tricks}</Text>
+        <View style={{ width: compact ? (info.ours ? 15 : 20) : info.ours ? 20 : 28, height: compact ? (info.ours ? 20 : 15) : info.ours ? 28 : 20, borderRadius: compact ? 3 : 4, backgroundColor: c.cardBack, borderWidth: 1.5, borderColor: turn ? 'rgba(255,255,255,0.9)' : c.cardBack, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: font.bold, fontSize: compact ? 11 : 13, lineHeight: compact ? 13 : 15, color: '#FFFFFF', fontVariant: ['tabular-nums'], textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' }}>{info.tricks}</Text>
         </View>
       ) : null}
     </View>
@@ -331,6 +349,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const H = box.h;
   /** where each card last sat in a fan, in table coordinates, so a played card leaves from there */
   const seen = useRef(new Map<string, Box>()).current;
+  /** a face-up side hand's card size and rows this hand: its cards keep their size as its suits run out */
+  const held = useRef<Partial<Record<Seat, { n: number; cw: number; per: number; lines: number; W: number; H: number }>>>({}).current;
   // one stable tap handler for every card, calling the latest onCard, so cards that didn't change skip re-rendering
   const onCard = useRef(p.onCard);
   useLayoutEffect(() => {
@@ -338,8 +358,14 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   });
   const pick = useCallback((seat: Seat, cd: Card) => onCard.current?.(seat, cd), []);
 
+  // a seat counts as face up for the layout while it has cards or a card in the trick, and dummy counts from the
+  // first card of the play, so the trick keeps one size and place from the opening lead to the last card
+  const holds = (s: Seat) => p.hands[s].length > 0 || p.trick.some((x) => x.seat === s);
+  const up = (s: Seat) => s === p.dummy || (!!p.faceUp[s] && holds(s));
   // every position on the table comes from tableLayout, which a test checks at every screen size for overlaps
-  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: !!p.faceUp.N, trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0, aboveRoom: p.keepAbove ? ABOVE_ROOM : 0, initials: p.initials, tallies: Object.values(p.seats).some((x) => x.tricks !== undefined) });
+  const m = tableMetrics({ W, H, short, bigScreen, bottomInset: p.bottomInset, faceUpN: up('N'), trumpTile: !!(p.showTrump && p.trump), noteWithTrick: !!p.middle && p.trick.length > 0, aboveRoom: p.keepAbove ? ABOVE_ROOM : 0, initials: p.initials, tallies: Object.values(p.seats).some((x) => x.tricks !== undefined) });
+  // on the play screens (a phone held upright, a laptop window) the small chips sit on the felt's edge
+  const onEdge = m.letters;
   const { big, small, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, northBottom, handTop, noteRoom, aboveRoom, cy, bottom } = m;
   const bottom0 = bottom;
   const tileRight = !!p.faceUp.W && !p.faceUp.E;
@@ -347,7 +373,9 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const order = (p.trump && TRUMP_ORDER[p.trump]) || FAN_ORDER;
   const sorted = (cs: Card[]) => order.flatMap((s) => suitCards(cs, s));
   const chip = (seat: Seat): ChipExtra => ({
-    letter: m.letters && seat !== 'S',
+    // small chips wherever the table is tight: a phone held upright or sideways, a laptop window (the play screens)
+    letter: (m.letters || (short && !!p.initials)) && seat !== 'S',
+    compact: m.letters || (short && !!p.initials),
     glow: !!p.highlight?.includes(seat),
     onPress: p.onSeat ? () => p.onSeat!(seat) : undefined,
     label: p.seats[seat].name,
@@ -438,29 +466,55 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
    * A side hand face up (dummy at East or West), laid out as a bridge site does: one row per suit, each row
    * overlapping the one above it, so every card shows its corner. Cards are as big as your own where the space allows.
    */
-  const sideLayout = (cs: Card[], maxH: number) => {
+  const sideLayout = (cs: Card[], maxH: number, seat?: Seat) => {
     const rows = order.map((s) => suitCards(cs, s)).filter((r) => r.length);
     const longest = Math.max(1, ...rows.map((r) => r.length));
     const across = 0.4; // share of a card width that shows for each card under the next one
     const down = 0.6; // share of a card height that shows for each row under the next one (rank and suit both clear)
+    const gap = 0.25; // share of a card width between two suits side by side
     const budgetW = W * (short ? 0.3 : 0.4);
-    const byWidth = budgetW / (1 + across * (longest - 1));
-    const byHeight = maxH / 1.4 / (1 + down * Math.max(0, rows.length - 1));
-    const cw = Math.max(34, Math.min(big.w, byWidth, byHeight));
+    // the suits lie one under another, or two side by side where the table is wide and short and that gives
+    // bigger cards. Never wider than its share of the table, so the trick's room beside it is the same all hand
+    const sizeFor = (per: number) => {
+      const lines = Math.ceil(rows.length / per);
+      const byWidth = budgetW / (per * (1 + across * (longest - 1)) + (per - 1) * gap);
+      const byHeight = maxH / 1.4 / (1 + down * Math.max(0, lines - 1));
+      return Math.max(Math.min(34, byWidth), Math.min(big.w, byWidth, byHeight));
+    };
+    // (not on a phone held sideways, where the seat chip sits beside the hand and a wider hand would push it into the trick)
+    let per = !short && rows.length > 1 && sizeFor(2) > sizeFor(1) + 4 ? 2 : 1;
+    let cw = sizeFor(per);
+    let lines = Math.ceil(rows.length / per);
+    if (seat) {
+      // a new deal (or a table that changed size) starts afresh; otherwise the hand keeps its layout, its cards keep
+      // the smallest size they have had this hand, and it keeps the room of its most lines, so its chip stays put
+      const h = held[seat];
+      if (!h || cs.length === 13 || cs.length > h.n + 4 || h.W !== W || h.H !== H) held[seat] = { n: cs.length, cw, per, lines, W, H };
+      else {
+        per = h.per;
+        cw = Math.min(sizeFor(per), h.cw);
+        lines = Math.max(Math.ceil(rows.length / per), h.lines);
+        Object.assign(h, { n: cs.length, cw, lines });
+      }
+    }
     const ch = cw * 1.4;
-    return { rows, cw, ch, dx: cw * across, dy: ch * down, width: cw + cw * across * (longest - 1) };
+    const span = cw * (1 + across * (longest - 1));
+    return { rows, per, lines, cw, ch, dx: cw * across, dy: ch * down, gapW: cw * gap, width: per * span + (per - 1) * cw * gap };
   };
   const sideFan = (seat: Seat, cs: Card[], edgeX: number, top: number, maxH: number) => {
-    const L = sideLayout(cs, maxH);
+    const L = sideLayout(cs, maxH, seat);
     const mine = p.onCard && p.active === seat;
     let z = 0;
     return (
       <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">
         {L.rows.map((row, r) => {
-          // West's rows start at the left edge; East's end at the right edge
+          // West's rows start at the left edge; East's end at the right edge. With two suits to a line, the
+          // second starts a fixed step over, so the suits line up down the hand
           const rowW = L.cw + L.dx * (row.length - 1);
-          const x0 = seat === 'E' ? edgeX - rowW : edgeX;
-          const y = top + r * L.dy;
+          const col = r % L.per;
+          const step = L.width / L.per + L.gapW / L.per;
+          const x0 = L.per === 1 ? (seat === 'E' ? edgeX - rowW : edgeX) : (seat === 'E' ? edgeX - L.width : edgeX) + col * step;
+          const y = top + Math.floor(r / L.per) * L.dy;
           return row.map((cd, k) => {
             const x = x0 + k * L.dx;
             seen.set(cardId(cd), { x, y, w: L.cw, rot: 0 });
@@ -498,21 +552,22 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     );
   };
 
-  const { sideH, sideTop, sideMaxH, colTop } = m;
+  const { sideH, sideTop, colTop } = m;
   const sideWidth = (seat: Seat) => {
     if (!p.faceUp[seat]) return small.h * 0.75 + 24;
-    return sideLayout(p.hands[seat], sideMaxH).width + 24;
+    return sideLayout(p.hands[seat], m.sideMaxUp, seat).width + 24;
   };
   const leftEdge = sideWidth('W');
   const rightEdge = W - sideWidth('E');
   // a seat with no cards shown sits at the side of the table, level with the middle, as at a real table
-  const bare = (seat: Seat) => !p.faceUp[seat] && p.hands[seat].length === 0;
+  // (not while a trick is out: the last trick stays where it lay, clear of the chips)
+  const bare = (seat: Seat) => !p.faceUp[seat] && p.hands[seat].length === 0 && p.trick.length === 0;
   // a face-up side hand (dummy at West or East) has its chip just under its last row, like the backs
   const fanBottom = (seat: Seat) => {
-    const L = sideLayout(p.hands[seat], sideMaxH);
-    return sideTop + L.ch + L.dy * Math.max(0, L.rows.length - 1);
+    const L = sideLayout(p.hands[seat], m.sideMaxUp, seat);
+    return sideTop + L.ch + L.dy * Math.max(0, L.lines - 1);
   };
-  const sideChipTop = (seat: Seat) => (bare(seat) && !short ? cy - 18 : !short && p.faceUp[seat] ? Math.min(m.sideChipLow, fanBottom(seat) + 10) : m.sideChipTop);
+  const sideChipTop = (seat: Seat) => (m.letters ? m.sideChipTop : bare(seat) && !short ? cy - 18 : !short && p.faceUp[seat] ? Math.min(m.chipFloor, fanBottom(seat) + 10) : m.sideChipTop);
   const MID_CLEAR = 160; // room each side for a seat chip and its call
   const bidOf = (seat: Seat) => (p.bids && p.bids[seat] && p.bids[seat] !== '?' && p.trick.length === 0 ? p.bids[seat]! : null);
   const bidPill = (seat: Seat) => {
@@ -524,7 +579,10 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     ) : null;
   };
   const midMode = !!p.middle;
-  const { tw, th, pos } = trickPlace(m, leftEdge, rightEdge, { W: sideChipTop('W'), E: sideChipTop('E') });
+  // the trick is placed for the whole hand, not for the cards left: a face-up side (or dummy's, before it goes down)
+  // keeps the full room a dummy takes, and each chip is where it sits while cards are out
+  const reserve = (seat: Seat) => (up(seat) ? Math.max(W * (short ? 0.3 : 0.4) + 24, p.faceUp[seat] ? sideWidth(seat) : 0) : sideWidth(seat));
+  const { tw, th, pos } = trickPlace(m, reserve('W'), W - reserve('E'), { W: up('W') && !m.letters ? m.chipFloor : m.sideChipTop, E: up('E') && !m.letters ? m.chipFloor : m.sideChipTop });
 
   /** where a card comes from when it wasn't in a visible fan: the seat's edge of the table */
   const edge: Record<Seat, Box> = {
@@ -537,7 +595,9 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
 
 
   return (
-    <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden' }}>
+    <View style={{ flex: 1 }}>
+    {/* the felt and everything on it, cut to its rounded edge. The small chips go on a layer above, so they can sit across the edge */}
+    <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden', ...(onEdge ? { borderRadius: FELT_RADIUS } : null) }}>
       {/* the felt: a soft light in the middle of the table, falling off to the edges */}
       <Svg pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
         <Defs>
@@ -563,7 +623,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         {short || m.letters ? null : <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />}
         {midMode ? bidPill('N') : null}
       </View>
-      {m.letters ? (
+      {m.letters && !onEdge ? (
         // North's letter sits centred on the bottom edge of its row, over the blank lower part of the cards
         <View pointerEvents={p.onSeat ? 'box-none' : 'none'} style={{ position: 'absolute', left: 0, right: 0, top: m.northChipY, alignItems: 'center', zIndex: 30 }}>
           <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
@@ -581,22 +641,26 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
 
       {/* West and East: card backs down the sides */}
       {/* a side dummy uses the full height beside the table, from under the header to just above the seat chip */}
-      {p.faceUp.W ? sideFan('W', p.hands.W, 12, sideTop, sideMaxH) : null}
-      {p.faceUp.E ? sideFan('E', p.hands.E, W - 12, sideTop, sideMaxH) : null}
+      {p.faceUp.W ? sideFan('W', p.hands.W, 12, sideTop, m.sideMaxUp) : null}
+      {p.faceUp.E ? sideFan('E', p.hands.E, W - 12, sideTop, m.sideMaxUp) : null}
       <View style={{ position: 'absolute', left: 12, top: colTop, alignItems: 'flex-start', gap: 8 }}>
         {p.faceUp.W ? null : backsColumn(p.hands.W.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
-      <View style={{ position: 'absolute', left: short ? sideWidth('W') - 4 : 12, top: sideChipTop('W'), zIndex: 30, alignItems: 'flex-start', gap: 6 }}>
-        <SeatChip info={p.seats.W} turn={p.turn === 'W'} {...chip('W')} />
-        {midMode ? bidPill('W') : null}
-      </View>
+      {onEdge ? null : (
+        <View style={{ position: 'absolute', left: short ? sideWidth('W') - 4 : 12, top: sideChipTop('W'), zIndex: 30, alignItems: 'flex-start', gap: 6 }}>
+          <SeatChip info={p.seats.W} turn={p.turn === 'W'} {...chip('W')} />
+          {midMode ? bidPill('W') : null}
+        </View>
+      )}
       <View style={{ position: 'absolute', right: 12, top: colTop, alignItems: 'flex-end' }}>
         {p.faceUp.E ? null : backsColumn(p.hands.E.length, small.w * 0.75, small.h * 0.75, sideH)}
       </View>
-      <View style={{ position: 'absolute', right: short ? sideWidth('E') - 4 : 12, top: sideChipTop('E'), zIndex: 30, alignItems: 'flex-end', gap: 6 }}>
-        <SeatChip info={p.seats.E} turn={p.turn === 'E'} {...chip('E')} />
-        {midMode ? bidPill('E') : null}
-      </View>
+      {onEdge ? null : (
+        <View style={{ position: 'absolute', right: short ? sideWidth('E') - 4 : 12, top: sideChipTop('E'), zIndex: 30, alignItems: 'flex-end', gap: 6 }}>
+          <SeatChip info={p.seats.E} turn={p.turn === 'E'} {...chip('E')} />
+          {midMode ? bidPill('E') : null}
+        </View>
+      )}
 
       {p.trick.length === 0 && p.center && !midMode ? (
         // the open table between the side hands and their chips, under North and above the strip over your hand
@@ -657,7 +721,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       ) : null}
       <View style={{ position: 'absolute', bottom, left: 0, right: 0, alignItems: 'center', gap: 4 }}>
         {midMode && !short ? bidPill('S') : null}
-        {short ? null : <SeatChip info={p.seats.S} turn={p.turn === 'S'} {...chip('S')} />}
+        {short || onEdge ? null : <SeatChip info={p.seats.S} turn={p.turn === 'S'} {...chip('S')} />}
         {p.faceUp.S !== false ? fan('S', p.hands.S, big.w, big.h, short ? W - 300 : W - 12, H - bottom - sFanH, true) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
       </View>
 
@@ -705,6 +769,25 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
         </>
       ) : null}
     </View>
+    {onEdge && measured ? (
+      // each seat's chip on the edge of the felt beside its own hand: North's over its row, yours under your hand,
+      // West's and East's under theirs. Laid out by tableLayout, clear of every card
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, zIndex: 70 }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: m.northChipY, alignItems: 'center' }}>
+          <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
+        </View>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: m.chipX, top: sideChipTop('W') }}>
+          <SeatChip info={p.seats.W} turn={p.turn === 'W'} {...chip('W')} />
+        </View>
+        <View pointerEvents="box-none" style={{ position: 'absolute', right: m.chipX, top: sideChipTop('E') }}>
+          <SeatChip info={p.seats.E} turn={p.turn === 'E'} {...chip('E')} />
+        </View>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: m.southChipTop, alignItems: 'center' }}>
+          <SeatChip info={p.seats.S} turn={p.turn === 'S'} {...chip('S')} />
+        </View>
+      </View>
+    ) : null}
+    </View>
   );
 }, sameTable);
 
@@ -719,6 +802,7 @@ const sameCards = (a: Card[], b: Card[]) => a === b || (a.length === b.length &&
 function sameTable(a: GameTableProps, b: GameTableProps) {
   return (
     a.turn === b.turn &&
+    a.dummy === b.dummy &&
     a.winner === b.winner &&
     a.active === b.active &&
     a.bottomInset === b.bottomInset &&

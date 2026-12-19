@@ -67,9 +67,12 @@ export function tableProps(o: {
   active: Seat | null;
   legal: Card[];
   onPlay: (seat: Seat, card: Card) => void;
-}): Pick<GameTableProps, 'hands' | 'faceUp' | 'seats' | 'trick' | 'turn' | 'winner' | 'active' | 'isLegal' | 'onCard'> {
+  /** the hand's dummy: the table makes room for it from the first card */
+  dummy?: Seat;
+}): Pick<GameTableProps, 'hands' | 'faceUp' | 'seats' | 'trick' | 'turn' | 'winner' | 'active' | 'isLegal' | 'onCard' | 'dummy'> {
   const v = o.viewer;
   return {
+    dummy: o.dummy ? toScreen(o.dummy, v) : null,
     hands: onScreen(o.st.hands, v),
     faceUp: Object.fromEntries(o.faceUp.map((s) => [toScreen(s, v), true])),
     seats: onScreen(o.seats, v),
