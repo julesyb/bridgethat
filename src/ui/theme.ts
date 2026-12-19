@@ -114,6 +114,9 @@ const baseSize = {
  */
 export const size = { ...baseSize };
 
+/** How much Settings > Text size has scaled the type (1 at Standard), for things drawn around text such as card faces. */
+export const textScale = () => size.card / baseSize.card;
+
 export function applyTextScale(scale: number) {
   (Object.keys(baseSize) as (keyof typeof baseSize)[]).forEach((k) => (size[k] = Math.round(baseSize[k] * scale)));
 }

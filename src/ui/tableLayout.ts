@@ -131,7 +131,10 @@ export function tableMetrics(o: TableOpts) {
   const northBottom = northRowBottom + chipH;
   const { avail, w: trickW } = trickFor(northBottom);
   const trickCard = { w: trickW, h: trickW * 1.4 };
-  const cy = northBottom + avail / 2;
+  // the trick sits in the middle of the open felt between North and your hand. The strip kept above your hand is
+  // mostly empty, so it counts as open felt: the trick only rises out of the middle when its bottom card would reach
+  // into that strip (or a lesson note's room)
+  const cy = Math.max(northBottom + avail / 2, Math.min((northBottom + handTop) / 2, handTop - noteRoom - aboveRoom - 6 - trickCard.h * 0.92));
 
   // West and East: a column of backs down each side, its seat chip under it. Both stop above your hand,
   // however short the table, and start below North's row
@@ -147,8 +150,9 @@ export function tableMetrics(o: TableOpts) {
   const underCol = colTop + colH + 14;
   const levelWithTrick = underCol < cy + tth * 0.92 + 4 && underCol + SEAT_CHIP_H + 4 > cy - tth * 0.92;
   const sideChipTop = short ? colTop + sideH * 0.4 : Math.min(levelWithTrick ? cy + tth * 0.92 + 8 : underCol, sideChipLow);
-  // a face-up side hand starts below North's cards, so the two never overlap
-  const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (o.faceUpN ? dH : small.h * 0.8) + 8);
+  // a face-up side hand (dummy at West or East) starts below North's cards and North's chip, so none of them
+  // overlap: on a phone the chip reaches far enough across to cover the side hand's first card
+  const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (o.faceUpN ? dH : small.h * 0.8) + 8, northChipY + SEAT_CHIP_H + 6);
   const sideMaxH = colTop + sideH + 4 - sideTop;
 
   /** the regions that must never overlap, for the layout test */

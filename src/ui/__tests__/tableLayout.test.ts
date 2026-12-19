@@ -87,4 +87,13 @@ describe('table layout', () => {
     ];
     for (const p of Object.values(t.pos)) for (const ch of chips) expect(overlaps({ ...p, w: t.tw, h: t.th }, ch)).toBe(false);
   });
+
+  it("a dummy at West or East starts below North's chip, so the chip never covers its first card", () => {
+    for (const size of [...phones, ...large]) {
+      for (const initials of [true, false]) {
+        const m = tableMetrics({ ...size, short: false, bottomInset: 0, faceUpN: false, trumpTile: true, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials, tallies: true });
+        expect(m.sideTop, `${size.W}x${size.H}`).toBeGreaterThanOrEqual(m.northChipY + SEAT_CHIP_H);
+      }
+    }
+  });
 });

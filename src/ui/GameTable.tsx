@@ -138,14 +138,15 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
     >
       {inline ? (
         // dummy's columns overlap, so rank and suit sit side by side in the strip that shows
-        <Text style={{ fontFamily: font.number, fontSize: w * 0.34, lineHeight: w * 0.4, color: ink }}>
+        // the corner is drawn to the card's size, so the phone's own text size must not push it past the edge
+        <Text allowFontScaling={false} style={{ fontFamily: font.number, fontSize: w * 0.34, lineHeight: w * 0.4, color: ink }}>
           {rankText(card.rank)}
           <Text style={{ fontSize: w * 0.3 }}>{SUIT_TEXT[card.suit]}</Text>
         </Text>
       ) : (
         <>
-          <Text style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankText(card.rank)}</Text>
-          <Text style={{ fontSize: w * 0.3, lineHeight: w * 0.38, color: ink }}>{SUIT_TEXT[card.suit]}</Text>
+          <Text allowFontScaling={false} style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankText(card.rank)}</Text>
+          <Text allowFontScaling={false} style={{ fontSize: w * 0.3, lineHeight: w * 0.38, color: ink }}>{SUIT_TEXT[card.suit]}</Text>
         </>
       )}
       {/* a card you can't play stays solid (so overlapping cards never show through each other); only its face greys out */}
