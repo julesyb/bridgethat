@@ -47,6 +47,9 @@ export function GameControls() {
   );
 }
 
+/** The space between Redeal and the button next to it, wider than the usual 8 so a tap meant for Undo or Home does not throw the hand in. */
+export const REDEAL_GAP = 28;
+
 /** Settings > Allow redeal: throw the hand in for a new one. `label` shows the word beside the icon where there is room. */
 export function RedealButton({ onPress, label }: { onPress: () => void; label?: boolean }) {
   const c = useTheme();
