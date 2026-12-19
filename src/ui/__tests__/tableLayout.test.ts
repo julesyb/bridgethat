@@ -5,6 +5,16 @@
 import { describe, expect, it } from 'vitest';
 import { ABOVE_ROOM, SEAT_CHIP_H, overlaps, tableMetrics, trickPlace, type Rect } from '../tableLayout';
 
+/** a played card's resting tilt, in degrees (GameTable's REST_ANGLE) */
+const TILT = { N: 3, E: -4, S: -2, W: 4 } as const;
+/** the box a card fills once it is turned by `deg` about its centre */
+const turned = (r: Rect, deg: number): Rect => {
+  const a = (Math.abs(deg) * Math.PI) / 180;
+  const w = r.w * Math.cos(a) + r.h * Math.sin(a);
+  const h = r.w * Math.sin(a) + r.h * Math.cos(a);
+  return { x: r.x - (w - r.w) / 2, y: r.y - (h - r.h) / 2, w, h };
+};
+
 const PAIRS: [string, string][] = [
   ['westChip', 'southHand'],
   ['eastChip', 'southHand'],
@@ -38,7 +48,7 @@ const PAIRS: [string, string][] = [
 
 // table sizes as the app gives them: phones held upright (the table is the part of the screen under the
 // header; 340 is about the smallest, on an iPhone SE with dummy down), then tablets and desktop windows
-const phones = [320, 360, 375, 390, 393, 414, 430, 440].flatMap((W) => [340, 380, 420, 460, 520, 600, 700].map((H) => ({ W, H, bigScreen: false })));
+const phones = [320, 360, 375, 390, 393, 414, 430, 440].flatMap((W) => [340, 380, 420, 460, 520, 600, 620, 640, 700, 760].map((H) => ({ W, H, bigScreen: false })));
 const large = [700, 768, 820, 1024, 1180, 1366].flatMap((W) => [520, 640, 760, 900, 1000].map((H) => ({ W, H, bigScreen: true })));
 const states = [false, true].flatMap((initials) => [false, true].flatMap((faceUpN) =>
   [false, true].flatMap((trumpTile) => [
@@ -74,13 +84,14 @@ describe('table layout', () => {
     }
   });
 
-  it('dummy face up at West leaves the trick its full size on an iPhone, clear of the chips', () => {
+  it('dummy face up at West leaves the trick readable on an iPhone, clear of the chips', () => {
     // the play screen from the report: a 374-wide felt about 524 tall, East declaring, so dummy lies down the left side
     const W = 374;
     const m = tableMetrics({ W, H: 524, short: false, bigScreen: false, faceUpN: false, trumpTile: false, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials: true, tallies: true });
     // dummy takes at most 40% of the width; East's backs run down the right
     const t = trickPlace(m, W * 0.4 + 24, W - (m.small.h * 0.75 + 24));
-    expect(t.tw).toBeGreaterThanOrEqual(m.trickCard.w * 0.75);
+    // the cards lie apart, so between dummy and the backs they come out a little smaller than in the open, never tiny
+    expect(t.tw).toBeGreaterThanOrEqual(40);
     const chips = [
       { x: 12, y: m.sideChipTop, w: m.chipW, h: SEAT_CHIP_H },
       { x: W - 12 - m.chipW, y: m.sideChipTop, w: m.chipW, h: SEAT_CHIP_H },
@@ -95,5 +106,29 @@ describe('table layout', () => {
         expect(m.sideTop, `${size.W}x${size.H}`).toBeGreaterThanOrEqual(m.northChipY + SEAT_CHIP_H);
       }
     }
+  });
+
+  it('the four cards of a trick never cover one another, turned as they lie, at any size', () => {
+    for (const size of [...phones, ...large]) {
+      for (const st of states) {
+        const m = tableMetrics({ ...size, short: false, bottomInset: 0, ...st, tallies: 'tallies' in st && (st.initials || size.bigScreen) });
+        const r = m.regions as Record<string, Rect>;
+        const seats = ['N', 'E', 'S', 'W'] as const;
+        const box = (s: (typeof seats)[number]) => turned(r[`trick${s}`], TILT[s]);
+        for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+          expect.soft(overlaps(box(seats[i]), box(seats[j])), `trick ${seats[i]} covers ${seats[j]} at ${size.W}x${size.H} ${JSON.stringify(st)}`).toBe(false);
+        }
+      }
+    }
+  });
+  it('a narrow trick between a side dummy and the backs still keeps its cards apart', () => {
+    // an iPhone SE with dummy at East: the trick has about 150px between West's backs and dummy
+    const m = tableMetrics({ W: 359, H: 480, short: false, bigScreen: false, faceUpN: false, trumpTile: true, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials: true, tallies: true });
+    const t = trickPlace(m, 75, 225);
+    const seats = ['N', 'E', 'S', 'W'] as const;
+    const box = (s: (typeof seats)[number]) => turned({ ...t.pos[s], w: t.tw, h: t.th }, TILT[s]);
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) expect(overlaps(box(seats[i]), box(seats[j]))).toBe(false);
+    expect(box('W').x).toBeGreaterThanOrEqual(75 - 4);
+    expect(box('E').x + box('E').w).toBeLessThanOrEqual(225 + 4);
   });
 });
