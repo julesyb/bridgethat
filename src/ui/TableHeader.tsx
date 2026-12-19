@@ -11,6 +11,7 @@ import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brackets } from './Brackets';
 import { HomeButton } from './HomeButton';
+import { REDEAL_GAP } from './GameControls';
 import { useLayout } from './layout';
 import { font, radius, size, useTheme } from './theme';
 import { isRed, type Strain } from '../engine/cards';
@@ -34,7 +35,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
 
   const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420} />;
   const close = beside ? (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', gap: REDEAL_GAP }}>
       {home}
       {beside}
     </View>

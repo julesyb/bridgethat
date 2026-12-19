@@ -13,7 +13,7 @@ import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
 import { dur, FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
-import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
+import { GameControls, REDEAL_GAP, RedealButton, UndoButton } from '../ui/GameControls';
 import { useLayout } from '../ui/layout';
 import { HomeButton } from '../ui/HomeButton';
 import { font, onFill, onFillInk, paper, radius, size, softFill, space, useTheme } from '../ui/theme';
@@ -336,7 +336,7 @@ export function Bidding({
   const pinned = noted && usedRows <= fullLines - 2;
   // a longer auction has no empty lines to sit on: the pad shows its latest two rounds and the note takes the room that frees
   const padLines = noted && !pinned ? 2 : petite && (over || !!(meaningBlock ?? hintBlock)) ? (over ? 2 : 1) : !side && !!(meaningBlock ?? hintBlock) ? fullLines - 1 : fullLines;
-  const words = gap >= 28 + (onRedeal ? wordRoom(t('bid.redeal')) : 0) + (undoOn ? wordRoom(t('play.undo')) : 0) + (onRedeal && undoOn ? 8 : 0);
+  const words = gap >= 28 + (onRedeal ? wordRoom(t('bid.redeal')) : 0) + (undoOn ? wordRoom(t('play.undo')) : 0) + (onRedeal && undoOn ? REDEAL_GAP : 0);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top + 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center' }}>
@@ -351,7 +351,7 @@ export function Bidding({
           </View>
         </View>
         <View onLayout={(e) => setGap(e.nativeEvent.layout.width)} style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 8, maxWidth: '100%' }}>
+          <View style={{ flexDirection: 'row', gap: REDEAL_GAP, maxWidth: '100%' }}>
             {onRedeal ? <RedealButton onPress={onRedeal} label={words} /> : null}
             {undoOn ? <UndoButton onPress={undo} disabled={myLast < 0} label={words} /> : null}
           </View>
