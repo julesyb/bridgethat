@@ -8,7 +8,6 @@ import { SUIT_TEXT } from '../ui/glyph';
 import { useBack } from '../ui/back';
 import { AppState, Text, View } from 'react-native';
 import { FadeIn } from '../ui/motion';
-import { useLayout } from '../ui/layout';
 import { GameControls } from '../ui/GameControls';
 import { Screen } from '../ui/Screen';
 import { Btn, Card, Seg } from '../ui/kit';
@@ -39,7 +38,7 @@ import { Bidding } from './Bidding';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { cue } from '../ui/feedback';
 import { addXp, recordResult, today, useProgress } from '../progress';
-import { CountStrip, GoalBar, ResultScreen, TipBubble, UNDO_SLOT, ourScore, withTricks } from './PlayHand';
+import { CountStrip, GoalBar, ResultScreen, GOAL_ROW_H, TipBubble, ourScore, withTricks } from './PlayHand';
 import { CHICAGO_DEALS } from '../engine/chicago';
 import { bestPoints, dealsPlayed, type Session } from '../engine/scorePad';
 
@@ -377,7 +376,8 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   // the coach's plan and tips, closed for a hand or a turn
   const [planSeen, setPlanSeen] = useState('');
   const [tipClosedAt, setTipClosedAt] = useState('');
-  const { short: upTop } = useLayout();
+  // the tip and Claim sit in the header, never on the table, as against the computer
+  const upTop = true;
 
   // the game the host picked against the computer is the one offered here too
   const scoring: RoomGame = p.game === 'rubber' ? 'rubber' : 'chicago';
@@ -593,14 +593,12 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
       }
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
-          <GoalBar us={us} them={them} goal={goal} beat={defending} strain={setup.strain} />
+          {/* one row that never changes height: the goal, or the coach's tip in its place, with Claim at its end */}
+          <View style={{ height: GOAL_ROW_H, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>{tipEl ?? <GoalBar us={us} them={them} goal={goal} beat={defending} strain={setup.strain} />}</View>
+            {claimEl}
+          </View>
           {(hints || !!p.countPoints) && forDeclarer ? <CountStrip count={liveCount(st, setup.level)} column={column} /> : null}
-          {upTop && (tipEl || claimEl) ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              {tipEl}
-              {claimEl}
-            </View>
-          ) : null}
         </View>
       }
     />
@@ -628,7 +626,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
-        <TableFrame side={header(true)} details={header(false)}>
+        <TableFrame side={header(true)} details={header(false)} edgeChips>
           <GameTable
             vignette
             trump={setup.strain}
@@ -644,18 +642,10 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
               active: myTurn ? st.turn : null,
               legal,
               onPlay: tap,
+              dummy,
             })}
             bottomInset={8}
-            keepAbove
             initials
-            aboveHand={
-              !upTop && (tipEl || claimEl) ? (
-                <View style={{ width: '100%', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 8 }} pointerEvents="box-none">
-                  {tipEl ? <View style={{ flex: 1, minWidth: 0, maxWidth: 440 + UNDO_SLOT }}>{tipEl}</View> : null}
-                  {claimEl}
-                </View>
-              ) : null
-            }
             center={
               <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.tableInk, textAlign: 'center' }}>
                 {done ? '' : pause ? t('room.wonTrick', { name: nameOf(lastWinner ?? 'S') }) : myTurn ? (st.turn !== viewer ? t('room.yourTurnDummy') : t('bid.yourTurn')) : t('room.toPlay', { name: nameOf(st.turn) })}
