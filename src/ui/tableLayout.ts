@@ -30,6 +30,21 @@ export type TableOpts = {
 
 /** a seat chip: avatar, name and trick count */
 export const SEAT_CHIP_H = 36;
+/**
+ * The four cards of a trick lie in a cross with clear felt between them, so no card ever covers another, whatever
+ * order they were played in. West's and East's centres sit this many card widths from the middle (half a card for
+ * North's or South's card, a whole card for their own, and a gap that keeps a turned card's corner clear)...
+ */
+export const TRICK_SPREAD = 1.62;
+/** ...and North's top and South's bottom sit this many card heights from the middle, with a small gap between them */
+export const TRICK_HALF = 1.03;
+/**
+ * Where the table is too narrow for the cross (a phone with dummy down one side), the trick stands as a column
+ * instead: North on top, West and East side by side under it, South at the bottom. Its half height, in card heights,
+ * and the gap between West and East, in card widths
+ */
+export const TRICK_TALL_HALF = 1.57;
+const TRICK_TALL_GAP = 0.14;
 /** the narrowest a trick card gets before dummy's cards give up height instead */
 const MIN_TRICK_W = 30;
 /** room kept for a chip across: most names are short, and a long one is cut to fit by the chip itself */
@@ -49,6 +64,15 @@ export const TRUMP_PILL_H = 28;
 const PILL_ROOM = 100;
 /** below this table height (an iPhone SE with dummy down) there's no strip to spare: the contract over the table names trumps */
 const PILL_MIN_H = 400;
+/** a table narrower than this (an iPhone SE or mini, most small Android phones) holds your hand in two rows, so each
+ * card shows about twice as wide a strip to tap as thirteen cards in one row would leave */
+export const TWO_ROW_W = 370;
+/** two rows take more height: a table shorter than this (an iPhone SE) keeps one row, so the trick and the chips
+ * keep their room and nothing overlaps */
+export const TWO_ROW_MIN_H = 600;
+/** in a two-row hand, how far the lower row sits below the upper one, in card heights: the upper row's rank and suit
+ * stay in view above it */
+export const ROW_DROP = 0.64;
 /** below this table height the strip would squeeze the trick to nothing, so it is not kept (the screen makes the
  * header smaller first, so on a phone held upright the table is always taller than this) */
 export const ABOVE_MIN_H = 440;
@@ -79,7 +103,8 @@ export function tableMetrics(o: TableOpts) {
   const pillTop = 10;
   const nTop = pill ? pillTop + TRUMP_PILL_H + 4 : 14;
   const trumpSize = Math.round(Math.max(44, Math.min(64, W * 0.06)));
-  const sFanH = big.h * 1.26;
+  const twoRows = !short && !bigScreen && W < TWO_ROW_W && H >= TWO_ROW_MIN_H;
+  const sFanH = big.h * (1.26 + (twoRows ? ROW_DROP : 0));
 
   // dummy's size comes first (a share of the height), then the trick fits in the space left.
   const dummyMaxW = short ? W - 2 * (14 + trumpSize + 8 + 110) : W - 24;
@@ -105,7 +130,7 @@ export function tableMetrics(o: TableOpts) {
   // the trick needs room for cards at least MIN_TRICK_W wide under dummy's row and North's chip; on the smallest
   // tables dummy's cards give up the height, so the trick never runs up into North's chip
   if (o.faceUpN && !short) {
-    const lack = (MIN_TRICK_W * 1.4 * 1.95) - roomUnder(nTop, dW * 1.4);
+    const lack = (MIN_TRICK_W * 1.4 * (2 * TRICK_HALF + 0.04)) - roomUnder(nTop, dW * 1.4);
     if (lack > 0) dW = Math.max(30, dW - lack / 1.18 / 1.4);
   }
   const dH = dW * 1.4;
@@ -119,10 +144,10 @@ export function tableMetrics(o: TableOpts) {
   const colW = small.h * 0.75;
   const tFit = fit(6.5, 5, bigScreen ? 150 : 100);
   // the trick takes the room between North and your hand, never more: on a short table its cards get smaller.
-  // North's and South's cards overlap a little, as on a real table, so the trick stands 1.84 cards tall
+  // North's and South's cards sit one above the other with a little felt between them, so the trick stands just over two cards tall
   const trickFor = (top: number) => {
     const avail = Math.max(48, handTop - top - noteRoom - aboveRoom);
-    return { avail, w: Math.min(tFit.w, avail / 1.95 / 1.4), cy: top + avail / 2 };
+    return { avail, w: Math.min(tFit.w, avail / (2 * TRICK_HALF + 0.04) / 1.4), cy: top + avail / 2 };
   };
   // North's chip sits centred just under North's cards, clear of them, the way West's and East's sit under their
   // columns and yours over your hand: every chip lies between its own cards and the middle of the table
@@ -134,7 +159,7 @@ export function tableMetrics(o: TableOpts) {
   // the trick sits in the middle of the open felt between North and your hand. The strip kept above your hand is
   // mostly empty, so it counts as open felt: the trick only rises out of the middle when its bottom card would reach
   // into that strip (or a lesson note's room)
-  const cy = Math.max(northBottom + avail / 2, Math.min((northBottom + handTop) / 2, handTop - noteRoom - aboveRoom - 6 - trickCard.h * 0.92));
+  const cy = Math.max(northBottom + avail / 2, Math.min((northBottom + handTop) / 2, handTop - noteRoom - aboveRoom - 6 - trickCard.h * TRICK_HALF));
 
   // West and East: a column of backs down each side, its seat chip under it. Both stop above your hand,
   // however short the table, and start below North's row
@@ -148,8 +173,8 @@ export function tableMetrics(o: TableOpts) {
   // a chip level with the trick would squeeze its cards smaller: it drops to just below the trick instead
   const tth = trickCard.h;
   const underCol = colTop + colH + 14;
-  const levelWithTrick = underCol < cy + tth * 0.92 + 4 && underCol + SEAT_CHIP_H + 4 > cy - tth * 0.92;
-  const sideChipTop = short ? colTop + sideH * 0.4 : Math.min(levelWithTrick ? cy + tth * 0.92 + 8 : underCol, sideChipLow);
+  const levelWithTrick = underCol < cy + tth * TRICK_HALF + 4 && underCol + SEAT_CHIP_H + 4 > cy - tth * TRICK_HALF;
+  const sideChipTop = short ? colTop + sideH * 0.4 : Math.min(levelWithTrick ? cy + tth * TRICK_HALF + 8 : underCol, sideChipLow);
   // a face-up side hand (dummy at West or East) starts below North's cards and North's chip, so none of them
   // overlap: on a phone the chip reaches far enough across to cover the side hand's first card
   const sideTop = short ? H * 0.1 : Math.max(H * 0.1, nTop + (o.faceUpN ? dH : small.h * 0.8) + 8, northChipY + SEAT_CHIP_H + 6);
@@ -172,7 +197,9 @@ export function tableMetrics(o: TableOpts) {
         ...(aboveRoom ? { aboveHand: { x: 12, y: handTop - aboveRoom, w: W - 24, h: aboveRoom } } : {}),
       };
 
-  const base = { W, short, letters, chipW, northChipY, big, small, bottom, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideChipLow, sideTop, sideMaxH };
+  const trickTop = northBottom;
+  const trickBottom = handTop - noteRoom - aboveRoom;
+  const base = { W, short, twoRows, trickTop, trickBottom, letters, chipW, northChipY, big, small, bottom, nTop, trumpSize, sFanH, pill, pillTop, cornerTile, dummyMaxW, dW, dH, chipH, northBottom, fanTop, handTop, noteRoom, aboveRoom, avail, trickCard, cy, colTop, sideH, sideChipTop, sideChipLow, sideTop, sideMaxH };
   // with backs down both sides, as the layout test checks it
   const trick = trickPlace(base, small.h * 0.75 + 24, W - (small.h * 0.75 + 24));
   const card = (s: 'N' | 'E' | 'S' | 'W'): Rect => ({ ...trick.pos[s], w: trick.tw, h: trick.th });
@@ -187,21 +214,38 @@ export function tableMetrics(o: TableOpts) {
  * where each side's chip really sits, when that differs from the table's usual place (dummy face up at the side
  * puts its chip just under its last row).
  */
-export function trickPlace(m: { W: number; short: boolean; trickCard: { w: number; h: number }; cy: number; sideChipTop: number; chipW?: number; northChipY?: number }, leftEdge: number, rightEdge: number, chipTops?: { W: number; E: number }) {
+export function trickPlace(m: { W: number; short: boolean; trickCard: { w: number; h: number }; cy: number; sideChipTop: number; chipW?: number; northChipY?: number; trickTop?: number; trickBottom?: number }, leftEdge: number, rightEdge: number, chipTops?: { W: number; E: number }) {
   const chipW = m.chipW ?? SEAT_CHIP_W;
-  const { W, cy } = m;
-  const place = (tw: number, l: number, r: number) => {
+  const { W } = m;
+  const top = m.trickTop ?? -Infinity;
+  const bottom = m.trickBottom ?? Infinity;
+  const place = (want: number, l: number, r: number, cy = m.cy) => {
+    // the felt the trick may use above and below its middle
+    const reach = Math.min(cy - top, bottom - cy);
+    // the cross, or the column where that gives bigger cards: each must fit between the side hands and in the
+    // felt's height, and its cards get smaller rather than overlap
+    const crossW = Math.min(want, (r - l) / (2 * TRICK_SPREAD), reach / TRICK_HALF / 1.4);
+    const tallW = Math.min(want, (r - l) / (2 + TRICK_TALL_GAP), reach / TRICK_TALL_HALF / 1.4);
+    const tall = tallW > crossW + 0.5;
+    const tw = tall ? tallW : crossW;
     const th = tw * 1.4;
-    const minHalf = tw * 1.15;
-    const tcx = Math.min(Math.max(W / 2, l + minHalf), r - minHalf);
-    const spread = Math.max(1.15, Math.min(1.7, Math.min(tcx - l, r - tcx) / tw));
-    const pos = {
-      N: { x: tcx - tw / 2, y: cy - th * 0.92 },
-      S: { x: tcx - tw / 2, y: cy - th * 0.08 },
-      W: { x: tcx - tw * spread, y: cy - th * 0.5 },
-      E: { x: tcx + tw * (spread - 1), y: cy - th * 0.5 },
-    };
-    return { tw, th, tcx, spread, pos };
+    const half = tall ? tw * (1 + TRICK_TALL_GAP / 2) : tw * TRICK_SPREAD;
+    const tcx = Math.min(Math.max(W / 2, l + half), r - half);
+    const spread = tall ? 1 + TRICK_TALL_GAP / 2 : TRICK_SPREAD;
+    const pos = tall
+      ? {
+          N: { x: tcx - tw / 2, y: cy - th * TRICK_TALL_HALF },
+          S: { x: tcx - tw / 2, y: cy + th * (TRICK_TALL_HALF - 1) },
+          W: { x: tcx - tw * spread, y: cy - th * 0.5 },
+          E: { x: tcx + tw * (spread - 1), y: cy - th * 0.5 },
+        }
+      : {
+          N: { x: tcx - tw / 2, y: cy - th * TRICK_HALF },
+          S: { x: tcx - tw / 2, y: cy + th * (TRICK_HALF - 1) },
+          W: { x: tcx - tw * spread, y: cy - th * 0.5 },
+          E: { x: tcx + tw * (spread - 1), y: cy - th * 0.5 },
+        };
+    return { tw, th, tcx, spread, tall, pos };
   };
   const full = place(m.trickCard.w, leftEdge, rightEdge);
   if (m.short) return full;
@@ -215,15 +259,22 @@ export function trickPlace(m: { W: number; short: boolean; trickCard: { w: numbe
   const pad = 6;
   const clear = (t: ReturnType<typeof place>) =>
     !Object.values(t.pos).some((p) => chips.some((ch) => overlaps({ x: p.x - pad, y: p.y - pad, w: t.tw + 2 * pad, h: t.th + 2 * pad }, ch)) || (north && overlaps({ ...p, w: t.tw, h: t.th }, north)));
-  // the cards give up only as much size as it takes to clear the chips, down to three quarters of their size
-  for (let tw = m.trickCard.w; tw >= Math.max(24, m.trickCard.w * 0.75); tw -= 1) {
-    const t = place(tw, leftEdge, rightEdge);
-    if (clear(t)) return t;
+  // the trick first moves up or down in its felt to clear the chips; only then do its cards give up size, as little
+  // as it takes, down to three quarters of their size
+  const fit = place(m.trickCard.w, leftEdge, rightEdge).tw;
+  for (let tw = fit; tw >= Math.max(24, fit * 0.75); tw -= 1) {
+    for (let d = 0; d <= 80; d += 4) {
+      for (const cy of d ? [m.cy - d, m.cy + d] : [m.cy]) {
+        const t = place(tw, leftEdge, rightEdge, cy);
+        // moving must not cost size: a trick pushed against the top or bottom of its felt comes out smaller
+        if (t.tw >= place(tw, leftEdge, rightEdge).tw - 0.01 && clear(t)) return t;
+      }
+    }
   }
-  // otherwise the middle has to hold three cards across with a little overlap, between the chips: shrink them to fit
+  // otherwise the cross has to fit between the chips themselves: its cards shrink to fit
   const l = Math.max(leftEdge, 12 + chipW + 14);
   const r = Math.min(rightEdge, W - 12 - chipW - 14);
-  return place(Math.min(m.trickCard.w, Math.max(24, (r - l) / 2.3)), l, r);
+  return place(m.trickCard.w, l, r);
 }
 
 export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

@@ -14,7 +14,7 @@ import { dur } from './motion';
 import { Avatar } from './Avatar';
 import { decorative } from './a11y';
 import { useLayout } from './layout';
-import { ABOVE_ROOM, LETTER_CHIP_W, SEAT_CHIP_W, TALLY_ROOM, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
+import { ABOVE_ROOM, LETTER_CHIP_W, ROW_DROP, SEAT_CHIP_W, TALLY_ROOM, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
 import { rankText, t } from '../i18n';
 import { CallText } from './bridge';
@@ -159,8 +159,8 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
  * A card in a fan. Glides to its new spot when the hand closes up; lifts under the finger or pointer.
  * `onPick` is the table's one stable handler (only passed while the card can be played), so an unchanged card skips re-rendering.
  */
-type FanCardProps = { card: Card; seat: Seat; x: number; y: number; rot: number; w: number; h: number; z: number; onPick?: (seat: Seat, c: Card) => void; dim?: boolean; inline?: boolean; raised?: boolean; ring?: string };
-const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, dim, inline, raised, ring }: FanCardProps) {
+type FanCardProps = { card: Card; seat: Seat; x: number; y: number; rot: number; w: number; h: number; z: number; onPick?: (seat: Seat, c: Card) => void; dim?: boolean; inline?: boolean; raised?: boolean; ring?: string; /** the lower row of a two-row hand: it never rises, so it never covers the corners of the row above */ still?: boolean };
+const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, dim, inline, raised, ring, still }: FanCardProps) {
   const onPress = onPick ? () => onPick(seat, card) : undefined;
   const ax = useRef(new Animated.Value(x)).current;
   // the fan is a curve, so closing it up moves each card down or up and changes its tilt too: all three glide together
@@ -175,7 +175,7 @@ const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, 
     const go = (v: Animated.Value, to: number) => Animated.timing(v, { toValue: to, duration: dur(motion.card), easing: ease, useNativeDriver: native });
     Animated.parallel([go(ax, x), go(ay, y), go(ar, rot)]).start();
   }, [x, y, rot, ax, ay, ar]);
-  const raise = (on: boolean) => Animated.timing(lift, { toValue: on ? 1 : 0, duration: dur(motion.fast), easing: ease, useNativeDriver: native }).start();
+  const raise = (on: boolean) => !still && Animated.timing(lift, { toValue: on ? 1 : 0, duration: dur(motion.fast), easing: ease, useNativeDriver: native }).start();
   return (
     <Animated.View
       style={{
@@ -203,7 +203,7 @@ const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, 
     </Animated.View>
   );
 }, (a: FanCardProps, b: FanCardProps) =>
-  sameCard(a.card, b.card) && a.seat === b.seat && a.x === b.x && a.y === b.y && a.rot === b.rot && a.w === b.w && a.h === b.h && a.z === b.z && a.onPick === b.onPick && a.dim === b.dim && a.inline === b.inline && a.raised === b.raised && a.ring === b.ring);
+  sameCard(a.card, b.card) && a.seat === b.seat && a.x === b.x && a.y === b.y && a.rot === b.rot && a.w === b.w && a.h === b.h && a.z === b.z && a.onPick === b.onPick && a.dim === b.dim && a.inline === b.inline && a.raised === b.raised && a.ring === b.ring && a.still === b.still);
 
 /**
  * A card in the trick. On arrival it slides from where it came from (your fan, dummy, or an
@@ -354,9 +354,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     testID: `seat-${seat}`,
   });
 
-  /** A fanned hand across the full table width. `top` is where the fan sits in table coordinates. */
-  const fan = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number, top: number, arc: boolean, shift = 0) => {
-    const list = sorted(cs);
+  /** where each card of a fanned row sits across, from its left edge, with a small gap between suits */
+  const rowXs = (list: Card[], cw: number, maxW: number) => {
     const n = list.length;
     // a small gap between suits makes each suit easy to pick out
     const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
@@ -366,33 +365,67 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     const step = n > 1 ? Math.max(cw * 0.3, Math.min(cw * 0.72, (maxW - cw - breaks * gap) / (n - 1))) : 0;
     const xs: number[] = [];
     list.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
-    const start = W / 2 - (cw + (xs[n - 1] ?? 0)) / 2 + shift;
-    const lift = arc ? ch * 0.08 : 0;
+    return xs;
+  };
+  /**
+   * Your hand in two rows on a small phone (m.twoRows): split between suits as near the middle as it can, so each
+   * card shows about twice as wide a strip to tap. A short hand fits one row, in the lower row's place.
+   */
+  const handRows = (list: Card[]): Card[][] => {
+    const n = list.length;
+    if (n <= 7) return [[], list];
+    let at = Math.ceil(n / 2);
+    let best = Infinity;
+    for (let i = 1; i < n; i++) {
+      // a split between suits, as long as neither row runs past eight cards
+      if (list[i].suit === list[i - 1].suit || Math.max(i, n - i) > 8) continue;
+      const d = Math.abs(i - n / 2);
+      if (d < best) [best, at] = [d, i];
+    }
+    return [list.slice(0, at), list.slice(at)];
+  };
+  /** A fanned hand across the full table width. `top` is where the fan sits in table coordinates. */
+  const fan = (seat: Seat, cs: Card[], cw: number, ch: number, maxW: number, top: number, arc: boolean, shift = 0) => {
+    const list = sorted(cs);
+    const two = seat === 'S' && m.twoRows;
+    const rows = two ? handRows(list) : [list];
+    const curve = arc && !two;
+    // each card's place: its row, across, and its index in the whole hand (later cards lie on top)
+    const placed: { cd: Card; x: number; row: number; k: number; i: number }[] = [];
+    rows.forEach((row, r) => {
+      const xs = rowXs(row, cw, maxW);
+      const start = W / 2 - (cw + (xs[row.length - 1] ?? 0)) / 2 + shift;
+      row.forEach((cd, j) => placed.push({ cd, x: start + xs[j], row: r, k: row.length > 1 ? (j - (row.length - 1) / 2) / ((row.length - 1) / 2) : 0, i: placed.length }));
+    });
+    const lift = curve ? ch * 0.08 : 0;
+    const drop = ch * ROW_DROP;
     const mine = p.onCard && p.active === seat;
     // when only some cards can be played, those rise out of the hand
     const mixed = !!mine && !!p.isLegal && list.some((cd) => !p.isLegal!(seat, cd));
     return (
-      <View style={{ width: W, height: ch + lift + ch * 0.18 }}>
-        {list.map((cd, i) => {
-          const k = n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0;
-          const x = start + xs[i];
-          const y = ch * 0.18 + (arc ? k * k * lift : 0);
+      <View style={{ width: W, height: ch + lift + ch * 0.18 + (rows.length - 1) * drop }}>
+        {placed.map(({ cd, x, row, k, i }) => {
+          const y = ch * 0.18 + row * drop + (curve ? k * k * lift : 0);
           const legal = p.isLegal ? p.isLegal(seat, cd) : true;
+          // the lower of two rows stays down: playable cards there stay bright and the rest grey out
+          const still = two && row > 0 && rows[0].length > 0;
+          const up = mixed && legal && !still;
           // a playable card stands raised out of the hand, so the card that leaves starts from there
-          seen.set(cardId(cd), { x, y: top + y - (mixed && legal ? ch * 0.12 : 0), w: cw, rot: arc ? k * 7 : 0 });
+          seen.set(cardId(cd), { x, y: top + y - (up ? ch * 0.12 : 0), w: cw, rot: curve ? k * 7 : 0 });
           return (
             <FanCard
               key={cardId(cd)}
               card={cd}
               x={x}
               y={y}
-              rot={arc ? k * 7 : 0}
+              rot={curve ? k * 7 : 0}
               w={cw}
               h={ch}
               z={i}
               seat={seat}
               dim={!!mine && !legal}
-              raised={mixed && legal}
+              raised={up}
+              still={still}
               onPick={mine && legal ? pick : undefined}
               ring={p.ringFor?.(seat, cd)}
             />
