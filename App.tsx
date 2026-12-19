@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { routeLink } from './src/linkRoute';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Linking, Platform, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -21,6 +22,9 @@ import { ComputerLevel } from './src/screens/ComputerLevel';
 import { HandReview } from './src/screens/HandReview';
 import { Friends } from './src/screens/Friends';
 import { loadRoom, type SavedRoom } from './src/net/saved';
+// from seating, not room: room pulls in the realtime client, which loads only when a live table opens
+import { newRoomCode } from './src/net/seating';
+import { goBack } from './src/ui/back';
 import { clearHand, loadHand, type SavedHand } from './src/savedHand';
 import { Browse } from './src/screens/Browse';
 import { Settings } from './src/screens/Settings';
@@ -30,7 +34,7 @@ import { PlayHand } from './src/screens/PlayHand';
 import { challengeSetup, dailySetup, type PlaySetup } from './src/engine/setup';
 import type { Level } from './src/engine/robots';
 import { today } from './src/progress';
-import { parseChallenge, type Challenge } from './src/engine/challenge';
+import { type Challenge } from './src/engine/challenge';
 import { lessonSession, unitTestSession, testOutSession, roundSession, reviewSession, drillSession, type Session } from './src/session';
 import { applyResult, type Outcome } from './src/outcome';
 
@@ -73,26 +77,48 @@ function Main() {
   /** a game PIN from a shared link, for someone who hasn't told us their name yet */
   const [linkPin, setLinkPin] = useState<string | undefined>();
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const overlayRef = useRef<Overlay>(null);
+  overlayRef.current = overlay;
+  /** a link that arrived while at a live table: the table asks before leaving for it */
+  const [heldLink, setHeldLink] = useState<string | null>(null);
+  const openLink = useRef<(url: string, force?: boolean) => void>(() => {});
+  const nameRef = useRef(p.name);
+  nameRef.current = p.name;
   /** an unfinished hand against the computer, read again each time a screen closes */
   const [savedHand, setSavedHand] = useState<SavedHand | null>(null);
   useEffect(() => {
     if (!overlay) loadHand().then(setSavedHand);
   }, [overlay]);
 
+  // Back (Android's button, the browser's back) does what the screen's own way out does: closing a lesson keeps
+  // your place, leaving a table asks first, a review goes back to the result. Only screens without one fall back here.
+  const back = useRef<() => boolean>(() => false);
+  back.current = () => {
+    if (goBack()) return true;
+    if (overlay) {
+      setOverlay(null);
+      return true;
+    }
+    if (page !== 'home') {
+      setPage('home');
+      return true;
+    }
+    return false;
+  };
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (overlay) {
-        setOverlay(null);
-        return true;
-      }
-      if (page !== 'home') {
-        setPage('home');
-        return true;
-      }
-      return false;
-    });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => back.current());
     return () => sub.remove();
-  }, [overlay, page]);
+  }, []);
+  useEffect(() => {
+    // the web: one spare history entry catches the browser's back, so it steps back in the app instead of leaving
+    // the site mid-lesson. On the home screen, with nowhere to go back to in the app, back leaves as usual.
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.history?.pushState) return;
+    const arm = () => window.history.pushState({ bridgeThat: true }, '');
+    arm();
+    const onPop = () => (back.current() ? arm() : window.history.back());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const start = useCallback((make: () => Session) => {
     const s = make();
@@ -139,16 +165,18 @@ function Main() {
 
   // Challenge links: bridgethat.app/c/... opens the app (or the web app) straight into that deal.
   useEffect(() => {
-    const handle = (url?: string | null) => {
-      const table = url?.match(/\/r\/(\d{6})/);
-      if (table) {
-        if (p.name) return setOverlay({ type: 'room', code: table[1], host: false, name: p.name });
-        setLinkPin(table[1]);
+    const handle = (url?: string | null, force = false) => {
+      const at = overlayRef.current;
+      const r = routeLink(url, at?.type === 'room' ? at.code : null, force);
+      if (r.to === 'hold') return setHeldLink(url!);
+      if (r.to === 'room') {
+        if (nameRef.current) return setOverlay({ type: 'room', code: r.code, host: false, name: nameRef.current });
+        setLinkPin(r.code);
         return setPage('friends');
       }
-      const ch = url ? parseChallenge(url) : null;
-      if (ch) openChallenge(ch);
+      if (r.to === 'challenge') openChallenge(r.challenge);
     };
+    openLink.current = handle;
     // a live table this tab (or app) was sitting at before a reload comes back first, in the same seat
     const first = (url?: string | null) =>
       loadRoom().then((saved) => {
@@ -190,7 +218,24 @@ function Main() {
       return (
         <GameMode dark={c.dark} light={!c.dark}>
           <Suspense fallback={<View style={{ flex: 1, backgroundColor: c.bg }} />}>
-            <RoomScreen code={overlay.code} host={overlay.host} name={overlay.name} expect={overlay.expect} resume={overlay.resume} appTheme={c} onExit={() => setOverlay(null)} />
+            <RoomScreen
+              key={overlay.code}
+              code={overlay.code}
+              host={overlay.host}
+              name={overlay.name}
+              expect={overlay.expect}
+              resume={overlay.resume}
+              appTheme={c}
+              onExit={() => setOverlay(null)}
+              link={heldLink}
+              onLink={(leave) => {
+                const url = heldLink;
+                setHeldLink(null);
+                if (leave && url) openLink.current(url, true);
+              }}
+              // someone is already hosting at this code: a new table moves to a fresh one before anyone is invited
+              onCodeTaken={() => setOverlay((o) => (o?.type === 'room' && o.host && !o.resume ? { ...o, code: newRoomCode() } : o))}
+            />
           </Suspense>
         </GameMode>
       );

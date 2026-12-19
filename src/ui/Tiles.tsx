@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, G, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { font, size, useTheme } from './theme';
+import { decorative } from './a11y';
 
 export const TILE_RADIUS = 24;
 
@@ -22,11 +23,17 @@ export function Tile({ title, sub, chip, art, glow, height, onPress, action, chi
   // on a glow the text is always light; on a plain surface it follows the theme
   const ink = glow ? '#F7F8F8' : c.ink;
   const soft = glow ? 'rgba(255,255,255,0.72)' : c.inkSoft;
+  const spoken = label ?? (sub ? `${title}. ${sub}` : title);
+  // A tile with its own button inside can't be one big button too: a screen reader would only ever find the
+  // outer one. Then the title is the tile's button, and the inner button sits beside it.
+  const split = !!action;
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label ?? (sub ? `${title}. ${sub}` : title)}
+      accessible={!split}
+      focusable={!split}
+      accessibilityRole={split ? undefined : 'button'}
+      accessibilityLabel={split ? undefined : spoken}
       style={({ pressed }) => ({ flexGrow: 1, borderRadius: TILE_RADIUS, overflow: 'hidden', minHeight: height, backgroundColor: glow ? glow[2] : c.surface, borderWidth: glow ? 0 : 1, borderColor: c.line, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] })}
     >
       {glow ? (
@@ -41,15 +48,24 @@ export function Tile({ title, sub, chip, art, glow, height, onPress, action, chi
           <Rect x="0" y="0" width="100" height="100" fill={`url(#${id})`} />
         </Svg>
       ) : null}
-      {art ? <View style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }} pointerEvents="none">{art}</View> : null}
-      <View style={{ padding: 22, flex: 1 }}>
+      {art ? <View {...decorative} style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }} pointerEvents="none">{art}</View> : null}
+      {/* above the art, so with large text the title and button sit over it rather than under it */}
+      <View style={{ padding: 22, flex: 1, zIndex: 1 }}>
         {chip ? (
           <View style={{ alignSelf: 'flex-start', backgroundColor: c.primarySoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 10 }}>
             <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: c.primary }}>{chip}</Text>
           </View>
         ) : null}
-        <Text style={{ fontFamily: font.display, fontSize: Math.round(size.display * 0.93), color: ink, letterSpacing: -0.5 }}>{title}</Text>
-        {sub ? <Text style={{ fontFamily: font.regular, fontSize: size.small, color: soft, marginTop: 4 }}>{sub}</Text> : null}
+        <Text
+          onPress={split ? onPress : undefined}
+          accessible={split}
+          accessibilityRole={split ? 'button' : undefined}
+          accessibilityLabel={split ? spoken : undefined}
+          style={{ fontFamily: font.display, fontSize: Math.round(size.display * 0.93), color: ink, letterSpacing: -0.5 }}
+        >
+          {title}
+        </Text>
+        {sub ? <Text importantForAccessibility={split ? 'no' : undefined} accessibilityElementsHidden={split} aria-hidden={split || undefined} style={{ fontFamily: font.regular, fontSize: size.small, color: soft, marginTop: 4 }}>{sub}</Text> : null}
         {children}
         {action ? <View style={{ marginTop: 'auto', paddingTop: 18, alignItems: 'flex-start' }}>{action}</View> : null}
       </View>

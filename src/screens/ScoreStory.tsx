@@ -12,6 +12,7 @@ import { font, size, useTheme } from '../ui/theme';
 import { AuctionView, CardFace } from '../ui/bridge';
 import { Progress as Bar, Rich } from '../ui/kit';
 import { Pill } from '../ui/Tiles';
+import { useBack } from '../ui/back';
 import { isRed, sideOf, tricksNeeded, type Seat, type Strain } from '../engine/cards';
 import type { PlayState } from '../engine/play';
 import type { PlaySetup } from '../engine/setup';
@@ -70,6 +71,7 @@ export function ScoreStory({
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  useBack(onBack);
   const study = useStudy(setup, final, you);
   const { best, changes, done } = study;
   const declarer = setup.declarer ?? 'S';
@@ -116,9 +118,11 @@ export function ScoreStory({
   const makes = contracts?.tricks ?? {};
   // the taught guideline: your side's points and trump fit, what they call for, and how the contract compares
   const guide = useMemo(() => guideFor(setup.deal, you), [setup, you]);
-  const top = contracts?.done ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }, guide.contract) : null;
+  // shown once every denomination is known from its natural declarer; a check from the other partner can still raise it
+  const top = contracts?.ready ? bestContract(makes, (n, level, strain) => pointsFor(n, { level, strain, declarer: bidder }), ours ? undefined : { level: setup.level, strain: setup.strain }, guide.contract) : null;
   // the contract that was played, at its best for your side, to set beside the best contract
-  const mineTricks = earlyKnown ? (best[0] as number) : ours ? makes[setup.strain] : null;
+  // (with the declarer who played it: the best of both partners is for the best contract, not this one)
+  const mineTricks = earlyKnown ? (best[0] as number) : ours ? contracts?.tricksFor(setup.strain, declarer) : null;
   const mineBest = typeof mineTricks === 'number' ? pointsFor(mineTricks) : null;
   const sameContract = ours && !!top && top.strain === setup.strain && top.level === setup.level;
   // defending: a double pays when perfect defence beats them and nobody doubled
@@ -127,17 +131,20 @@ export function ScoreStory({
   const bidCost = options.length && mineBest !== null ? Math.max(0, Math.max(...options) - mineBest) : 0;
   // what seeing all four hands says about the contract
   const seen = (() => {
-    if (!contracts || !contracts.done) return t('pts.bidWorking');
+    if (!contracts || !contracts.ready || (ours && mineTricks === undefined && !contracts.done)) return t('pts.bidWorking');
     const yours = contractText(setup.level, setup.strain);
     const mine = mineBest === null ? '?' : signed(mineBest);
+    // the best contract, with the partner who should declare it when that is not who the study was about
+    const by = top ? contracts.by[top.strain] : undefined;
+    const bestText = top ? `${contractText(top.level, top.strain)}${by && by !== bidder ? ` ${by === you ? t('bid.byYou') : t('bid.by', { seat: seatName(by) })}` : ''}` : '';
     if (ours) {
       if (!top) return t('pts.bidNothing');
       if (sameContract || !bidCost) return t('pts.bidBest', { contract: yours });
-      return t('pts.bidOther', { contract: contractText(top.level, top.strain), pts: signed(top.points), yours, mine });
+      return t('pts.bidOther', { contract: bestText, pts: signed(top.points), yours, mine });
     }
     if (!bidCost) return t('pts.bidDefend', { theirs: yours });
     if (doubledPts !== null && doubledPts >= (top?.points ?? -Infinity)) return t('pts.bidDouble', { theirs: yours, pts: signed(doubledPts), mine });
-    return t('pts.bidOver', { contract: contractText(top!.level, top!.strain), pts: signed(top!.points), mine });
+    return t('pts.bidOver', { contract: bestText, pts: signed(top!.points), mine });
   })();
   const bidRows: [string, string][] = (() => {
     const yours = contractText(setup.level, setup.strain);
@@ -174,9 +181,29 @@ export function ScoreStory({
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* the way back stays at the top while the review scrolls: a clear button, never a faint link */}
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 8, maxWidth: 560, width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          hitSlop={8}
+          style={({ pressed }) => ({ minHeight: 44, paddingLeft: 12, paddingRight: 18, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}
+        >
+          <Text style={{ fontFamily: font.semibold, fontSize: size.heading, lineHeight: size.heading * 1.1, color: c.ink, marginTop: -2 }}>{'‹'}</Text>
+          <Text style={{ fontFamily: font.semibold, fontSize: size.body, color: c.ink }}>{t('common.back')}</Text>
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        {setup.board ? <Text style={{ fontFamily: font.regular, fontSize: size.body, color: c.inkSoft }}>{t('bid.explainBoard', { n: setup.board })}</Text> : null}
+        {onHome ? (
+          <Pressable onPress={onHome} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('common.home')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <ScrollView
         contentContainerStyle={{
-          paddingTop: insets.top + 8,
+          paddingTop: 4,
           paddingHorizontal: 18,
           paddingBottom: insets.bottom + 24,
           maxWidth: 560,
@@ -184,43 +211,6 @@ export function ScoreStory({
           alignSelf: 'center',
         }}
       >
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            minHeight: 44,
-          }}
-        >
-          <Pressable onPress={onBack} accessibilityRole="button" hitSlop={8}>
-            <Text
-              style={{
-                fontFamily: font.regular,
-                fontSize: size.body,
-                color: c.inkSoft,
-              }}
-            >
-              {'‹ '}
-              {t('common.back')}
-            </Text>
-          </Pressable>
-          {setup.board ? (
-            <Text
-              style={{
-                fontFamily: font.regular,
-                fontSize: size.body,
-                color: c.inkSoft,
-              }}
-            >
-              {t('bid.explainBoard', { n: setup.board })}
-            </Text>
-          ) : null}
-          {onHome ? (
-            <Pressable onPress={onHome} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}>
-              <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('common.home')}</Text>
-            </Pressable>
-          ) : null}
-        </View>
 
         <Text
           style={{
@@ -296,7 +286,7 @@ export function ScoreStory({
             const r = rows.find((x) => x.k === k);
             const net = r ? (ours ? r.after - r.before : r.before - r.after) : 0;
             return (
-              <Pressable key={k} onPress={() => onTrick(k)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: k + 1 })} hitSlop={4} style={({ pressed }) => ({ flex: 1, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: net > 0 ? c.good : net < 0 ? c.bad : c.surfaceAlt, opacity: pressed ? 0.7 : 1 })}>
+              <Pressable key={k} onPress={() => onTrick(k)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: k + 1 })} style={({ pressed }) => ({ flex: 1, minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: net > 0 ? c.good : net < 0 ? c.bad : c.surfaceAlt, opacity: pressed ? 0.7 : 1 })}>
                 <Text style={{ fontFamily: font.semibold, fontSize: size.tiny, color: net ? '#FFFFFF' : c.inkSoft, fontVariant: ['tabular-nums'] }}>{k + 1}</Text>
               </Pressable>
             );

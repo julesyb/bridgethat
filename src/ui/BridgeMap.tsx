@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { font, useTheme } from './theme';
+import { t } from '../i18n';
 
 /**
  * The course as a bridge: one deck plank per module.
@@ -41,7 +42,7 @@ export function BridgeMap({ total, done, part, current, onPick, labels }: { tota
   const mx = current === null ? null : x(current) + pw / 2;
 
   return (
-    <View accessibilityRole={onPick ? undefined : 'image'} accessibilityLabel={onPick ? undefined : `${done} of ${total}`} style={{ width: '100%', aspectRatio: W / H }}>
+    <View accessibilityRole={onPick ? undefined : 'image'} accessibilityLabel={onPick ? undefined : t('learn.doneOf', { done, n: total })} style={{ width: '100%', aspectRatio: W / H }}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
         <Path d={`M24 ${deckY + 30}h26M96 ${deckY + 40}h34M190 ${deckY + 32}h22M262 ${deckY + 42}h30M320 ${deckY + 30}h22`} stroke={water} strokeOpacity={0.35} strokeWidth={3} strokeLinecap="round" />
         {/* the towers stop at the deck and carry on below it, so they never cover a plank's number */}

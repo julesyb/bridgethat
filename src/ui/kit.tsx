@@ -42,16 +42,18 @@ export type BtnKind = 'primary' | 'ghost';
 export function Btn({ title, onPress, kind = 'primary', disabled, small, style }: { title: string; onPress: () => void; kind?: BtnKind; disabled?: boolean; small?: boolean; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
   // primary: the one solid accent on the screen. ghost: a quiet surface with a 1px border (Linear's secondary button)
-  const bg = kind === 'primary' ? c.primary : c.surface;
-  const fg = kind === 'primary' ? c.onPrimary : c.ink;
+  // off: an outline with soft text instead of a faded fill, so it stays readable in dark mode
+  const bg = disabled ? 'transparent' : kind === 'primary' ? c.primary : c.surface;
+  const fg = disabled ? c.inkSoft : kind === 'primary' ? c.onPrimary : c.ink;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
+      aria-disabled={!!disabled}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: 999, paddingVertical: small ? 9 : 13, paddingHorizontal: 18, alignItems: 'center', minHeight: small ? 40 : 48, justifyContent: 'center', borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.lineControl, opacity: disabled ? 0.4 : pressed ? 0.82 : 1 },
+        { backgroundColor: bg, borderRadius: 999, paddingVertical: small ? 9 : 13, paddingHorizontal: 18, alignItems: 'center', minHeight: small ? 44 : 48, justifyContent: 'center', borderWidth: kind === 'ghost' || disabled ? 1 : 0, borderColor: c.lineControl, opacity: disabled ? 0.75 : pressed ? 0.82 : 1 },
         style,
       ]}
     >
@@ -89,7 +91,7 @@ export function Seg<V extends string | number>({ options, value, onChange }: { o
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
+          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" aria-selected={on} style={{ flex: 1, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
             <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.bg : c.inkSoft, textAlign: 'center' }}>{o.label}</Text>
           </Pressable>
         );

@@ -1,10 +1,10 @@
 /**
  * The state of a live table and the rules for changing it. Pure, so the host's device and the tests run the same code.
  * The host holds the one true Table: guests send calls and cards, the host checks and applies them,
- * runs the robots for empty seats, and sends the whole Table to everyone after each change.
+ * runs the robots for empty seats, and sends each player their own view of it (viewFor) after each change.
  */
 import { auctionOver, legalCalls, robotCall, suitsShown, toCall, type Auction, type Call } from '../engine/auction';
-import { partnerOf, sameCard, sideOf, type Card, type Seat } from '../engine/cards';
+import { partnerOf, sameCard, sideOf, SEATS, type Card, type Deal, type Seat } from '../engine/cards';
 import { canClaimAll, playOutClaim } from '../engine/coach';
 import { isOver, legalCards, newPlay, playCard, type PlayState } from '../engine/play';
 import { robotCard, type Level } from '../engine/robots';
@@ -189,3 +189,45 @@ export function comeBack(t: Table, id: string): Table | null {
 
 /** Whether a guest should take a Table the host sent over the one it has. */
 export const isNewer = (mine: Table | null, incoming: Table) => !mine || incoming.epoch !== mine.epoch || incoming.rev > mine.rev;
+
+/** A card nobody at the table may see: it keeps a hand's size, so the table can show the right number of backs. */
+export const HIDDEN: Card = { suit: 'S', rank: 0 };
+
+/**
+ * The hands player `id` may see, as at a real table: their own, any hand they play from (as declarer they play
+ * dummy; if the computer declares and they are dummy, they play both), and dummy once the opening lead is made.
+ * Once the last card is played everyone sees all four, for the review. Someone without a seat sees no hand.
+ */
+export function seenBy(t: Table, id: string | null): Seat[] {
+  if (t.phase === 'play' && t.play && isOver(t.play)) return SEATS;
+  const seen = new Set<Seat>(id ? SEATS.filter((s) => t.seats?.[s]?.id === id) : []);
+  if (t.phase === 'play' && t.play && t.setup) {
+    const dummy = partnerOf(t.setup.declarer ?? 'S');
+    const down = t.play.tricks.length > 0 || t.play.trick.length > 0;
+    if (id) for (const s of SEATS) if (controllerOf(t, s) === id && (s !== dummy || down)) seen.add(s);
+    if (down) seen.add(dummy);
+  }
+  return SEATS.filter((s) => seen.has(s));
+}
+
+/**
+ * The table as player `id` gets it: every card they may not see is HIDDEN. The host sends each player only this,
+ * so nobody's device ever holds another player's cards.
+ */
+export function viewFor(t: Table, id: string | null): Table {
+  const seen = seenBy(t, id);
+  if (seen.length === 4) return t;
+  const mask = (d: Deal): Deal => Object.fromEntries(SEATS.map((s) => [s, seen.includes(s) ? d[s] : d[s].map(() => HIDDEN)])) as Deal;
+  return {
+    ...t,
+    fresh: t.fresh && { ...t.fresh, deal: mask(t.fresh.deal) },
+    setup: t.setup && { ...t.setup, deal: mask(t.setup.deal) },
+    play: t.play && { ...t.play, hands: mask(t.play.hands) },
+  };
+}
+
+/** A position seen during the play, with the full deal put back in (known once the hand is over), for the review. */
+export function withHands(before: PlayState, deal: Deal): PlayState {
+  const gone = [...before.tricks.flatMap((tr) => tr.cards), ...before.trick].map((pc) => pc.card);
+  return { ...before, hands: Object.fromEntries(SEATS.map((s) => [s, deal[s].filter((c) => !gone.some((g) => sameCard(g, c)))])) as Deal };
+}

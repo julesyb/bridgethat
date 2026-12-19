@@ -6,7 +6,8 @@ import { Pressable, ScrollView, Text, View, ViewStyle, StyleProp, useWindowDimen
 import { font, lean, onFill, onFillInk, paper, radius, size, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
 import {
-  type Card, type Suit, SUITS, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken } from '../engine/cards';
+  type Card, type Suit, SUITS, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken, handSpoken } from '../engine/cards';
+import { decorative } from './a11y';
 import { callText, rankText, seatName, strainText, t } from '../i18n';
 
 
@@ -238,8 +239,10 @@ export function BidBox({ auction, onBid, result, glow, large, noPass, chosen }: 
         onPress={() => onBid(call)}
         accessibilityRole="button"
         accessibilityLabel={call === 'P' ? t('call.pass') : call === 'X' ? t('call.doubleSpoken') : call === 'XX' ? t('call.redoubleSpoken') : callText(call)}
-        accessibilityState={chosen === undefined ? undefined : { selected: chosen === call }}
-        style={[{ flex: 1, backgroundColor: chosen === call ? c.surfaceAlt : c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.25, borderWidth: ring || chosen === call ? 2.5 : 1, borderColor: chosen === call ? c.primary : ring ?? c.line }, extra]}
+        aria-disabled={!enabled || !!result}
+        aria-selected={chosen === undefined ? undefined : chosen === call}
+        // a call you can't make is an empty outline at half strength: still readable in dark mode, clearly off
+        style={[{ flex: 1, minHeight: 44, justifyContent: 'center', backgroundColor: !enabled ? 'transparent' : chosen === call ? c.surfaceAlt : c.surface, borderRadius: 12, paddingVertical: large ? 16 : 13, alignItems: 'center', opacity: enabled ? 1 : 0.5, borderWidth: ring || chosen === call ? 2.5 : 1, borderColor: chosen === call ? c.primary : ring ?? c.line }, extra]}
       >
         {label}
       </Pressable>
@@ -247,9 +250,18 @@ export function BidBox({ auction, onBid, result, glow, large, noPass, chosen }: 
   };
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 6 }}>
         {[1, 2, 3, 4, 5, 6, 7].map((l) => (
-          <Pressable key={l} testID={`bid-level-${l}`} onPress={() => setLevel(l)} disabled={l < minLevel || !!result} style={{ flex: 1, paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : c.surfaceAlt, opacity: l < minLevel ? 0.3 : 1, borderWidth: glowLevel === l && l !== level ? 2 : 0, borderColor: c.accent }}>
+          <Pressable
+            key={l}
+            testID={`bid-level-${l}`}
+            onPress={() => setLevel(l)}
+            disabled={l < minLevel || !!result}
+            accessibilityRole="radio"
+            accessibilityLabel={t('bid.levelSpoken', { n: l })}
+            aria-checked={l === level}
+            aria-disabled={l < minLevel || !!result}
+            style={{ flex: 1, minHeight: 44, justifyContent: 'center', paddingVertical: large ? 11 : 9, borderRadius: radius.chip, alignItems: 'center', backgroundColor: l === level ? c.primary : l < minLevel ? 'transparent' : c.surfaceAlt, opacity: l < minLevel ? 0.5 : 1, borderWidth: glowLevel === l && l !== level ? 2 : l < minLevel ? 1 : 0, borderColor: glowLevel === l && l !== level ? c.accent : c.line }}>
             <Text style={{ fontFamily: font.semibold, fontSize: large ? size.body + 1 : size.small, color: l === level ? c.onPrimary : c.ink }}>{l}</Text>
           </Pressable>
         ))}
@@ -280,13 +292,15 @@ export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, l
   const c = useTheme();
   const w = small ? 32 : 46;
   const h = small ? 46 : 66;
-  if (back || !card) return <View style={[{ width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace }, style]} />;
+  if (back || !card) return <View {...decorative} style={[{ width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace }, style]} />;
   const red = isRed(card.suit);
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || !onPress}
+      accessibilityRole={onPress ? 'button' : 'image'}
       accessibilityLabel={cardSpoken(card)}
+      aria-disabled={onPress ? !!disabled : undefined}
       style={({ pressed }) => [
         { width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardFace, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? 'rgba(0,0,0,0.14)', paddingTop: small ? 3 : 5, paddingLeft: small ? 4 : 6, transform: [{ translateY: pressed || lifted ? -8 : 0 }] },
         style,
@@ -309,10 +323,12 @@ export function FanHand({ cards, onPick, isEnabled, isDimmed, ringFor, small, ma
   const w = small ? 32 : 46;
   const sorted = FAN_ORDER.flatMap((s) => suitCards(cards, s));
   const step = sorted.length > 1 ? Math.min(w + 4, (avail - w) / (sorted.length - 1)) : 0;
+  // a hand to look at, not play from, is read as one line, suit by suit, instead of thirteen separate cards
+  const whole = !onPick ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel: handSpoken(cards) } : {};
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'center', paddingTop: 10 }}>
+    <View {...whole} style={{ flexDirection: 'row', justifyContent: 'center', paddingTop: 10 }}>
       {sorted.map((cd, i) => (
-        <View key={cardId(cd)} style={{ marginLeft: i === 0 ? 0 : step - w }}>
+        <View key={cardId(cd)} {...(onPick ? {} : decorative)} style={{ marginLeft: i === 0 ? 0 : step - w }}>
           <CardFace card={cd} small={small} onPress={onPick ? () => onPick(cd) : undefined} disabled={isEnabled ? !isEnabled(cd) : false} dimmed={isDimmed?.(cd)} ring={ringFor?.(cd)} />
         </View>
       ))}
@@ -322,13 +338,14 @@ export function FanHand({ cards, onPick, isEnabled, isDimmed, ringFor, small, ma
 
 /** Kept for quiz screens: rows by suit. */
 export function CardHand({ cards, onPick, isEnabled, isDimmed, ringFor, small }: { cards: Card[]; onPick?: (c: Card) => void; isEnabled?: (c: Card) => boolean; isDimmed?: (c: Card) => boolean; ringFor?: (c: Card) => string | undefined; small?: boolean }) {
+  const whole = !onPick ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel: handSpoken(cards) } : {};
   return (
-    <View style={{ gap: 6, alignItems: 'center' }}>
+    <View {...whole} style={{ gap: 6, alignItems: 'center' }}>
       {SUITS.map((s) => {
         const cs = suitCards(cards, s);
         if (!cs.length) return null;
         return (
-          <View key={s} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>
+          <View key={s} {...(onPick ? {} : decorative)} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>
             {cs.map((cd) => (
               <CardFace key={cardId(cd)} card={cd} small={small} onPress={onPick ? () => onPick(cd) : undefined} disabled={isEnabled ? !isEnabled(cd) : false} dimmed={isDimmed?.(cd)} ring={ringFor?.(cd)} />
             ))}

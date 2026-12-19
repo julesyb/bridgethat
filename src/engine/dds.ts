@@ -399,7 +399,7 @@ export function ddTricks(pos: DDPosition, limit = 3_000_000): number | null {
  * solver than position by position.
  */
 export class DDSession {
-  static MAX_TABLE = 300_000;
+  static MAX_TABLE = 100_000;
   private solver: Solver;
   private q: { pos: DDPosition; turn: number; lo: number; hi: number; guess?: number } | null = null;
 
@@ -460,5 +460,23 @@ export class DDSession {
       const v = this.tricks(pos, 1e9, guess);
       if (v !== undefined) return v;
     }
+  }
+}
+
+/** Positions solved between stops, about 15 ms on a laptop and a few times that on a phone. */
+const SLICE_NODES = 20_000;
+
+/**
+ * ddTricks that stops every SLICE_NODES positions, so it can be run in slices (see slice.ts) without freezing
+ * the screen. Null if it needs more than `limit` positions, as ddTricks.
+ */
+export function* solveSliced(pos: DDPosition, limit: number): Generator<void, number | null, void> {
+  const dd = new DDSession(pos.trump, pos.declarer);
+  for (;;) {
+    const left = limit - dd.nodes;
+    if (left <= 0) return null;
+    const v = dd.tricks(pos, Math.min(SLICE_NODES, left));
+    if (v !== undefined) return v;
+    yield;
   }
 }

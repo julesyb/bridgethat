@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, size, space, useTheme } from './theme';
 import { IconChevron, IconClose } from './icons';
 import { t } from '../i18n';
+import { useBack } from './back';
 
 /**
  * The one top bar for full-screen pages. It owns the safe-area top inset.
@@ -13,6 +14,8 @@ import { t } from '../i18n';
 export function Header({ title, sub, onBack, onClose, children, maxWidth = space.maxContent, soft }: { title?: ReactNode; sub?: ReactNode; onBack?: () => void; onClose?: () => void; children?: ReactNode; maxWidth?: number; soft?: boolean }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  // the back button does what this header's arrow or X does
+  useBack(onBack ?? onClose);
   if (onBack && !children) {
     return (
       <View style={{ paddingTop: insets.top, backgroundColor: c.bg }}>

@@ -12,6 +12,7 @@ import { Animated, Easing, Platform, Pressable, ScrollView, Text, View, type Lay
 import { font, motion, radius, size, useTheme } from './theme';
 import { dur } from './motion';
 import { Avatar } from './Avatar';
+import { decorative } from './a11y';
 import { useLayout } from './layout';
 import { ABOVE_ROOM, LETTER_CHIP_W, SEAT_CHIP_W, TALLY_ROOM, TRUMP_LABEL_W, TRUMP_PILL_H, TRUMP_PILL_W, tableMetrics, trickPlace } from './tableLayout';
 import { type Card, type Seat, type Strain, isRed, suitCards, cardId, cardSpoken } from '../engine/cards';
@@ -97,7 +98,7 @@ type Box = { x: number; y: number; w: number; rot?: number };
 const CardBack = memo(function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) {
   const c = useTheme();
   return (
-    <View style={{ width: rotate ? h : w, height: rotate ? w : h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace, padding: 3 }}>
+    <View {...decorative} style={{ width: rotate ? h : w, height: rotate ? w : h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace, padding: 3 }}>
       <View style={{ flex: 1, borderRadius: 3, borderWidth: 1.5, borderColor: c.cardBackPattern, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: c.cardBackPattern, fontSize: Math.min(w, h) * 0.35, lineHeight: Math.min(w, h) * 0.4 }}>{'♠'}</Text>
       </View>
@@ -114,6 +115,9 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
   const ink = isRed(card.suit) ? c.cardRed : c.cardInk;
   return (
     <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={cardSpoken(card)}
       style={{
         width: w,
         height: h,
@@ -186,6 +190,7 @@ const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, 
         disabled={!onPress}
         accessibilityRole="button"
         accessibilityLabel={cardSpoken(card)}
+        aria-disabled={!onPress}
         testID={`card-${cardId(card)}`}
         onPressIn={() => onPress && raise(true)}
         onPressOut={() => raise(false)}
@@ -354,7 +359,9 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
     const n = list.length;
     // a small gap between suits makes each suit easy to pick out
     const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
-    const gap = cw * 0.16;
+    // on a narrow phone the gaps shrink first, so each card keeps as wide a strip to tap as the table allows
+    const roomy = n > 1 && (maxW - cw - breaks * cw * 0.16) / (n - 1) >= cw * 0.45;
+    const gap = cw * (roomy ? 0.16 : 0.06);
     const step = n > 1 ? Math.max(cw * 0.3, Math.min(cw * 0.72, (maxW - cw - breaks * gap) / (n - 1))) : 0;
     const xs: number[] = [];
     list.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
@@ -435,7 +442,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const backsRow = (n: number, cw: number, ch: number, maxW: number) => {
     const step = n > 1 ? Math.min(cw * 0.45, (maxW - cw) / (n - 1)) : 0;
     return (
-      <View style={{ flexDirection: 'row' }}>
+      <View accessible accessibilityRole="image" accessibilityLabel={t('table.hiddenCards', { n })} style={{ flexDirection: 'row' }}>
         {Array.from({ length: n }).map((_, i) => (
           <View key={i} style={{ marginLeft: i === 0 ? 0 : step - cw }}>
             <CardBack w={cw} h={ch} />
@@ -447,7 +454,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
   const backsColumn = (n: number, cw: number, ch: number, maxH: number) => {
     const step = n > 1 ? Math.min(cw * 0.45, (maxH - cw) / (n - 1)) : 0;
     return (
-      <View>
+      <View accessible accessibilityRole="image" accessibilityLabel={t('table.hiddenCards', { n })}>
         {Array.from({ length: n }).map((_, i) => (
           <View key={i} style={{ marginTop: i === 0 ? 0 : step - cw }}>
             <CardBack w={cw} h={ch} rotate />
@@ -617,7 +624,7 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
       <View style={{ position: 'absolute', bottom, left: 0, right: 0, alignItems: 'center', gap: 4 }}>
         {midMode && !short ? bidPill('S') : null}
         {short ? null : <SeatChip info={p.seats.S} turn={p.turn === 'S'} {...chip('S')} />}
-        {p.faceUp.S !== false ? fan('S', p.hands.S, big.w, big.h, short ? W - 300 : W - 24, H - bottom - sFanH, true) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
+        {p.faceUp.S !== false ? fan('S', p.hands.S, big.w, big.h, short ? W - 300 : W - 12, H - bottom - sFanH, true) : backsRow(p.hands.S.length, small.w, small.h, W * 0.7)}
       </View>
 
       {p.aboveHand ? (

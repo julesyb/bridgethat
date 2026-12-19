@@ -78,6 +78,19 @@ export function cardSpoken(c: Card): string {
   return t('coach.spoken.card', { rank, suit: suitWord(c.suit, true) });
 }
 
+/** A whole hand for a screen reader, suit by suit: "spades: king, queen, 4; hearts: …". */
+export function handSpoken(hand: Hand): string {
+  return (['S', 'H', 'D', 'C'] as Suit[])
+    .map((s) => {
+      const cs = suitCards(hand, s);
+      if (!cs.length) return null;
+      const ranks = cs.map((c) => (c.rank >= 11 ? t(`coach.spoken.${c.rank}` as Key) : String(c.rank)));
+      return t('table.suitHolding', { suit: suitWord(s), cards: ranks.join(', ') });
+    })
+    .filter(Boolean)
+    .join('; ');
+}
+
 export function cardLabel(c: Card): string {
   return SUIT_SYMBOL[c.suit] + rankLabel(c.rank);
 }

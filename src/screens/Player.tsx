@@ -14,6 +14,7 @@ import { useLayout } from '../ui/layout';
 import { GameTable, type SeatInfo } from '../ui/GameTable';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { Header } from '../ui/Header';
+import { useBack } from '../ui/back';
 import { Coach, type CoachTone } from '../ui/Coach';
 import { Pill } from '../ui/Tiles';
 import { Btn, Choice, Rich, Progress as Bar, Title } from '../ui/kit';
@@ -329,6 +330,8 @@ function TableStage(props: {
 }) {
   const { stepKey, step, onRecord, onCue, onReady } = props;
   const c = useTheme();
+  // back closes the lesson the way the Close button does, keeping your place
+  useBack(props.onClose);
   const { p } = useProgress();
   const { width, height, landscape, short } = useLayout();
   // tablets, desktops and phones held sideways: the table on the left, the lesson in a panel on the right
@@ -440,7 +443,7 @@ function TableStage(props: {
   const top = (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable onPress={props.onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
+        <Pressable onPress={props.onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
           <Text style={{ fontFamily: font.regular, fontSize: size.body + 2, color: c.inkSoft, marginTop: -2 }}>×</Text>
           <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft }}>{t('common.close')}</Text>
         </Pressable>

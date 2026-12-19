@@ -14,9 +14,11 @@ import { TableHeader } from '../ui/TableHeader';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
+import { useBack } from '../ui/back';
 import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, type Strain, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
-import { robotCard, type Level } from '../engine/robots';
+import { robotThink, type Level } from '../engine/robots';
+import { runInSlices } from '../engine/slice';
 import { duplicateScore, madeParts } from '../engine/scoring';
 import { addPassedOut, addPlayed, bestPoints, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
@@ -220,6 +222,8 @@ export function PlayHand({ onExit, initial, level: levelProp, resume }: { onExit
 /** Asked when you leave a game against the computer: save it for later, end it, or keep playing. */
 function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () => void; onStay: () => void }) {
   const c = useTheme();
+  // back on a question closes it and keeps playing
+  useBack(onStay);
   return (
     <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
       <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
@@ -236,6 +240,7 @@ function LeaveCard({ onSave, onEnd, onStay }: { onSave: () => void; onEnd: () =>
 /** Asked when you redeal in the middle of the play. */
 function RedealCard({ onRedeal, onStay }: { onRedeal: () => void; onStay: () => void }) {
   const c = useTheme();
+  useBack(onStay);
   return (
     <FadeIn rise={0} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,20,40,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
       <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 400, backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, gap: 10 }}>
@@ -284,8 +289,19 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     if (phase !== 'play' || over) return;
     if (holding) return;
     if (controller(st.turn)) return;
-    const t = setTimeout(() => setSt((s) => playCard(s, robotCard(s, level))), 650);
-    return () => clearTimeout(t);
+    // the robot thinks a few milliseconds at a time, so the table keeps moving and answering taps while it does;
+    // its card goes down once it has decided and the usual short pause has passed
+    const from = st;
+    const shown = Date.now() + 650;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const stop = runInSlices(
+      (clock) => robotThink(from, level, Math.random, clock),
+      (card) => (wait = setTimeout(() => setSt((s) => (s === from ? playCard(s, card) : s)), Math.max(0, shown - Date.now()))),
+    );
+    return () => {
+      stop();
+      clearTimeout(wait);
+    };
   }, [st, pause, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -552,11 +568,11 @@ export function TipBubble({ text, onClose }: { text: string; onClose: () => void
           <Rich text={open ? text : head} style={{ fontSize: fs, lineHeight: fs * 1.35 }} />
         </View>
         {more && !open ? (
-          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8} style={{ paddingLeft: 6 }}>
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={12} style={{ paddingLeft: 6, minHeight: 32, justifyContent: 'center' }}>
             <Text style={{ fontFamily: font.semibold, fontSize: fs, color: c.primary }}>{t('play.more')}</Text>
           </Pressable>
         ) : null}
-        <Pressable onPress={onClose} accessibilityLabel={t('play.closeTip')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('play.closeTip')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <IconClose color={c.inkSoft} size={16} />
         </Pressable>
       </View>
@@ -743,7 +759,7 @@ export function ResultScreen({ setup, final, session, onDebrief, onNew, onReplay
                 {pts === null ? (good ? t('play.youWon') : t('play.youLost')) : pts > 0 ? t('play.youScored', { n: pts }) : pts < 0 ? t('play.theyScored', { n: -pts }) : t('play.noScore')}
               </Text>
               {why.length ? (
-                <Pressable onPress={() => setExplained((x) => !x)} accessibilityRole="button" accessibilityState={{ expanded: explained }} hitSlop={8} style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: explained ? c.surfaceAlt : 'transparent', borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.7 : 1 })}>
+                <Pressable onPress={() => setExplained((x) => !x)} accessibilityRole="button" aria-expanded={explained} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: explained ? c.surfaceAlt : 'transparent', borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.7 : 1 })}>
                   <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t(explained ? 'explain.hide' : 'explain.button')}</Text>
                 </Pressable>
               ) : null}

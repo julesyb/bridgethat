@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { textSuits } from '../ui/glyph';
 import { Pressable, Text, View } from 'react-native';
+import { useBack } from '../ui/back';
+import { runInSlices } from '../engine/slice';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Progress as Bar, Rich } from '../ui/kit';
 import { font, radius, size, ThemeContext, useAppTheme, useTheme } from '../ui/theme';
@@ -18,7 +20,7 @@ import { useLayout } from '../ui/layout';
 import { useProgress } from '../progress';
 import { sameCard, sideOf, tricksNeeded, type Card as C, type Seat } from '../engine/cards';
 import type { PlayState } from '../engine/play';
-import { reviewDecision, explainReview, tricksCost, type Decision, type DecisionReview } from '../engine/coach';
+import { reviewThink, explainReview, tricksCost, type Decision, type DecisionReview } from '../engine/coach';
 import type { PlaySetup } from '../engine/setup';
 import { cardText, seatName, t } from '../i18n';
 
@@ -57,6 +59,7 @@ export function Debrief(props: { setup: PlaySetup; final: PlayState; decisions: 
 
 function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, you }: { setup: PlaySetup; final: PlayState; decisions: Decision[]; reviews: Review[]; onBack: () => void; start: number; you: Seat }) {
   const c = useTheme();
+  useBack(onBack);
   const insets = useSafeAreaInsets();
   const { big, landscape, width } = useLayout();
   // landscape screens put the panel beside the table, so the table keeps the full height for all four hands
@@ -66,22 +69,25 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
   const [trick, setTrick] = useState(start);
   const [reviews, setReviews] = useState<Review[]>(() => decisions.map((_, i) => cache[i]));
 
-  // Study decisions from the end of the hand backwards (endings are quick), one at a time so the screen stays smooth.
+  // Study decisions from the end of the hand backwards (endings are quick). The study runs in short slices so taps
+  // and scrolling stay smooth, and it stops when the screen closes; what it finished is kept for next time.
   useEffect(() => {
-    let cancelled = false;
-    let i = decisions.length - 1;
-    let timer: ReturnType<typeof setTimeout>;
-    const step = () => {
-      if (cancelled) return;
-      if (i >= 0 && cache[i] === undefined) cache[i] = reviewDecision(decisions[i], 1_000_000);
-      i--;
-      setReviews(decisions.map((_, k) => cache[k]));
-      if (i >= 0) timer = setTimeout(step, 0);
-    };
-    timer = setTimeout(step, 300);
+    let stop = () => {};
+    const timer = setTimeout(() => {
+      stop = runInSlices(
+        function* () {
+          for (let i = decisions.length - 1; i >= 0; i--) {
+            if (cache[i] === undefined) cache[i] = yield* reviewThink(decisions[i], 1_000_000);
+            setReviews(decisions.map((_, k) => cache[k]));
+            yield;
+          }
+        },
+        () => {},
+      );
+    }, 300);
     return () => {
-      cancelled = true;
       clearTimeout(timer);
+      stop();
     };
   }, [decisions, cache]);
 
@@ -126,7 +132,7 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
     <View style={{ flex: 1, backgroundColor: c.table }}>
       {/* top bar: back, and where you are in the hand */}
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('common.back')} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.chip, backgroundColor: 'rgba(255,255,255,0.55)', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('common.back')} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: radius.chip, backgroundColor: '#FFFFFF', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
           <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{'‹'} {t('common.back')}</Text>
         </Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -154,7 +160,7 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
                 onPress={() => go(i)}
                 accessibilityRole="button"
                 accessibilityLabel={t('debrief.goToNote', { n: i + 1 })}
-                style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: i === trick ? c.badMark : c.badSoft, opacity: pressed ? 0.85 : 1 })}
+                style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: i === trick ? c.badMark : c.badSoft, opacity: pressed ? 0.85 : 1 })}
               >
                 <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: i === trick ? '#FFFFFF' : c.bad }}>{t('debrief.trickN', { n: i + 1 })}</Text>
               </Pressable>
@@ -174,9 +180,9 @@ function TrickByTrick({ setup, final, decisions, reviews: cache, onBack, start, 
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {arrow(-1)}
-            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2 }}>
+            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}>
               {final.tricks.map((_, i) => (
-                <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: i + 1 }) + (flagged.has(i) ? t('debrief.betterPossible') : '')} hitSlop={8} style={{ width: 16, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" accessibilityLabel={t('debrief.trickN', { n: i + 1 }) + (flagged.has(i) ? t('debrief.betterPossible') : '')} aria-selected={i === trick} style={{ flex: 1, maxWidth: 30, minWidth: 18, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ width: i === trick ? 14 : 9, height: i === trick ? 14 : 9, borderRadius: 7, backgroundColor: flagged.has(i) ? c.badMark : i === trick ? c.cardBack : c.line }} />
                 </Pressable>
               ))}

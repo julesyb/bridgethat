@@ -23,8 +23,8 @@ export function GameControls() {
       <Pressable
         onPress={() => update((x) => ({ ...x, tips: !x.tips }))}
         accessibilityRole="switch"
-        accessibilityState={{ checked: p.tips }}
-        accessibilityLabel={p.tips ? t('common.hintsOn') : t('common.hintsOff')}
+        aria-checked={p.tips}
+        accessibilityLabel={t('common.hints')}
         style={({ pressed }) => ({ height: d, borderRadius: radius.chip, backgroundColor: p.tips ? onFill(c) : softFill(c), flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: narrow ? 0 : 12, paddingRight: narrow ? 0 : 16, width: narrow ? d : undefined, justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
       >
         <IconBulb color={p.tips ? onFillInk(c) : c.ink} size={22} />
@@ -37,8 +37,8 @@ export function GameControls() {
           if (on) cue('right', { sounds: true, haptics: false });
         }}
         accessibilityRole="switch"
-        accessibilityState={{ checked: p.sounds }}
-        accessibilityLabel={p.sounds ? t('common.soundOn') : t('common.soundOff')}
+        aria-checked={p.sounds}
+        accessibilityLabel={t('common.sound')}
         style={({ pressed }) => [btn(false), { opacity: pressed ? 0.8 : 1 }]}
       >
         <IconSound color={c.ink} off={!p.sounds} />
@@ -76,7 +76,7 @@ export function UndoButton({ onPress, disabled, label, onFelt }: { onPress: () =
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={t('play.undo')}
-      style={({ pressed }) => ({ height: d, minWidth: d, maxWidth: '100%', borderRadius: radius.chip, backgroundColor: onFelt ? '#FFFFFF' : softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: label ? 14 : 0, opacity: disabled ? 0.35 : pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ height: d, minWidth: d, maxWidth: '100%', borderRadius: radius.chip, backgroundColor: onFelt ? '#FFFFFF' : softFill(c), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: label ? 14 : 0, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 })}
     >
       <IconUndo color={onFelt ? '#111114' : c.ink} size={20} />
       {label ? <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold, fontSize: size.small, color: c.ink }}>{t('play.undo')}</Text> : null}

@@ -1,5 +1,6 @@
 /** Pure helpers for live tables: room codes and who sits where. */
 import type { Seat } from '../engine/cards';
+import { randomBytes } from './random';
 
 export interface Player {
   id: string;
@@ -10,6 +11,8 @@ export interface Player {
   avatar?: string;
   /** the seat they had before a reload or a dropped connection, so they get it back */
   seat?: Seat;
+  /** their public key: messages to them are sealed with it, and theirs are checked against it. Missing in older versions of the app. */
+  pk?: string;
 }
 
 export type SeatMap = Record<Seat, Player | null>;
@@ -17,8 +20,15 @@ export type SeatMap = Record<Seat, Player | null>;
 /** Friends sit in the defenders' seats first (so they actually play), then partner. The host is South. */
 const GUEST_SEATS: Seat[] = ['W', 'E', 'N'];
 
+/** A fresh code, from the system's secure generator so nobody can work out the next one. */
 export function newRoomCode(): string {
-  return String(100000 + Math.floor(Math.random() * 900000));
+  // the largest multiple of 900000 under 2^32: values above it are drawn again, so every code is equally likely
+  const limit = Math.floor(2 ** 32 / 900000) * 900000;
+  for (;;) {
+    const b = randomBytes(4);
+    const n = ((b[0] << 24) >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3];
+    if (n < limit) return String(100000 + (n % 900000));
+  }
 }
 
 export const isRoomCode = (s: string) => /^\d{6}$/.test(s.trim());
