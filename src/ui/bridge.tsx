@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { SUIT_TEXT } from './glyph';
 import { textSuits } from './glyph';
 import { Pressable, ScrollView, Text, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
-import { font, lean, onFill, onFillInk, paper, radius, size, useTheme } from './theme';
+import { font, lean, onFill, onFillInk, paper, radius, size, textScale, useTheme } from './theme';
 import type { AuctionDisplay } from '../content/types';
 import {
   type Card, type Suit, SUITS, isRed, parseHand, hcp, suitCards, parseCall, bidRank, STRAINS, cardId, cardSpoken, handSpoken } from '../engine/cards';
@@ -288,10 +288,19 @@ export function BidBox({ auction, onBid, result, glow, large, noPass, chosen }: 
 }
 
 /** One playing card. */
-export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, lifted, style }: { card?: Card; onPress?: () => void; disabled?: boolean; dimmed?: boolean; ring?: string; small?: boolean; back?: boolean; lifted?: boolean; style?: StyleProp<ViewStyle> }) {
+/** A card's size at Standard text; Settings > Text size scales the whole card, so its rank and suit grow with the words around it. */
+const CARD_W = { normal: 46, small: 32 };
+const CARD_H = { normal: 66, small: 46 };
+/** room a card's corner takes across at Standard text: its padding and the widest rank ("10") */
+const CORNER_W = { normal: 27, small: 20 };
+
+/** `scale`: how big to draw the card, 1 at Standard; by default it follows Settings > Text size */
+export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, lifted, style, scale }: { card?: Card; onPress?: () => void; disabled?: boolean; dimmed?: boolean; ring?: string; small?: boolean; back?: boolean; lifted?: boolean; style?: StyleProp<ViewStyle>; scale?: number }) {
   const c = useTheme();
-  const w = small ? 32 : 46;
-  const h = small ? 46 : 66;
+  const k = scale ?? textScale();
+  const kind = small ? 'small' : 'normal';
+  const w = Math.round(CARD_W[kind] * k);
+  const h = Math.round(CARD_H[kind] * k);
   if (back || !card) return <View {...decorative} style={[{ width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace }, style]} />;
   const red = isRed(card.suit);
   return (
@@ -302,12 +311,13 @@ export function CardFace({ card, onPress, disabled, dimmed, ring, small, back, l
       accessibilityLabel={cardSpoken(card)}
       aria-disabled={onPress ? !!disabled : undefined}
       style={({ pressed }) => [
-        { width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardFace, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? 'rgba(0,0,0,0.14)', paddingTop: small ? 3 : 5, paddingLeft: small ? 4 : 6, transform: [{ translateY: pressed || lifted ? -8 : 0 }] },
+        { width: w, height: h, borderRadius: radius.playingCard, backgroundColor: c.cardFace, borderWidth: ring ? 2.5 : 1, borderColor: ring ?? 'rgba(0,0,0,0.14)', paddingTop: (small ? 3 : 5) * k, paddingLeft: (small ? 4 : 6) * k, transform: [{ translateY: pressed || lifted ? -8 : 0 }] },
         style,
       ]}
     >
-      <Text style={{ fontFamily: font.number, fontSize: small ? 14 : size.card, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 16 : 20 }}>{rankText(card.rank)}</Text>
-      <Text style={{ fontSize: small ? 13 : 16, color: red ? c.cardRed : c.cardInk, lineHeight: small ? 15 : 19 }}>{SUIT_TEXT[card.suit]}</Text>
+      {/* the card is drawn to size, so the phone's own text size must not grow its corner past the edge */}
+      <Text allowFontScaling={false} style={{ fontFamily: font.number, fontSize: (small ? 14 : 18) * k, color: red ? c.cardRed : c.cardInk, lineHeight: (small ? 16 : 20) * k }}>{rankText(card.rank)}</Text>
+      <Text allowFontScaling={false} style={{ fontSize: (small ? 13 : 16) * k, color: red ? c.cardRed : c.cardInk, lineHeight: (small ? 15 : 19) * k }}>{SUIT_TEXT[card.suit]}</Text>
       {dimmed ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: radius.playingCard - 1, backgroundColor: c.dark ? 'rgba(11,11,13,0.55)' : 'rgba(255,255,255,0.6)' }} /> : null}
     </Pressable>
   );
@@ -320,16 +330,21 @@ const FAN_ORDER: Suit[] = ['S', 'H', 'C', 'D'];
 export function FanHand({ cards, onPick, isEnabled, isDimmed, ringFor, small, maxWidth }: { cards: Card[]; onPick?: (c: Card) => void; isEnabled?: (c: Card) => boolean; isDimmed?: (c: Card) => boolean; ringFor?: (c: Card) => string | undefined; small?: boolean; maxWidth?: number }) {
   const { width } = useWindowDimensions();
   const avail = Math.min(maxWidth ?? 520, width - 40);
-  const w = small ? 32 : 46;
+  const kind = small ? 'small' : 'normal';
   const sorted = FAN_ORDER.flatMap((s) => suitCards(cards, s));
-  const step = sorted.length > 1 ? Math.min(w + 4, (avail - w) / (sorted.length - 1)) : 0;
+  const stepFor = (w: number) => (sorted.length > 1 ? Math.min(w + 4, (avail - w) / (sorted.length - 1)) : 0);
+  // the cards grow with Settings > Text size as far as each one's corner still shows clear of the next card;
+  // on a narrow phone a long hand keeps its Standard size rather than hide its ranks
+  const k = Math.max(1, Math.min(textScale(), stepFor(CARD_W[kind]) / CORNER_W[kind]));
+  const w = Math.round(CARD_W[kind] * k);
+  const step = stepFor(w);
   // a hand to look at, not play from, is read as one line, suit by suit, instead of thirteen separate cards
   const whole = !onPick ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel: handSpoken(cards) } : {};
   return (
     <View {...whole} style={{ flexDirection: 'row', justifyContent: 'center', paddingTop: 10 }}>
       {sorted.map((cd, i) => (
         <View key={cardId(cd)} {...(onPick ? {} : decorative)} style={{ marginLeft: i === 0 ? 0 : step - w }}>
-          <CardFace card={cd} small={small} onPress={onPick ? () => onPick(cd) : undefined} disabled={isEnabled ? !isEnabled(cd) : false} dimmed={isDimmed?.(cd)} ring={ringFor?.(cd)} />
+          <CardFace card={cd} small={small} scale={k} onPress={onPick ? () => onPick(cd) : undefined} disabled={isEnabled ? !isEnabled(cd) : false} dimmed={isDimmed?.(cd)} ring={ringFor?.(cd)} />
         </View>
       ))}
     </View>
