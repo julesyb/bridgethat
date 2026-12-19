@@ -671,7 +671,8 @@ export const GameTable = memo(function GameTable(p: GameTableProps) {
             left: leftEdge + 8,
             right: W - rightEdge + 8,
             top: northBottom + 8,
-            bottom: H - Math.min(handTop - aboveRoom, short ? Infinity : m.sideChipTop) + 8,
+            // (small chips sit on the edges, out of the way: the open felt runs down to your hand)
+            bottom: H - Math.min(handTop - aboveRoom, short || m.letters ? Infinity : m.sideChipTop) + 8,
             alignItems: 'center',
             justifyContent: 'center',
           }}
