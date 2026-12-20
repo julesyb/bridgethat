@@ -95,13 +95,14 @@ export function tableMetrics(o: TableOpts) {
     const w = Math.min(max, W / perWidth, H / perHeight / 1.4);
     return { w, h: w * 1.4 };
   };
-  // a phone held sideways gives the hands more of the height; tablets and desktops let cards grow larger
-  const letters = !!o.initials && !short && !bigScreen;
+  // a phone held sideways gives the hands more of the height; tablets and desktops let cards grow larger.
+  // Every play table but a sideways phone puts small chips on the felt edge, so names never crowd the cards
+  const letters = !!o.initials && !short;
   // with letters on a phone held upright, your hand overlaps a little more so its cards are bigger: 13 cards with three
   // suit gaps, each showing about a third of its width, fill about 5.3 card widths
   // a window wider than it is tall (a laptop) has width to spare, so there the cards take more of the height
-  const wide = letters && W > H;
-  const big = letters ? (() => { const w = Math.min(110, (W - 24) / 5.3, H / (wide ? 4.5 : 5.4) / 1.4); return { w, h: w * 1.4 }; })() : fit(6.2, short ? 3.8 : 5.4, bigScreen ? 170 : 110);
+  const wide = letters && !bigScreen && W > H;
+  const big = letters && !bigScreen ? (() => { const w = Math.min(110, (W - 24) / 5.3, H / (wide ? 4.5 : 5.4) / 1.4); return { w, h: w * 1.4 }; })() : fit(6.2, short ? 3.8 : 5.4, bigScreen ? 170 : 110);
   // a full chip with its trick count is this wide: the trick and the other chips keep clear of all of it
   const chipW = letters ? LETTER_CHIP_W : SEAT_CHIP_W + (o.tallies ? TALLY_ROOM : 0);
   const chipHt = letters ? LETTER_CHIP_H : SEAT_CHIP_H;
