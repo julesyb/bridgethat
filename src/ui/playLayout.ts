@@ -78,6 +78,8 @@ export type PlayLayout = {
   th: number;
   pos: Record<'N' | 'E' | 'S' | 'W', { x: number; y: number }>;
   stage: Rect;
+  /** where a message shows while no card is out: the trick's place, widened to the room between the side seats */
+  msg: Rect;
   /** every region, for the overlap test */
   regions: Record<string, Rect>;
 };
@@ -238,6 +240,17 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
   const sx = Math.min(...rs.map((r) => r.x));
   const sy = Math.min(...rs.map((r) => r.y));
   const stage: Rect = { x: sx, y: sy, w: Math.max(...rs.map((r) => r.x + r.w)) - sx, h: Math.max(...rs.map((r) => r.y + r.h)) - sy };
+  // a message ("Your lead") is one short line, so its place is a band through the middle of the trick's, as wide as
+  // the room runs between whatever sits beside it there
+  const band = Math.min(48, stage.h);
+  const by = cy - band / 2;
+  let half = W / 2 - PAD;
+  for (const r of [...fixed, ...(['W', 'E'] as const).flatMap((k) => (side[k] ? [side[k]!] : []))]) {
+    if (r.y >= by + band || r.y + r.h <= by) continue;
+    half = Math.min(half, r.x + r.w <= cx ? cx - (r.x + r.w) - 8 : r.x >= cx ? r.x - cx - 8 : 0);
+  }
+  half = Math.max(0, half);
+  const msg: Rect = { x: cx - half, y: by, w: half * 2, h: band };
   const trickRect = (s: 'N' | 'E' | 'S' | 'W'): Rect => ({ x: pos[s].x - tw * tilt, y: pos[s].y - th * 0.02, w: tw * (1 + 2 * tilt), h: th * 1.04 });
   const regions: Record<string, Rect> = {
     northRow: { x: PAD, y: northTop - (o.up.N ? ch * RISE : 0), w: W - 2 * PAD, h: northBottom - northTop + (o.up.N ? ch * RISE : 0) },
@@ -257,5 +270,5 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     if (sd) regions[`side${s}`] = { x: sd.x, y: sd.y, w: sd.w, h: sd.h };
     if (pd) regions[`pod${s}`] = pd;
   }
-  return { W, H, cw, ch, bw, bh, backStep, handTop, rowMaxW: W - 2 * PAD, northTop, side, pods, chips, tw, th, tall: isTall, pos, stage, regions };
+  return { W, H, cw, ch, bw, bh, backStep, handTop, rowMaxW: W - 2 * PAD, northTop, side, pods, chips, tw, th, tall: isTall, pos, stage, msg, regions };
 }

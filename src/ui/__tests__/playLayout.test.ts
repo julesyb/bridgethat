@@ -58,6 +58,9 @@ describe('play layout', () => {
             expect.soft(r.x >= m.stage.x - 1 && r.x + r.w <= m.stage.x + m.stage.w + 1 && r.y >= m.stage.y - 1 && r.y + r.h <= m.stage.y + m.stage.h + 1, `${k} in stage ${JSON.stringify(up)}`).toBe(true);
           }
           expect(m.handTop + m.ch).toBeLessThanOrEqual(size.H);
+          // the message place stays off every seat
+          for (const k of keys.filter((k) => !tricks.includes(k) && k !== 'northRow' && k !== 'hand'))
+            expect.soft(overlaps(m.msg, m.regions[k]), `msg / ${k} ${JSON.stringify(up)}`).toBe(false);
           // the trick sits in the middle of the table: halfway across, halfway between North's cards and yours
           const north = m.regions.northRow.y + m.regions.northRow.h;
           const hand = m.regions.hand.y;
