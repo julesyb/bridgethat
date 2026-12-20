@@ -1,0 +1,79 @@
+/**
+ * The play table at every screen size, in every arrangement of face-up hands: nothing may sit on anything else,
+ * the cards stay readable, and the trick stays inside the place kept for it.
+ */
+import { describe, expect, it } from 'vitest';
+import { overlaps } from '../tableLayout';
+import { playLayout, ROW_WIDTHS, PAD } from '../playLayout';
+
+// the felt's size as the app gives it: phones upright, phones sideways, laptop windows, tablets and desktops
+const phones = [320, 360, 375, 390, 414, 440].flatMap((W) => [420, 480, 520, 600, 680, 760].map((H) => ({ W, H })));
+const sideways = [568, 667, 740, 844, 932].flatMap((W) => [260, 300, 340].map((H) => ({ W, H })));
+const laptops = [760, 900, 1000, 1280, 1440].flatMap((W) => [400, 460, 520, 600, 700].map((H) => ({ W, H })));
+const tablets = [700, 820, 1024, 1366].flatMap((W) => [700, 900, 1000, 1200].map((H) => ({ W, H })));
+const sizes = [...phones, ...sideways, ...laptops, ...tablets];
+
+const arrangements = [
+  { N: false, E: false, W: false },
+  { N: true, E: false, W: false },
+  { N: false, E: true, W: false },
+  { N: false, E: false, W: true },
+  // the hand over: every hand shown
+  { N: true, E: true, W: true },
+];
+const shapes = [
+  { suits: 4, longest: 4 },
+  { suits: 4, longest: 7 },
+  { suits: 2, longest: 9 },
+];
+
+const tricks = ['trickN', 'trickS', 'trickW', 'trickE'];
+/** which trick card lies on top (PlayTable's order) */
+const Z: Record<string, number> = { trickN: 0, trickW: 1, trickE: 1, trickS: 2 };
+/** a card's corner, where its rank and suit are */
+const corner = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x, y: r.y, w: r.w * 0.4, h: r.h * 0.36 });
+
+describe('play layout', () => {
+  for (const size of sizes) {
+    it(`nothing overlaps at ${size.W}x${size.H}`, () => {
+      for (const up of arrangements)
+        for (const shape of shapes) {
+          const m = playLayout({ ...size, up, side: { E: shape, W: shape }, bottomInset: 0 });
+          const keys = Object.keys(m.regions);
+          for (let i = 0; i < keys.length; i++)
+            for (let j = i + 1; j < keys.length; j++) {
+              const [a, b] = [keys[i], keys[j]];
+              // two trick cards may overlap, but never over a card's corner: the one underneath keeps its rank and suit
+              if (tricks.includes(a) && tricks.includes(b)) {
+                const [lo, hi] = Z[a] < Z[b] ? [a, b] : [b, a];
+                if (Z[a] === Z[b]) expect.soft(overlaps(m.regions[a], m.regions[b]), `${a} / ${b}`).toBe(false);
+                else expect.soft(overlaps(corner(m.regions[lo]), m.regions[hi]), `${hi} covers ${lo}'s corner ${JSON.stringify(up)}`).toBe(false);
+                continue;
+              }
+              expect.soft(overlaps(m.regions[a], m.regions[b]), `${a} / ${b} ${JSON.stringify(up)} ${JSON.stringify(shape)}`).toBe(false);
+            }
+          // the trick stays in its place, and your hand and North's row inside the felt
+          for (const k of tricks) {
+            const r = m.regions[k];
+            expect.soft(r.x >= m.stage.x - 1 && r.x + r.w <= m.stage.x + m.stage.w + 1 && r.y >= m.stage.y - 1 && r.y + r.h <= m.stage.y + m.stage.h + 1, `${k} in stage ${JSON.stringify(up)}`).toBe(true);
+          }
+          expect(m.handTop + m.ch).toBeLessThanOrEqual(size.H);
+          // the trick sits in the middle of the table: halfway across, halfway between North's cards and yours
+          const north = m.regions.northRow.y + m.regions.northRow.h;
+          const hand = m.regions.hand.y;
+          expect.soft(Math.abs(m.stage.x + m.stage.w / 2 - size.W / 2), `trick centred across ${JSON.stringify(up)}`).toBeLessThan(1);
+          expect.soft(Math.abs(m.stage.y + m.stage.h / 2 - (north + hand) / 2), `trick centred down ${JSON.stringify(up)}`).toBeLessThan(1);
+        }
+    });
+  }
+
+  it('a full hand always fits across, and the cards are as big as on the old table or bigger', () => {
+    for (const size of sizes) {
+      const m = playLayout({ ...size, up: { N: true, E: false, W: false } });
+      expect(m.cw * ROW_WIDTHS).toBeLessThanOrEqual(size.W - 2 * PAD + 0.5);
+      expect(m.cw, `${size.W}x${size.H}`).toBeGreaterThanOrEqual(36);
+      // the trick is never much smaller than your hand
+      expect(m.tw, `${size.W}x${size.H}`).toBeGreaterThanOrEqual(Math.min(m.cw * 0.7, 60));
+    }
+  });
+});

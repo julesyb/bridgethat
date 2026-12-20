@@ -12,7 +12,7 @@ import { GameControls } from '../ui/GameControls';
 import { Screen } from '../ui/Screen';
 import { Btn, Card, Seg } from '../ui/kit';
 import { font, radius, size, useTheme, ThemeContext, type Palette } from '../ui/theme';
-import { GameTable } from '../ui/GameTable';
+import { PlayTable } from '../ui/PlayTable';
 import { TableHeader } from '../ui/TableHeader';
 import { TableFrame } from '../ui/Felt';
 import { Avatar, ROBOT_AVATAR } from '../ui/Avatar';
@@ -627,7 +627,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <TableFrame side={header(true)} details={header(false)} edgeChips>
-          <GameTable
+          <PlayTable
             vignette
             trump={setup.strain}
             {...tableProps({
