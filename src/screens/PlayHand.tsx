@@ -490,12 +490,11 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
               </Pressable>
             ) : (
             phase === 'play' && !dummyDown && dummy !== viewer ? (
-              // before the opening lead: who leads, in the display face, and a quiet line about dummy under it
-              <View style={{ alignItems: 'center', paddingHorizontal: 16 }}>
-                <Text style={{ fontFamily: font.display, fontSize: size.heading + 2, color: c.tableInk, textAlign: 'center' }}>
+              // before the opening lead: one small label saying who leads
+              <View style={{ backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 }}>
+                <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: size.small, color: '#FFFFFF' }}>
                   {st.turn === viewer ? t('play.youLead') : t('play.theyLead', { seat: nameOf(st.turn) })}
                 </Text>
-                <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.tableInk, opacity: 0.75, textAlign: 'center', marginTop: 4 }}>{t('play.dummyNext', { dummy: nameOf(dummy) })}</Text>
               </View>
             ) : null
             )

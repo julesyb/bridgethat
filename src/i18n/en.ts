@@ -266,7 +266,7 @@ export const en = {
   'play.turnHintsOff': 'Turn hints off',
   'play.claim': 'Claim the rest',
   'play.today': "Today's hand",
-  'play.youLead': 'You lead',
+  'play.youLead': 'Your lead',
   'play.dummyNext': '{dummy} shows their cards after the lead',
   'play.theyLead': '{seat} leads',
   'play.result': 'Result',

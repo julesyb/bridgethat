@@ -152,7 +152,7 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
         {p.faceUp.S !== false ? row('S', p.hands.S, m.handTop, true) : null}
 
         {p.trick.length === 0 && p.center ? (
-          <View pointerEvents="box-none" style={{ position: 'absolute', left: m.stage.x, top: m.stage.y, width: m.stage.w, height: m.stage.h, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          <View pointerEvents="box-none" style={{ position: 'absolute', left: m.msg.x, top: m.msg.y, width: m.msg.w, height: m.msg.h, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
             {p.center}
           </View>
         ) : null}

@@ -133,7 +133,7 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
         borderColor: ring ?? 'rgba(0,0,0,0.14)',
         paddingTop: h * 0.05,
         // the corner sits close to the edge, so rank and suit fit in the strip an overlapping card leaves showing
-        paddingLeft: w * 0.08,
+        paddingLeft: w * 0.05,
         // the one shadow in the system belongs to the game subject: the cards
         shadowColor: '#000',
         shadowOpacity: 0.22,
@@ -151,8 +151,9 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
         </Text>
       ) : (
         <>
-          <Text allowFontScaling={false} style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.3 : w * 0.38, lineHeight: w * 0.42, letterSpacing: card.rank === 10 ? -1 : 0, color: ink }}>{rankText(card.rank)}</Text>
-          <Text allowFontScaling={false} style={{ fontSize: w * 0.3, lineHeight: w * 0.38, color: ink }}>{SUIT_TEXT[card.suit]}</Text>
+          {/* sized to the strip a fanned card shows (a little over a quarter of its width), so no rank runs under the next card */}
+          <Text allowFontScaling={false} style={{ fontFamily: font.number, fontSize: card.rank === 10 ? w * 0.24 : w * 0.3, lineHeight: w * 0.36, letterSpacing: card.rank === 10 ? -w * 0.03 : 0, color: ink }}>{rankText(card.rank)}</Text>
+          <Text allowFontScaling={false} style={{ fontSize: w * 0.24, lineHeight: w * 0.3, color: ink }}>{SUIT_TEXT[card.suit]}</Text>
         </>
       )}
       {/* a card you can't play stays solid (so overlapping cards never show through each other); only its face greys out */}
