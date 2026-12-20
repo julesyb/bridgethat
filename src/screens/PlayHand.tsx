@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
 import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
 import { TableFrame } from '../ui/Felt';
-import { GameTable, type SeatInfo } from '../ui/GameTable';
+import { type SeatInfo } from '../ui/GameTable';
+import { PlayTable } from '../ui/PlayTable';
 import { TableHeader } from '../ui/TableHeader';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
@@ -460,7 +461,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {/* the contract, score and details: beside the table on wide screens, above it on phones */}
       <TableFrame side={header(true)} details={header(false)} edgeChips>
-        <GameTable
+        <PlayTable
           vignette
           trump={setup.strain}
           {...tableProps({

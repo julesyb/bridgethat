@@ -86,9 +86,9 @@ const native = Platform.OS !== 'web';
 const ease = Easing.out(Easing.cubic);
 
 /** Suit order on a fanned hand alternates colours so suits are easy to tell apart. */
-const FAN_ORDER = ['S', 'H', 'C', 'D'] as const;
+export const FAN_ORDER = ['S', 'H', 'C', 'D'] as const;
 /** With a trump suit, trumps go on the left as players hold them; the other suits still alternate colours. */
-const TRUMP_ORDER: Record<string, readonly ('S' | 'H' | 'D' | 'C')[]> = {
+export const TRUMP_ORDER: Record<string, readonly ('S' | 'H' | 'D' | 'C')[]> = {
   S: ['S', 'H', 'C', 'D'],
   H: ['H', 'S', 'D', 'C'],
   D: ['D', 'S', 'H', 'C'],
@@ -99,9 +99,9 @@ const TRUMP_ORDER: Record<string, readonly ('S' | 'H' | 'D' | 'C')[]> = {
 const REST_ANGLE: Record<Seat, number> = { N: 3, E: -4, S: -2, W: 4 };
 
 /** where a card sits: its top-left, its width, and (in a fan) its tilt */
-type Box = { x: number; y: number; w: number; rot?: number };
+export type Box = { x: number; y: number; w: number; rot?: number };
 
-const CardBack = memo(function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) {
+export const CardBack = memo(function CardBack({ w, h, rotate }: { w: number; h: number; rotate?: boolean }) {
   const c = useTheme();
   return (
     <View {...decorative} style={{ width: rotate ? h : w, height: rotate ? w : h, borderRadius: radius.playingCard, backgroundColor: c.cardBack, borderWidth: 2, borderColor: c.cardFace, padding: 3 }}>
@@ -165,8 +165,8 @@ export const PlayingCard = memo(function PlayingCard({ card, w, h, dim, ring, in
  * A card in a fan. Glides to its new spot when the hand closes up; lifts under the finger or pointer.
  * `onPick` is the table's one stable handler (only passed while the card can be played), so an unchanged card skips re-rendering.
  */
-type FanCardProps = { card: Card; seat: Seat; x: number; y: number; rot: number; w: number; h: number; z: number; onPick?: (seat: Seat, c: Card) => void; dim?: boolean; inline?: boolean; raised?: boolean; ring?: string; /** the lower row of a two-row hand: it never rises, so it never covers the corners of the row above */ still?: boolean };
-const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, dim, inline, raised, ring, still }: FanCardProps) {
+export type FanCardProps = { card: Card; seat: Seat; x: number; y: number; rot: number; w: number; h: number; z: number; onPick?: (seat: Seat, c: Card) => void; dim?: boolean; inline?: boolean; raised?: boolean; ring?: string; /** the lower row of a two-row hand: it never rises, so it never covers the corners of the row above */ still?: boolean };
+export const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, dim, inline, raised, ring, still }: FanCardProps) {
   const onPress = onPick ? () => onPick(seat, card) : undefined;
   const ax = useRef(new Animated.Value(x)).current;
   // the fan is a curve, so closing it up moves each card down or up and changes its tilt too: all three glide together
@@ -215,8 +215,8 @@ const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, onPick, 
  * A card in the trick. On arrival it slides from where it came from (your fan, dummy, or an
  * opponent's side) and settles at its resting angle. When the trick is won it sweeps toward the winner.
  */
-type TrickCardProps = { card: Card; from: Box; to: { x: number; y: number }; seat: Seat; w: number; h: number; sweep?: { x: number; y: number } | null; ring?: string };
-const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, ring }: TrickCardProps) {
+type TrickCardProps = { card: Card; from: Box; to: { x: number; y: number }; seat: Seat; w: number; h: number; sweep?: { x: number; y: number } | null; ring?: string; /** which card lies on top where two overlap */ z?: number };
+export const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, ring, z }: TrickCardProps) {
   const t = useRef(new Animated.Value(0)).current;
   const gone = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -251,7 +251,7 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
         position: 'absolute',
         left: to.x,
         top: to.y,
-        zIndex: 20,
+        zIndex: z ?? 20,
         opacity: gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
         transform: [
           { translateX: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] }), Animated.multiply(gone, dx)) },
@@ -265,12 +265,12 @@ const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, r
     </Animated.View>
   );
 }, (a: TrickCardProps, b: TrickCardProps) =>
-  sameCard(a.card, b.card) && a.seat === b.seat && a.w === b.w && a.h === b.h && a.ring === b.ring &&
+  sameCard(a.card, b.card) && a.seat === b.seat && a.w === b.w && a.h === b.h && a.ring === b.ring && a.z === b.z &&
   a.from.x === b.from.x && a.from.y === b.from.y && a.from.w === b.from.w && a.from.rot === b.from.rot && a.to.x === b.to.x && a.to.y === b.to.y &&
   (a.sweep && b.sweep ? a.sweep.x === b.sweep.x && a.sweep.y === b.sweep.y : !a.sweep === !b.sweep));
 
 /** What a lesson adds to a seat chip: a glow and a tap. */
-type ChipExtra = {
+export type ChipExtra = {
   glow?: boolean;
   onPress?: () => void;
   label?: string;
@@ -283,11 +283,12 @@ type ChipExtra = {
 
 /** the extra width a full-name chip may take for its tricks card: full names only show on tablets and sideways phones, where there is room */
 
-function SeatChip({ info, turn, glow, onPress, label, testID, letter, compact }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
+export function SeatChip({ info, turn, glow, onPress, label, testID, letter, compact }: { info: SeatInfo; turn?: boolean } & ChipExtra) {
   const c = useTheme();
   const avatar = compact ? undefined : info.avatar;
   const chip = (
     <View
+      testID={onPress ? undefined : testID}
       accessibilityLabel={letter || info.tricks !== undefined ? `${info.name}${info.tricks !== undefined ? `, ${t('table.sideTricks', { n: info.tricks })}` : ''}` : undefined}
       style={{
         flexDirection: 'row',
@@ -800,7 +801,7 @@ const sameCards = (a: Card[], b: Card[]) => a === b || (a.length === b.length &&
  * else (handlers, the centre and above-hand nodes) by identity. The table only skips a render when the caller
  * also keeps those stable (useCallback / useMemo).
  */
-function sameTable(a: GameTableProps, b: GameTableProps) {
+export function sameTable(a: GameTableProps, b: GameTableProps) {
   return (
     a.turn === b.turn &&
     a.dummy === b.dummy &&

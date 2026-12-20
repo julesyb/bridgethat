@@ -54,10 +54,10 @@ export function useSideLayout() {
  */
 export function TableFrame({ side, details, children, edgeChips }: { side: ReactNode; details: ReactNode; children: ReactNode; /** the table's small seat chips sit across the felt's edge (the play screens): keep room around it for them */ edgeChips?: boolean }) {
   const insets = useSafeAreaInsets();
-  const { width, height, slim, short } = useLayout();
+  const { width, height, slim } = useLayout();
   const wide = useSideLayout();
-  // the same tables that use small chips (every table but a phone held sideways): see tableMetrics
-  const open = !!edgeChips && !short;
+  // the play table's name chips sit across the felt's edge: keep room around it for them
+  const open = !!edgeChips;
   const ring = open ? CHIP_BLEED + 2 : 0;
   if (wide)
     return (
