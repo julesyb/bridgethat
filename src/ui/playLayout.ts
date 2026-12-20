@@ -121,88 +121,123 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
   // West and East: a chip on the side edge at the top of the middle, and under it the seat's backs or its face-up rows
   const sideTop = midTop + CHIP_H + 4;
   const availH = Math.max(0, midBottom - sideTop);
-  const side: PlayLayout['side'] = {};
-  const sideW: Record<'E' | 'W', number> = { E: bw, W: bw };
   const both = o.up.E && o.up.W;
-  for (const s of ['W', 'E'] as const) {
-    if (!o.up[s]) continue;
-    const shape = o.side?.[s] ?? { suits: 4, longest: 6 };
-    const suits = Math.max(1, shape.suits);
-    const longest = Math.max(1, shape.longest);
-    const budget = W * (both ? 0.3 : 0.4);
-    // one suit to a line, or two side by side where that gives bigger cards (a short table)
-    const fit = (per: number) => {
-      const lines = Math.ceil(suits / per);
-      const across = per * (1 + SIDE_ACROSS * (longest - 1)) + (per - 1) * 0.25;
-      return { per, lines, c: Math.floor(Math.min(cw, budget / across, availH / 1.4 / (1 + SIDE_DOWN * (lines - 1)))) };
-    };
-    const a = fit(1);
-    const b = suits > 1 ? fit(2) : a;
-    const best = b.c > a.c + 2 ? b : a;
-    const c = Math.max(20, best.c);
-    const w = c * (best.per * (1 + SIDE_ACROSS * (longest - 1)) + (best.per - 1) * 0.25);
-    const h = c * 1.4 * (1 + SIDE_DOWN * (best.lines - 1));
-    side[s] = { x: s === 'W' ? PAD : W - PAD - w, y: sideTop, cw: c, ch: c * 1.4, dx: c * SIDE_ACROSS, dy: c * 1.4 * SIDE_DOWN, w, h, per: best.per };
-    sideW[s] = w;
-  }
-
-  // The trick: two ways to lay the four cards. A cross (West and East beside North's and yours) for a wide place, or a
-  // column (North on top, West and East side by side under it, yours at the bottom) for a narrow one. Each card's
-  // corner always shows: where two overlap, the later seat in N, W/E, S lies on top, below the corner
-  const fit = (stage: Rect) => {
-    const cross = Math.floor(Math.min(cw, stage.w / (3 + 2 * TRICK_GAP + 0.2), stage.h / 1.4 / trickH));
-    const tall = Math.floor(Math.min(cw, stage.w / (2 + TRICK_GAP + 0.2), stage.h / 1.4 / (1 + 2 * TALL_STEP + 0.08)));
-    const isTall = tall > cross + 4;
-    const tw = Math.max(20, isTall ? tall : cross);
-    return { stage, tw, th: tw * 1.4, isTall };
-  };
-  // its place: between West's and East's cards, from North down to your hand. West's and East's chips sit at the top
-  // of the middle, and the trick reaches under them only where its side cards stay below them
-  const beside = (clearChips: boolean) => {
-    const left = PAD + Math.max(sideW.W, clearChips ? CHIP_W - BLEED - PAD : 0) + 10;
-    const right = W - PAD - Math.max(sideW.E, clearChips ? CHIP_W - BLEED - PAD : 0) - 10;
-    return fit({ x: left, y: midTop, w: Math.max(0, right - left), h: Math.max(0, midBottom - midTop) });
-  };
-  let best = beside(false);
-  if (best.stage.y + best.stage.h / 2 - best.th * 0.52 < sideTop) best = beside(true);
-  // with dummy down one side of a tall table, the trick may do better under it, across the full width
-  const sideBottom = Math.max(0, ...(['W', 'E'] as const).map((s) => (side[s] ? side[s]!.y + side[s]!.h : 0)));
-  if (sideBottom) {
-    const y = sideBottom + 10;
-    const podBottom = sideTop + podH;
-    const left = PAD + (!o.up.W && podBottom > y ? bw + 10 : 0);
-    const right = W - PAD - (!o.up.E && podBottom > y ? bw + 10 : 0);
-    const under = fit({ x: left, y, w: Math.max(0, right - left), h: Math.max(0, midBottom - y) });
-    if (under.tw > best.tw + 4) best = under;
-  }
-  const { stage, tw, th, isTall } = best;
-  const cx = stage.x + stage.w / 2;
-  const cy = stage.y + stage.h / 2;
-  const pos = isTall
-    ? {
-        N: { x: cx - tw / 2, y: cy - th * (0.5 + TALL_STEP) },
-        W: { x: cx - tw * (1 + TRICK_GAP / 2), y: cy - th / 2 },
-        E: { x: cx + (tw * TRICK_GAP) / 2, y: cy - th / 2 },
-        S: { x: cx - tw / 2, y: cy - th * (0.5 - TALL_STEP) },
-      }
-    : {
-        N: { x: cx - tw / 2, y: cy - th * (0.5 + TRICK_OFFSET) },
-        S: { x: cx - tw / 2, y: cy - th * (0.5 - TRICK_OFFSET) },
-        W: { x: cx - tw * (1.5 + TRICK_GAP), y: cy - th / 2 },
-        E: { x: cx + tw * (0.5 + TRICK_GAP), y: cy - th / 2 },
-      };
-
-  const pods: PlayLayout['pods'] = {};
   const chips = {
     N: { x: W / 2 - CHIP_W / 2, y: -BLEED },
     S: { x: W / 2 - CHIP_W / 2, y: H - CHIP_H + BLEED },
     W: { x: -BLEED, y: midTop },
     E: { x: W + BLEED - CHIP_W, y: midTop },
   };
+  const pods: PlayLayout['pods'] = {};
   for (const s of ['W', 'E'] as const) if (!o.up[s]) pods[s] = { x: s === 'W' ? PAD : W - PAD - bw, y: sideTop, w: bw, h: Math.min(podH, availH) };
   if (!o.up.N) pods.N = { x: W / 2 - fanW(bw, 6) / 2, y: northTop, w: fanW(bw, 6), h: bh };
 
+  // a face-up West or East at card size c, one suit to a line or two side by side
+  type Side = NonNullable<PlayLayout['side']['E']>;
+  const sideAt = (s: 'E' | 'W', per: number, c: number): Side | null => {
+    const shape = o.side?.[s] ?? { suits: 4, longest: 6 };
+    const suits = Math.max(1, shape.suits);
+    const longest = Math.max(1, shape.longest);
+    if (per > 1 && suits < 2) return null;
+    const lines = Math.ceil(suits / per);
+    const w = c * (per * (1 + SIDE_ACROSS * (longest - 1)) + (per - 1) * 0.25);
+    const h = c * 1.4 * (1 + SIDE_DOWN * (lines - 1));
+    if (w > W * (both ? 0.3 : 0.4) || h > availH) return null;
+    return { x: s === 'W' ? PAD : W - PAD - w, y: sideTop, cw: c, ch: c * 1.4, dx: c * SIDE_ACROSS, dy: c * 1.4 * SIDE_DOWN, w, h, per };
+  };
+
+  // The trick always sits in the middle of the table: halfway across, and halfway between North's cards and yours.
+  // Two ways to lay its four cards: a cross (West and East beside North's and yours) or, where the room is narrow, a
+  // column (North on top, West and East side by side under it, yours at the bottom). Each card's corner always shows:
+  // where two overlap, the later seat in N, W/E, S lies on top, below the corner
+  const cx = W / 2;
+  const cy = (midTop + midBottom) / 2;
   const tilt = 0.06;
+  const place = (tw: number, isTall: boolean) => {
+    const th = tw * 1.4;
+    return isTall
+      ? {
+          N: { x: cx - tw / 2, y: cy - th * (0.5 + TALL_STEP) },
+          W: { x: cx - tw * (1 + TRICK_GAP / 2), y: cy - th / 2 },
+          E: { x: cx + (tw * TRICK_GAP) / 2, y: cy - th / 2 },
+          S: { x: cx - tw / 2, y: cy - th * (0.5 - TALL_STEP) },
+        }
+      : {
+          N: { x: cx - tw / 2, y: cy - th * (0.5 + TRICK_OFFSET) },
+          S: { x: cx - tw / 2, y: cy - th * (0.5 - TRICK_OFFSET) },
+          W: { x: cx - tw * (1.5 + TRICK_GAP), y: cy - th / 2 },
+          E: { x: cx + tw * (0.5 + TRICK_GAP), y: cy - th / 2 },
+        };
+  };
+  const cardRect = (p: { x: number; y: number }, tw: number): Rect => ({ x: p.x - tw * tilt, y: p.y - tw * 1.4 * 0.02, w: tw * (1 + 2 * tilt), h: tw * 1.4 * 1.04 });
+  const hits = (a: Rect, b: Rect, gap: number) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+  const fixed: Rect[] = [
+    { ...chips.W, w: CHIP_W, h: CHIP_H },
+    { ...chips.E, w: CHIP_W, h: CHIP_H },
+    { x: 0, y: 0, w: W, h: midTop - 10 },
+    { x: 0, y: midBottom + 10, w: W, h: H },
+    ...(['W', 'E'] as const).flatMap((s) => (pods[s] ? [pods[s]!] : [])),
+  ];
+  // the biggest trick that fits in the middle around the given seats
+  const trickFor = (others: Rect[]) => {
+    const all = [...fixed, ...others];
+    const fits = (tw: number, isTall: boolean) => {
+      const p = place(tw, isTall);
+      return (['N', 'E', 'S', 'W'] as const).every((k) => {
+        const r = cardRect(p[k], tw);
+        return r.x >= PAD && r.x + r.w <= W - PAD && !all.some((b) => hits(r, b, 8));
+      });
+    };
+    const biggest = (isTall: boolean) => {
+      let lo = 0;
+      let hi = cw;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (fits(mid, isTall)) lo = mid;
+        else hi = mid - 1;
+      }
+      return lo;
+    };
+    const cross = biggest(false);
+    const tall = biggest(true);
+    return tall > cross + 4 ? { tw: tall, isTall: true } : { tw: cross, isTall: false };
+  };
+
+  // A face-up West or East gives way to the trick: try its card sizes and pick the best balance. The trick is what you
+  // watch, so it gets a fifth more than the dummy, whose corners are all you read; neither ends up tiny
+  const upSides = (['W', 'E'] as const).filter((s) => o.up[s]);
+  const side: PlayLayout['side'] = {};
+  let best = { ...trickFor([]), score: -1 };
+  if (upSides.length) {
+    best.score = -1;
+    const pers = upSides.length === 2 ? [[1, 1], [1, 2], [2, 1], [2, 2]] : [[1], [2]];
+    for (let c = Math.floor(cw); c >= 20; c--) {
+      for (const per of pers) {
+        const sides = upSides.map((s, i) => sideAt(s, per[i], c));
+        if (sides.some((x) => !x)) continue;
+        const t = trickFor(sides as Side[]);
+        const score = Math.min(t.tw, c * 1.2) * 1000 + t.tw + c;
+        if (score > best.score) {
+          best = { ...t, score };
+          upSides.forEach((s, i) => (side[s] = sides[i]!));
+        }
+      }
+    }
+    // a table too small for any of that: smallest side cards, and the trick fits round them
+    if (best.score < 0) {
+      upSides.forEach((s) => (side[s] = sideAt(s, 1, 20) ?? sideAt(s, 2, 20) ?? { x: s === 'W' ? PAD : W - PAD - 40, y: sideTop, cw: 20, ch: 28, dx: 8, dy: 14.56, w: 40, h: 28, per: 1 }));
+      best = { ...trickFor(upSides.map((s) => side[s]!)), score: 0 };
+    }
+  }
+  const tw = Math.max(20, best.tw);
+  const isTall = best.isTall;
+  const th = tw * 1.4;
+  const pos = place(tw, isTall);
+  // the place kept for the trick, where a message shows while no card is out: the four cards' footprint
+  const rs = (['N', 'E', 'S', 'W'] as const).map((k) => cardRect(pos[k], tw));
+  const sx = Math.min(...rs.map((r) => r.x));
+  const sy = Math.min(...rs.map((r) => r.y));
+  const stage: Rect = { x: sx, y: sy, w: Math.max(...rs.map((r) => r.x + r.w)) - sx, h: Math.max(...rs.map((r) => r.y + r.h)) - sy };
   const trickRect = (s: 'N' | 'E' | 'S' | 'W'): Rect => ({ x: pos[s].x - tw * tilt, y: pos[s].y - th * 0.02, w: tw * (1 + 2 * tilt), h: th * 1.04 });
   const regions: Record<string, Rect> = {
     northRow: { x: PAD, y: northTop - (o.up.N ? ch * RISE : 0), w: W - 2 * PAD, h: northBottom - northTop + (o.up.N ? ch * RISE : 0) },

@@ -58,6 +58,11 @@ describe('play layout', () => {
             expect.soft(r.x >= m.stage.x - 1 && r.x + r.w <= m.stage.x + m.stage.w + 1 && r.y >= m.stage.y - 1 && r.y + r.h <= m.stage.y + m.stage.h + 1, `${k} in stage ${JSON.stringify(up)}`).toBe(true);
           }
           expect(m.handTop + m.ch).toBeLessThanOrEqual(size.H);
+          // the trick sits in the middle of the table: halfway across, halfway between North's cards and yours
+          const north = m.regions.northRow.y + m.regions.northRow.h;
+          const hand = m.regions.hand.y;
+          expect.soft(Math.abs(m.stage.x + m.stage.w / 2 - size.W / 2), `trick centred across ${JSON.stringify(up)}`).toBeLessThan(1);
+          expect.soft(Math.abs(m.stage.y + m.stage.h / 2 - (north + hand) / 2), `trick centred down ${JSON.stringify(up)}`).toBeLessThan(1);
         }
     });
   }
