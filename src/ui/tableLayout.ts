@@ -99,12 +99,14 @@ export function tableMetrics(o: TableOpts) {
   const letters = !!o.initials && !short && !bigScreen;
   // with letters on a phone held upright, your hand overlaps a little more so its cards are bigger: 13 cards with three
   // suit gaps, each showing about a third of its width, fill about 5.3 card widths
-  const big = letters ? (() => { const w = Math.min(110, (W - 24) / 5.3, H / 5.4 / 1.4); return { w, h: w * 1.4 }; })() : fit(6.2, short ? 3.8 : 5.4, bigScreen ? 170 : 110);
+  // a window wider than it is tall (a laptop) has width to spare, so there the cards take more of the height
+  const wide = letters && W > H;
+  const big = letters ? (() => { const w = Math.min(110, (W - 24) / 5.3, H / (wide ? 4.5 : 5.4) / 1.4); return { w, h: w * 1.4 }; })() : fit(6.2, short ? 3.8 : 5.4, bigScreen ? 170 : 110);
   // a full chip with its trick count is this wide: the trick and the other chips keep clear of all of it
   const chipW = letters ? LETTER_CHIP_W : SEAT_CHIP_W + (o.tallies ? TALLY_ROOM : 0);
   const chipHt = letters ? LETTER_CHIP_H : SEAT_CHIP_H;
   const southW = letters ? LETTER_CHIP_W : SEAT_CHIP_W;
-  const small = fit(9.5, short ? 5 : 7.5, bigScreen ? 92 : 72);
+  const small = fit(9.5, short ? 5 : wide ? 6.3 : 7.5, bigScreen ? 92 : 72);
   // with your chip on the bottom edge under your hand, the hand keeps clear of the part of it on the felt
   const bottom = Math.max(12 + (o.bottomInset ?? 0), letters ? LETTER_CHIP_H - CHIP_BLEED + 6 : 0);
 
@@ -158,7 +160,7 @@ export function tableMetrics(o: TableOpts) {
   const chipFloor = Math.min(besideSouth ? southChipTop - 6 - chipHt : fanTop - chipHt - 6, aboveRoom ? handTop - aboveRoom - chipHt - 6 : Infinity);
   const backW = small.w * 0.75; // a back lies sideways, so this is its height in the column
   const colW = small.h * 0.75;
-  const tFit = fit(6.5, 5, bigScreen ? 150 : 100);
+  const tFit = fit(6.5, wide ? 4.2 : 5, bigScreen ? 150 : 100);
   // the trick takes the room between North and your hand, never more: on a short table its cards get smaller.
   // North's and South's cards sit one above the other with a little felt between them, so the trick stands just over two cards tall
   const trickFor = (top: number) => {

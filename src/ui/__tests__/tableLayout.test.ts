@@ -49,6 +49,8 @@ const PAIRS: [string, string][] = [
 // table sizes as the app gives them: phones held upright (the table is the part of the screen under the
 // header; 340 is about the smallest, on an iPhone SE with dummy down), then tablets and desktop windows
 const phones = [320, 360, 375, 390, 393, 414, 430, 440].flatMap((W) => [340, 380, 420, 460, 520, 600, 620, 640, 700, 760].map((H) => ({ W, H, bigScreen: false })));
+// laptop windows: wide but not tall enough for the big layout
+const laptops = [760, 900, 1000, 1100, 1280].flatMap((W) => [460, 500, 520, 560, 600, 640].map((H) => ({ W, H, bigScreen: false })));
 const large = [700, 768, 820, 1024, 1180, 1366].flatMap((W) => [520, 640, 760, 900, 1000].map((H) => ({ W, H, bigScreen: true })));
 const states = [false, true].flatMap((initials) => [false, true].flatMap((faceUpN) =>
   [false, true].flatMap((trumpTile) => [
@@ -60,7 +62,7 @@ const states = [false, true].flatMap((initials) => [false, true].flatMap((faceUp
 ));
 
 describe('table layout', () => {
-  for (const size of [...phones, ...large]) {
+  for (const size of [...phones, ...laptops, ...large]) {
     it(`nothing overlaps at ${size.W}x${size.H}`, () => {
       for (const st of states) {
         // trick counts ride on the chips in play; on a phone the play screen always shortens the names to letters
@@ -100,7 +102,7 @@ describe('table layout', () => {
   });
 
   it("a dummy at West or East starts below North's chip, so the chip never covers its first card", () => {
-    for (const size of [...phones, ...large]) {
+    for (const size of [...phones, ...laptops, ...large]) {
       for (const initials of [true, false]) {
         const m = tableMetrics({ ...size, short: false, bottomInset: 0, faceUpN: false, trumpTile: true, noteWithTrick: false, aboveRoom: ABOVE_ROOM, initials, tallies: true });
         expect(m.sideTop, `${size.W}x${size.H}`).toBeGreaterThanOrEqual(m.northChipY + m.chipHt);
@@ -109,7 +111,7 @@ describe('table layout', () => {
   });
 
   it('a face-up side hand, at its tallest, stays clear of North, your chip and your hand', () => {
-    for (const size of [...phones, ...large]) {
+    for (const size of [...phones, ...laptops, ...large]) {
       for (const initials of [true, false]) for (const faceUpN of [false, true]) {
         const m = tableMetrics({ ...size, short: false, bottomInset: 0, faceUpN, trumpTile: true, noteWithTrick: false, initials, tallies: true });
         const r = m.regions as Record<string, Rect>;
@@ -126,7 +128,7 @@ describe('table layout', () => {
   });
 
   it('the four cards of a trick never cover one another, turned as they lie, at any size', () => {
-    for (const size of [...phones, ...large]) {
+    for (const size of [...phones, ...laptops, ...large]) {
       for (const st of states) {
         const m = tableMetrics({ ...size, short: false, bottomInset: 0, ...st, tallies: 'tallies' in st && (st.initials || size.bigScreen) });
         const r = m.regions as Record<string, Rect>;
