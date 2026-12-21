@@ -56,7 +56,7 @@ export type PlayLayout = {
   /** your hand's and North's cards */
   cw: number;
   ch: number;
-  /** a hidden seat's card backs, and how far apart they fan (West's and East's down the side, North's across) */
+  /** a hidden seat's card backs, and how far apart they fan (fanned across, like a hand held face down) */
   bw: number;
   bh: number;
   backStep: number;
@@ -101,17 +101,20 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
   const handH = 1 + ARC + RISE;
   const gaps = topClear + bottomClear + 3 * 10;
   // a hidden North takes a seat's height, which depends on the card size too: try face up first
-  const northH = (c: number) => (o.up.N ? c * 1.4 * (1 + RISE) : Math.min(48, Math.max(24, c * 0.42)) * 1.4);
+  // a hidden hand's backs: big enough to read as a player sitting there, a little over half a card
+  const backW = (c: number) => Math.min(72, Math.max(30, c * 0.6));
+  const northH = (c: number) => (o.up.N ? c * 1.4 * (1 + RISE) : backW(c) * 1.4);
   let cw = Math.min(MAX_CARD, byWidth, (H - gaps) / 1.4 / (trickH + handH + (o.up.N ? 1 + RISE : 0.6)));
   for (let i = 0; i < 3; i++) cw = Math.min(MAX_CARD, byWidth, (H - gaps - northH(cw)) / 1.4 / (trickH + handH));
   cw = Math.max(36, Math.floor(cw));
   const ch = cw * 1.4;
 
-  const bw = Math.round(Math.min(48, Math.max(24, cw * 0.42)));
+  const bw = Math.round(backW(cw));
   const bh = bw * 1.4;
   const backStep = bw * 0.3;
-  // a hidden West or East: a few backs fanned down the side, just under its chip
-  const podH = bh + 3 * backStep;
+  // a hidden West or East: four backs fanned across, just under its chip, like North's
+  const podH = bh;
+  const podW = fanW(bw, 4);
 
   // when you play from North's dummy its playable cards rise, so its row starts that far down
   const northTop = topClear + (o.up.N ? ch * RISE : 0);
@@ -131,7 +134,7 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     E: { x: W + BLEED - CHIP_W, y: midTop },
   };
   const pods: PlayLayout['pods'] = {};
-  for (const s of ['W', 'E'] as const) if (!o.up[s]) pods[s] = { x: s === 'W' ? PAD : W - PAD - bw, y: sideTop, w: bw, h: Math.min(podH, availH) };
+  for (const s of ['W', 'E'] as const) if (!o.up[s]) pods[s] = { x: s === 'W' ? PAD : W - PAD - podW, y: sideTop, w: podW, h: Math.min(podH, availH) };
   if (!o.up.N) pods.N = { x: W / 2 - fanW(bw, 6) / 2, y: northTop, w: fanW(bw, 6), h: bh };
 
   // a face-up West or East at card size c, one suit to a line or two side by side
