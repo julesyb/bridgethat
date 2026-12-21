@@ -460,7 +460,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {/* the contract, score and details: beside the table on wide screens, above it on phones */}
-      <TableFrame side={header(true)} details={header(false)} edgeChips>
+      <TableFrame side={header(true)} details={header(false)} top>
         <PlayTable
           vignette
           trump={setup.strain}

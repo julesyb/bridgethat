@@ -52,10 +52,11 @@ export function useSideLayout() {
  * The game screen: the table, and its details (contract, score, controls) beside it on wide screens or above it
  * on phones. `children` is the table itself; it is put on the felt here.
  */
-export function TableFrame({ side, details, children, edgeChips }: { side: ReactNode; details: ReactNode; children: ReactNode; /** the table's small seat chips sit across the felt's edge (the play screens): keep room around it for them */ edgeChips?: boolean }) {
+export function TableFrame({ side, details, children, edgeChips, top }: { side: ReactNode; details: ReactNode; children: ReactNode; /** the table's small seat chips sit across the felt's edge (the play screens): keep room around it for them */ edgeChips?: boolean; /** the details always go above the table, never in a panel beside it (the play screens), so the table gets the full width */ top?: boolean }) {
   const insets = useSafeAreaInsets();
   const { width, height, slim } = useLayout();
-  const wide = useSideLayout();
+  const sideways = useSideLayout();
+  const wide = sideways && !top;
   // the play table's name chips sit across the felt's edge: keep room around it for them
   const open = !!edgeChips;
   const ring = open ? CHIP_BLEED + 2 : 0;

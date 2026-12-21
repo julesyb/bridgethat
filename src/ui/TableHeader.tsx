@@ -40,7 +40,9 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   const lineSize = 22;
   const words = `${level}${strain === 'NT' ? 'NT' : 'x'}${doubled === 2 ? 'XX' : doubled === 1 ? 'X' : ''}`;
   const lineW = words.length * lineSize * 0.62 + byText.length * size.small * 0.55 + 30;
-  const oneLine = short || (!big && !column && lineW <= width - 24 - 2 * slot - 12);
+  // a wide screen has room for the contract on one line with its chips beside it, so the table keeps the height
+  const roomy = !column && width >= 700;
+  const oneLine = short || roomy || (!big && !column && lineW <= width - 24 - 2 * slot - 12);
   const contractSize = column ? Math.round(size.display * 1.9) : short ? 22 : oneLine ? lineSize : big ? (tight ? 26 : 40) : width < 360 ? 22 : 26;
 
   const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420 || (!big && !column)} />;
@@ -120,11 +122,14 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {/* the buttons run wider than this slot, so they sit above the centred contract and stay tappable */}
         <View style={{ width: big ? 70 : slot, alignItems: 'flex-start', zIndex: 1 }}>{close}</View>
-        <View style={{ flex: 1, alignItems: 'center' }}>{contract}</View>
+        <View style={{ flex: 1, alignItems: 'center', ...(roomy && chips.length ? { flexDirection: 'row', justifyContent: 'center', gap: 10 } : null) }}>
+          {contract}
+          {roomy ? chipRow : null}
+        </View>
         <View style={{ width: big ? 70 : slot, alignItems: 'flex-end' }}>{right}</View>
       </View>
       {pad ? <View style={{ marginTop: tight || oneLine ? 4 : 8 }}>{pad}</View> : null}
-      {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: tight || oneLine ? 2 : 8 }}>{chipRow}</View> : null}
+      {chips.length && !roomy ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: tight || oneLine ? 2 : 8 }}>{chipRow}</View> : null}
       {below ? <View style={{ marginTop: tight || oneLine ? 6 : 8 }}>{below}</View> : null}
     </View>
   );

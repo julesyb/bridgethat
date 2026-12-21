@@ -626,7 +626,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
-        <TableFrame side={header(true)} details={header(false)} edgeChips>
+        <TableFrame side={header(true)} details={header(false)} top>
           <PlayTable
             vignette
             trump={setup.strain}

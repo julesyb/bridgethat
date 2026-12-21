@@ -216,8 +216,8 @@ export const FanCard = memo(function FanCard({ card, seat, x, y, rot, w, h, z, o
  * A card in the trick. On arrival it slides from where it came from (your fan, dummy, or an
  * opponent's side) and settles at its resting angle. When the trick is won it sweeps toward the winner.
  */
-type TrickCardProps = { card: Card; from: Box; to: { x: number; y: number }; seat: Seat; w: number; h: number; sweep?: { x: number; y: number } | null; ring?: string; /** which card lies on top where two overlap */ z?: number };
-export const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, ring, z }: TrickCardProps) {
+type TrickCardProps = { card: Card; from: Box; to: { x: number; y: number }; seat: Seat; w: number; h: number; sweep?: { x: number; y: number } | null; ring?: string; /** which card lies on top where two overlap */ z?: number; /** the angle it settles at (a seat's own slight tilt if left out) */ angle?: number };
+export const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, sweep, ring, z, angle }: TrickCardProps) {
   const t = useRef(new Animated.Value(0)).current;
   const gone = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -241,7 +241,8 @@ export const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, s
   const fromX = from.x + (from.w - w) / 2 - to.x;
   const fromY = from.y + (from.w / w - 1) * h / 2 - to.y;
   // from a fan it keeps the tilt it had there; from a seat's edge it turns in
-  const rot0 = from.rot ?? REST_ANGLE[seat] * 3;
+  const rest = angle ?? REST_ANGLE[seat];
+  const rot0 = from.rot ?? rest * 3;
   const dx = sweep ? sweep.x - to.x : 0;
   const dy = sweep ? sweep.y - to.y : 0;
   return (
@@ -258,7 +259,7 @@ export const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, s
           { translateX: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] }), Animated.multiply(gone, dx)) },
           { translateY: Animated.add(t.interpolate({ inputRange: [0, 1], outputRange: [fromY, 0] }), Animated.multiply(gone, dy)) },
           { scale: t.interpolate({ inputRange: [0, 1], outputRange: [scale0, 1] }) },
-          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`${rot0}deg`, `${REST_ANGLE[seat]}deg`] }) },
+          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`${rot0}deg`, `${rest}deg`] }) },
         ],
       }}
     >
@@ -266,7 +267,7 @@ export const TrickCard = memo(function TrickCard({ card, from, to, seat, w, h, s
     </Animated.View>
   );
 }, (a: TrickCardProps, b: TrickCardProps) =>
-  sameCard(a.card, b.card) && a.seat === b.seat && a.w === b.w && a.h === b.h && a.ring === b.ring && a.z === b.z &&
+  sameCard(a.card, b.card) && a.seat === b.seat && a.w === b.w && a.h === b.h && a.ring === b.ring && a.z === b.z && a.angle === b.angle &&
   a.from.x === b.from.x && a.from.y === b.from.y && a.from.w === b.from.w && a.from.rot === b.from.rot && a.to.x === b.to.x && a.to.y === b.to.y &&
   (a.sweep && b.sweep ? a.sweep.x === b.sweep.x && a.sweep.y === b.sweep.y : !a.sweep === !b.sweep));
 

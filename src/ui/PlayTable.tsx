@@ -1,24 +1,26 @@
 /**
- * The table you play a hand on (against the computer, and with friends). Laid out by playLayout: one card size for
- * your hand, North's dummy and the trick, as big as the table allows and fixed for the whole hand; a hand you can't
- * see is a few backs under its name; every name sits on the felt's edge beside its own cards; the trick has its own
- * place in the middle, where any message shows while no card is out.
+ * The table you play a hand on (against the computer, and with friends), laid out by playLayout: one card size for
+ * the whole hand, three bands (North, the trick, your hand), flat upright cards and a trick in the shape of a cross.
+ * A hand you can't see is its name chip with a small fan of backs; an opponent's face-up hand is its cards, a line to a
+ * suit, on its own side.
  *
  * Lessons and the hand review keep GameTable, which also lays out calls and notes on the table.
  */
-import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect as SvgRect, Stop } from 'react-native-svg';
 import { useTheme } from './theme';
 import { FELT_RADIUS } from './Felt';
 import { type Card, type Seat, suitCards, cardId } from '../engine/cards';
 import { t } from '../i18n';
-import { ARC, BLEED, STEP, SUIT_GAP, playLayout } from './playLayout';
+import { BACKS, BACK_STEP, CHIP_MAX_W, STEP, SUIT_GAP, playLayout } from './playLayout';
 import { type Box, CardBack, FAN_ORDER, FanCard, type GameTableProps, SeatChip, TRUMP_ORDER, TrickCard, sameTable } from './GameTable';
 
 const SIDES = ['E', 'W'] as const;
-/** where two trick cards overlap (North's and yours), yours lies on top, so North's corner shows above it */
+/** where North's and your trick cards overlap, yours lies on top, so North's corner shows above it */
 const TRICK_Z: Record<Seat, number> = { N: 20, W: 21, E: 21, S: 22 };
+/** a compact chip's width for a name: its padding, the name, and the small tricks card */
+const chipWidth = (name: string) => Math.min(CHIP_MAX_W, 13 + name.length * 8.4 + 6 + 20 + 8);
 
 export const PlayTable = memo(function PlayTable(p: GameTableProps) {
   const c = useTheme();
@@ -47,19 +49,35 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
     const was = shape[s];
     // a new deal starts afresh; otherwise the shape it began with holds
     if (!was || n === 13 || n > was.n) {
-      const suits = FAN_ORDER.map((x) => suitCards(p.hands[s], x).length).filter(Boolean);
-      shape[s] = { suits: Math.max(1, suits.length), longest: Math.max(1, ...suits), total: n, n };
-    } else was.n = n;
+      const lens = FAN_ORDER.map((x) => suitCards(p.hands[s], x).length).filter(Boolean);
+      shape[s] = { suits: Math.max(1, lens.length), longest: Math.max(1, ...lens), total: n, n };
+    }
+    else was.n = n;
   }
 
-  if (!box) return <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, borderRadius: FELT_RADIUS }} />;
+  // the layout depends only on these, so it is worked out again only when one of them changes
+  const key = [box?.w, box?.h, up('N'), up('E'), up('W'), shape.E?.suits, shape.E?.longest, shape.E?.total, shape.W?.suits, shape.W?.longest, shape.W?.total, p.seats.N.name, p.seats.E.name, p.seats.S.name, p.seats.W.name, p.bottomInset].join('|');
+  const m = useMemo(
+    () =>
+      box
+        ? playLayout({
+            W: box.w,
+            H: box.h,
+            up: { N: up('N'), E: up('E'), W: up('W') },
+            side: { E: shape.E, W: shape.W },
+            chipW: { N: chipWidth(p.seats.N.name), E: chipWidth(p.seats.E.name), S: chipWidth(p.seats.S.name), W: chipWidth(p.seats.W.name) },
+            bottomInset: p.bottomInset,
+          })
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key],
+  );
+  if (!box || !m) return <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, borderRadius: FELT_RADIUS }} />;
   const W = box.w;
-  const H = box.h;
-  const m = playLayout({ W, H, up: { N: up('N'), E: up('E'), W: up('W') }, side: { E: shape.E, W: shape.W }, bottomInset: p.bottomInset });
 
   const mine = (seat: Seat) => !!p.onCard && p.active === seat;
-  /** a row of cards across the table (your hand, North's dummy), suits a little apart, as wide as the table allows */
-  const row = (seat: 'N' | 'S', cs: Card[], top: number, arc: boolean) => {
+  /** a flat row of cards across the table (your hand, North's), suits a little apart */
+  const row = (seat: 'N' | 'S', cs: Card[], top: number) => {
     const list = sorted(cs);
     const n = list.length;
     const cw = m.cw;
@@ -75,87 +93,73 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
     // when only some cards can be played, those rise out of the hand
     const mixed = live && !!p.isLegal && list.some((cd) => !p.isLegal!(seat, cd));
     return list.map((cd, i) => {
-      const k = n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0;
       const x = start + xs[i];
-      const y = top + (arc ? k * k * ch * ARC : 0);
-      const rot = arc ? k * 6 : 0;
       const legal = p.isLegal ? p.isLegal(seat, cd) : true;
       const raised = mixed && legal;
-      seen.set(cardId(cd), { x, y: y - (raised ? ch * 0.12 : 0), w: cw, rot });
-      return (
-        <FanCard key={cardId(cd)} card={cd} seat={seat} x={x} y={y} rot={rot} w={cw} h={ch} z={i} dim={live && !legal} raised={raised} onPick={live && legal ? pick : undefined} />
-      );
+      seen.set(cardId(cd), { x, y: top - (raised ? ch * 0.12 : 0), w: cw, rot: 0 });
+      return <FanCard key={cardId(cd)} card={cd} seat={seat} x={x} y={top} rot={0} w={cw} h={ch} z={i} dim={live && !legal} raised={raised} onPick={live && legal ? pick : undefined} />;
     });
   };
-  /** a face-up West or East: one row per suit (or two suits to a row), each overlapping the one above */
-  const sideRows = (seat: 'E' | 'W') => {
+  /** a face-up West or East (an opponent's dummy): a line of cards to a suit, each line over the one above */
+  const sideCards = (seat: 'E' | 'W') => {
     const L = m.side[seat];
     if (!L) return null;
-    const rows = order.map((s) => suitCards(p.hands[seat], s)).filter((r) => r.length);
     const live = mine(seat);
-    // one line per suit, or the whole hand in one row with a little gap between suits; West's lines start at its edge
-    // of the table, East's end at its edge
-    const lines = L.row ? [rows.flat()] : rows;
-    const gap = L.cw * 0.12;
+    const suits = order.map((s) => suitCards(p.hands[seat], s)).filter((r) => r.length);
+    // a line to a suit, or the whole hand in one row with a little gap between suits
+    const lines = L.row ? [suits.flat()] : suits;
+    const gap = L.cw * SUIT_GAP;
     let z = 0;
     return lines.flatMap((r, i) => {
       const xs: number[] = [];
-      let x = 0;
-      r.forEach((cd, k) => {
-        if (k > 0) x += L.dx + (r[k - 1].suit !== cd.suit ? gap : 0);
-        xs.push(x);
-      });
-      const lineW = (xs[xs.length - 1] ?? 0) + L.cw;
-      const x0 = seat === 'W' ? L.x : L.x + L.w - lineW;
+      r.forEach((cd, k) => xs.push(k === 0 ? 0 : xs[k - 1] + L.dx + (cd.suit !== r[k - 1].suit ? gap : 0)));
+      // every line starts at the block's left, so the hand reads as one neat block
       const y = L.y + i * L.dy;
       return r.map((cd, k) => {
-        const cx = x0 + xs[k];
-        seen.set(cardId(cd), { x: cx, y, w: L.cw, rot: 0 });
+        const x = L.x + xs[k];
+        seen.set(cardId(cd), { x, y, w: L.cw, rot: 0 });
         const legal = p.isLegal ? p.isLegal(seat, cd) : true;
-        return <FanCard key={cardId(cd)} card={cd} seat={seat} x={cx} y={y} rot={0} w={L.cw} h={L.ch} z={z++} dim={live && !legal} onPick={live && legal ? pick : undefined} />;
+        return <FanCard key={cardId(cd)} card={cd} seat={seat} x={x} y={y} rot={0} w={L.cw} h={L.ch} z={z++} dim={live && !legal} onPick={live && legal ? pick : undefined} />;
       });
     });
   };
-  /** a hand you can't see: a few backs fanned across */
+  /** a hand you can't see: a small fan of backs under its name */
   const pod = (seat: 'N' | 'E' | 'W') => {
     const r = m.pods[seat];
     const n = p.hands[seat].length;
     if (!r || !n) return null;
-    const k = Math.min(n, seat === 'N' ? 6 : 4);
-    const x0 = seat === 'N' ? W / 2 - (m.bw + (k - 1) * m.backStep) / 2 : r.x;
+    const k = Math.min(n, BACKS);
+    const step = m.bw * BACK_STEP;
+    // the fan keeps to its own edge: West's from the left, East's from the right, North's from the middle
+    const x0 = seat === 'E' ? r.x + r.w - (m.bw + (k - 1) * step) : seat === 'N' ? r.x + (r.w - (m.bw + (k - 1) * step)) / 2 : r.x;
     return (
       <View key={`pod-${seat}`} accessible accessibilityRole="image" accessibilityLabel={t('table.hiddenCards', { n })} style={{ position: 'absolute', left: 0, top: 0 }}>
         {Array.from({ length: k }).map((_, i) => (
-          <View key={i} style={{ position: 'absolute', left: x0 + i * m.backStep, top: r.y }}>
+          <View key={i} style={{ position: 'absolute', left: x0 + i * step, top: r.y }}>
             <CardBack w={m.bw} h={m.bh} />
           </View>
         ))}
       </View>
     );
   };
-  /** where a card comes from when it wasn't in sight: the seat's backs, or its edge of the table */
+  /** where a card comes from when it wasn't in sight: the seat's name chip */
   const origin = (seat: Seat): Box => {
     const r = seat === 'S' ? null : m.pods[seat];
-    if (r) return { x: r.x, y: r.y, w: m.bw };
-    const at: Record<Seat, Box> = {
-      N: { x: W / 2 - m.tw / 2, y: -m.th * 0.6, w: m.tw * 0.8 },
-      S: { x: W / 2 - m.tw / 2, y: H - m.th * 0.6, w: m.tw },
-      W: { x: -m.tw * 0.6, y: H / 2 - m.th / 2, w: m.tw * 0.8 },
-      E: { x: W - m.tw * 0.4, y: H / 2 - m.th / 2, w: m.tw * 0.8 },
-    };
-    return at[seat];
+    if (r) return { x: r.x, y: r.y, w: m.bw, rot: 0 };
+    const ch = m.chips[seat];
+    return { x: ch.x + ch.w / 2 - m.cw * 0.3, y: ch.y, w: m.cw * 0.6, rot: 0 };
   };
   // a won trick gathers onto the winning card and fades there, never across a hand
   const sweepTo = p.winner && p.trick.length === 4 && !p.keepTrick ? m.pos[p.winner] : null;
-  const chip = (seat: Seat) => ({ letter: seat !== 'S', compact: true, label: p.seats[seat].name, testID: `seat-${seat}` });
+  const chip = (seat: Seat) => ({ compact: true, label: p.seats[seat].name, testID: `seat-${seat}` });
 
   return (
     <View style={{ flex: 1 }}>
       <View onLayout={onLayout} style={{ flex: 1, backgroundColor: c.table, overflow: 'hidden', borderRadius: FELT_RADIUS }}>
         <Felt vignette={p.vignette} />
-        {p.faceUp.N ? row('N', p.hands.N, m.northTop, false) : pod('N')}
-        {SIDES.map((s) => (p.faceUp[s] ? <View key={`side-${s}`} style={{ position: 'absolute', left: 0, top: 0 }}>{sideRows(s)}</View> : pod(s)))}
-        {p.faceUp.S !== false ? row('S', p.hands.S, m.handTop, true) : null}
+        {p.faceUp.N ? row('N', p.hands.N, m.northTop) : pod('N')}
+        {SIDES.map((s) => (p.faceUp[s] ? <View key={`side-${s}`} style={{ position: 'absolute', left: 0, top: 0 }}>{sideCards(s)}</View> : pod(s)))}
+        {p.faceUp.S !== false ? row('S', p.hands.S, m.handTop) : null}
 
         {p.trick.length === 0 && p.center ? (
           <View pointerEvents="box-none" style={{ position: 'absolute', left: m.msg.x, top: m.msg.y, width: m.msg.w, height: m.msg.h, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
@@ -170,28 +174,27 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
             seat={x.seat}
             from={seen.get(cardId(x.card)) ?? origin(x.seat)}
             to={m.pos[x.seat]}
-            w={m.tw}
-            h={m.th}
+            w={m.cw}
+            h={m.ch}
             z={TRICK_Z[x.seat]}
+            angle={0}
             sweep={sweepTo}
             ring={p.winner === x.seat ? c.cardBack : undefined}
           />
         ))}
-      </View>
-      {/* each seat's name on the felt's edge beside its own cards */}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, zIndex: 70 }}>
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: m.chips.N.y, alignItems: 'center' }}>
-          <SeatChip info={p.seats.N} turn={p.turn === 'N'} {...chip('N')} />
-        </View>
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: m.chips.W.x, top: m.chips.W.y }}>
-          <SeatChip info={p.seats.W} turn={p.turn === 'W'} {...chip('W')} />
-        </View>
-        <View pointerEvents="box-none" style={{ position: 'absolute', right: -BLEED, top: m.chips.E.y }}>
-          <SeatChip info={p.seats.E} turn={p.turn === 'E'} {...chip('E')} />
-        </View>
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: m.chips.S.y, alignItems: 'center' }}>
-          <SeatChip info={p.seats.S} turn={p.turn === 'S'} {...chip('S')} />
-        </View>
+
+        {/* each seat's name, on the felt by its own cards */}
+        {(['N', 'W', 'E', 'S'] as const).map((s) => {
+          const r = m.chips[s];
+          // a chip keeps to the room the layout gave it: West's from its left, East's and a chip beside a row from
+          // its right, North's and yours centred over the middle
+          const beside = (s === 'N' || s === 'S') && Math.abs(r.x + r.w / 2 - W / 2) > 1;
+          return (
+            <View key={`chip-${s}`} pointerEvents="box-none" style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, zIndex: 70, alignItems: s === 'W' ? 'flex-start' : s === 'E' || beside ? 'flex-end' : 'center' }}>
+              <SeatChip info={p.seats[s]} turn={p.turn === s} {...chip(s)} />
+            </View>
+          );
+        })}
       </View>
     </View>
   );
