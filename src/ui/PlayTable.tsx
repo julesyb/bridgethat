@@ -116,18 +116,17 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
       });
     });
   };
-  /** a hand you can't see: a few backs, fanned across (North) or down the side (West, East) */
+  /** a hand you can't see: a few backs fanned across */
   const pod = (seat: 'N' | 'E' | 'W') => {
     const r = m.pods[seat];
     const n = p.hands[seat].length;
     if (!r || !n) return null;
     const k = Math.min(n, seat === 'N' ? 6 : 4);
-    const across = seat === 'N';
-    const x0 = across ? W / 2 - (m.bw + (k - 1) * m.backStep) / 2 : r.x;
+    const x0 = seat === 'N' ? W / 2 - (m.bw + (k - 1) * m.backStep) / 2 : r.x;
     return (
       <View key={`pod-${seat}`} accessible accessibilityRole="image" accessibilityLabel={t('table.hiddenCards', { n })} style={{ position: 'absolute', left: 0, top: 0 }}>
         {Array.from({ length: k }).map((_, i) => (
-          <View key={i} style={{ position: 'absolute', left: x0 + (across ? i * m.backStep : 0), top: r.y + (across ? 0 : i * m.backStep) }}>
+          <View key={i} style={{ position: 'absolute', left: x0 + i * m.backStep, top: r.y }}>
             <CardBack w={m.bw} h={m.bh} />
           </View>
         ))}
