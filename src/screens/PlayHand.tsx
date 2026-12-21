@@ -434,7 +434,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
         ...(setup.challenge ? [{ text: t('play.challengeFrom', { name: setup.challenge.name ?? t('play.aFriend') }) }] : []),
         ...(p.showScore && session.hands ? [{ text: t('score.totalLine', { we: session.we, they: session.they }) }] : []),
       ]}
-      right={<GameControls />}
+      right={<GameControls compact={!column} />}
       beside={onRedeal && phase === 'play' ? <RedealButton onPress={onRedeal} /> : undefined}
       inline={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
@@ -531,7 +531,7 @@ function practiceSheet(setup: PlaySetup, final: PlayState): Session {
 
 /** the room kept for Undo at the right of the strip over your hand (its button is 44 across, 52 on a big screen) */
 /** the header's goal row: the coach's tip takes its place at the same height, so the table never changes size */
-export const GOAL_ROW_H = 58;
+export const GOAL_ROW_H = 52;
 
 /** A small tip that floats above your hand. Close it for this turn, or turn hints off. */
 export function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff?: () => void }) {
@@ -627,7 +627,7 @@ export function GoalBar({ us, them = 0, goal, beat, inline, strain }: { us: numb
   }
   // the goal, what is left, trumps and the tricks so far (also on the table, beside each side's players)
   return (
-    <View accessibilityLabel={label} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 9, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
+    <View accessibilityLabel={label} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 6, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
       <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
       <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft }}>
         {won ? null : <>{t('play.toGo', { n: goal - us })} · </>}

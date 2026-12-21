@@ -584,7 +584,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
         ...(score ? [{ text: gameChip(score, viewer, done) }] : []),
         ...(p.showScore && score?.hands ? [{ text: t('score.totalLine', { we: mineNS ? score.we : score.they, they: mineNS ? score.they : score.we }) }] : []),
       ]}
-      right={<GameControls />}
+      right={<GameControls compact={!column} />}
       inline={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
           {upTop && tipEl ? <View style={{ flexShrink: 1 }}>{tipEl}</View> : <GoalBar inline us={us} them={them} goal={goal} beat={defending} strain={setup.strain} />}

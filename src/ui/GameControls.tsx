@@ -10,13 +10,13 @@ import { useProgress } from '../progress';
 import { cue } from './feedback';
 import { t } from '../i18n';
 
-export function GameControls() {
+export function GameControls({ compact }: { /** icons only: the header above the table on a phone */ compact?: boolean } = {}) {
   const c = useTheme();
   const { big, slim } = useLayout();
   const { p, update } = useProgress();
   const d = big ? 52 : 44;
-  // on narrow phones the bulb stands alone so the contract in the middle has room; in the one-row header of a short screen too
-  const narrow = useWindowDimensions().width < 420 || slim;
+  // on phones the bulb stands alone so the contract in the middle has room; in the one-row header of a short screen too
+  const narrow = !!compact || slim || useWindowDimensions().width < 420;
   const btn = (on: boolean) => ({ width: d, height: d, borderRadius: radius.chip, backgroundColor: on ? onFill(c) : softFill(c), alignItems: 'center' as const, justifyContent: 'center' as const });
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
