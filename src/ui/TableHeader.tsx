@@ -31,9 +31,19 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
   // a short screen gets everything in one row above the table
   const short = low || slim;
   const tight = height < 700;
-  const contractSize = column ? Math.round(size.display * 1.9) : short ? 22 : tight ? 26 : big ? 40 : 30;
+  // on a phone the buttons are round icons, two a side (Home and Redeal, Hints and Sound), in slots of one width so
+  // the contract sits in the middle
+  const BTN = 44;
+  const slot = Math.max(BTN + (beside ? REDEAL_GAP + BTN : 0), 2 * BTN + 8);
+  // a phone held upright: the contract on one line with its declarer where that fits between the buttons, so the
+  // table gets the height; on a narrow phone it stays in two lines
+  const lineSize = 22;
+  const words = `${level}${strain === 'NT' ? 'NT' : 'x'}${doubled === 2 ? 'XX' : doubled === 1 ? 'X' : ''}`;
+  const lineW = words.length * lineSize * 0.62 + byText.length * size.small * 0.55 + 30;
+  const oneLine = short || (!big && !column && lineW <= width - 24 - 2 * slot - 12);
+  const contractSize = column ? Math.round(size.display * 1.9) : short ? 22 : oneLine ? lineSize : big ? (tight ? 26 : 40) : width < 360 ? 22 : 26;
 
-  const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420} />;
+  const home = <HomeButton onPress={onExit} label={exitLabel} compact={short || width < 420 || (!big && !column)} />;
   const close = beside ? (
     <View style={{ flexDirection: 'row', gap: REDEAL_GAP }}>
       {home}
@@ -47,14 +57,14 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
       {level}
       <Text style={{ color: strain !== 'NT' && isRed(strain) ? c.heart : c.ink }}>{strain === 'NT' ? strainText(strain) : SUIT_TEXT[strain]}</Text>
       {doubled === 2 ? 'XX' : doubled === 1 ? 'X' : ''}
-      {short && !column ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{`  ${byText}`}</Text> : null}
+      {oneLine && !column ? <Text style={{ fontFamily: font.medium, fontSize: size.small, color: c.inkSoft }}>{`  ${byText}`}</Text> : null}
     </Text>
   );
   const contract = (
-    <Brackets color={c.primary} arm={short ? 10 : 14} weight={2.5} pad={short ? 4 : 6} style={{ paddingHorizontal: short ? 12 : 18 }}>
+    <Brackets color={c.primary} arm={oneLine || !big ? 10 : 14} weight={2.5} pad={oneLine || !big ? 4 : 6} style={{ paddingHorizontal: oneLine ? 12 : big ? 18 : 10 }}>
       <View accessibilityLabel={t('table.contractSpoken', { contract: `${level}${strainText(strain)}${doubled === 2 ? t('bid.redoubled') : doubled === 1 ? t('bid.doubled') : ''}`, by: byText })} style={{ alignItems: 'center' }}>
         {contractText}
-        {short ? null : <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{byText}</Text>}
+        {oneLine ? null : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{byText}</Text>}
       </View>
     </Brackets>
   );
@@ -70,7 +80,7 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
     </View>
   ) : null;
   const chipRow = chips.map((ch) => (
-    <View key={ch.text} style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.chip, paddingHorizontal: 11, paddingVertical: 4 }}>
+    <View key={ch.text} style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.chip, paddingHorizontal: oneLine ? 9 : 11, paddingVertical: oneLine ? 2 : 4 }}>
       <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft }}>{ch.text}</Text>
     </View>
   ));
@@ -106,16 +116,16 @@ export function TableHeader({ level, strain, doubled = 0, by, chips, score, onEx
     );
 
   return (
-    <View style={{ paddingTop: insets.top + (tight ? 2 : 6), paddingHorizontal: 12, paddingBottom: 4 }}>
+    <View style={{ paddingTop: insets.top + (tight || oneLine ? 2 : 6), paddingHorizontal: 12, paddingBottom: oneLine ? 2 : 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {/* the buttons run wider than this slot, so they sit above the centred contract and stay tappable */}
-        <View style={{ width: 70, alignItems: 'flex-start', zIndex: 1 }}>{close}</View>
+        <View style={{ width: big ? 70 : slot, alignItems: 'flex-start', zIndex: 1 }}>{close}</View>
         <View style={{ flex: 1, alignItems: 'center' }}>{contract}</View>
-        <View style={{ width: 70, alignItems: 'flex-end' }}>{right}</View>
+        <View style={{ width: big ? 70 : slot, alignItems: 'flex-end' }}>{right}</View>
       </View>
-      {pad ? <View style={{ marginTop: tight ? 5 : 8 }}>{pad}</View> : null}
-      {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: tight ? 5 : 8 }}>{chipRow}</View> : null}
-      {below ? <View style={{ marginTop: tight ? 5 : 8 }}>{below}</View> : null}
+      {pad ? <View style={{ marginTop: tight || oneLine ? 4 : 8 }}>{pad}</View> : null}
+      {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: tight || oneLine ? 2 : 8 }}>{chipRow}</View> : null}
+      {below ? <View style={{ marginTop: tight || oneLine ? 6 : 8 }}>{below}</View> : null}
     </View>
   );
 }
