@@ -30,7 +30,7 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
   /** where each card last sat, in table coordinates, so a played card leaves from there */
   const seen = useRef(new Map<string, Box>()).current;
   /** a face-up West's or East's suits and longest suit when the hand began, so its cards keep one size */
-  const shape = useRef<Partial<Record<'E' | 'W', { suits: number; longest: number; n: number }>>>({}).current;
+  const shape = useRef<Partial<Record<'E' | 'W', { suits: number; longest: number; total: number; n: number }>>>({}).current;
   const onCard = useRef(p.onCard);
   useLayoutEffect(() => {
     onCard.current = p.onCard;
@@ -48,7 +48,7 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
     // a new deal starts afresh; otherwise the shape it began with holds
     if (!was || n === 13 || n > was.n) {
       const suits = FAN_ORDER.map((x) => suitCards(p.hands[s], x).length).filter(Boolean);
-      shape[s] = { suits: Math.max(1, suits.length), longest: Math.max(1, ...suits), n };
+      shape[s] = { suits: Math.max(1, suits.length), longest: Math.max(1, ...suits), total: n, n };
     } else was.n = n;
   }
 
@@ -93,19 +93,26 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
     if (!L) return null;
     const rows = order.map((s) => suitCards(p.hands[seat], s)).filter((r) => r.length);
     const live = mine(seat);
-    const colW = (L.w - (L.per - 1) * L.cw * 0.25) / L.per;
+    // one line per suit, or the whole hand in one row with a little gap between suits; West's lines start at its edge
+    // of the table, East's end at its edge
+    const lines = L.row ? [rows.flat()] : rows;
+    const gap = L.cw * 0.12;
     let z = 0;
-    return rows.flatMap((r, i) => {
-      const col = i % L.per;
-      const rowW = L.cw + L.dx * (r.length - 1);
-      // West's rows start at its edge of the table, East's end at its edge
-      const x0 = L.per === 1 ? (seat === 'W' ? L.x : L.x + L.w - rowW) : L.x + col * (colW + L.cw * 0.25);
-      const y = L.y + Math.floor(i / L.per) * L.dy;
+    return lines.flatMap((r, i) => {
+      const xs: number[] = [];
+      let x = 0;
+      r.forEach((cd, k) => {
+        if (k > 0) x += L.dx + (r[k - 1].suit !== cd.suit ? gap : 0);
+        xs.push(x);
+      });
+      const lineW = (xs[xs.length - 1] ?? 0) + L.cw;
+      const x0 = seat === 'W' ? L.x : L.x + L.w - lineW;
+      const y = L.y + i * L.dy;
       return r.map((cd, k) => {
-        const x = x0 + k * L.dx;
-        seen.set(cardId(cd), { x, y, w: L.cw, rot: 0 });
+        const cx = x0 + xs[k];
+        seen.set(cardId(cd), { x: cx, y, w: L.cw, rot: 0 });
         const legal = p.isLegal ? p.isLegal(seat, cd) : true;
-        return <FanCard key={cardId(cd)} card={cd} seat={seat} x={x} y={y} rot={0} w={L.cw} h={L.ch} z={z++} dim={live && !legal} onPick={live && legal ? pick : undefined} />;
+        return <FanCard key={cardId(cd)} card={cd} seat={seat} x={cx} y={y} rot={0} w={L.cw} h={L.ch} z={z++} dim={live && !legal} onPick={live && legal ? pick : undefined} />;
       });
     });
   };

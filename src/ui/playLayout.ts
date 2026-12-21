@@ -17,7 +17,7 @@ export type PlayLayoutIn = {
   /** a seat laid out face up: dummy (from the first card, so nothing moves when it goes down) or a hand shown */
   up: Record<SideSeat, boolean>;
   /** for a face-up West or East: its suits and its longest suit when the hand began, so its cards keep one size */
-  side?: Partial<Record<'E' | 'W', { suits: number; longest: number }>>;
+  side?: Partial<Record<'E' | 'W', { suits: number; longest: number; /** cards it began with */ total?: number }>>;
   /** safe-area room under your hand */
   bottomInset?: number;
 };
@@ -46,7 +46,7 @@ export const TRICK_GAP = 0.14;
 /** in the column, each row of the trick sits this share of a card's height under the one above (the corner shows above it) */
 export const TALL_STEP = 0.62;
 /** a face-up side hand (dummy at West or East): the share of a card's width that shows per card, of its height per suit row */
-export const SIDE_ACROSS = 0.4;
+export const SIDE_ACROSS = 0.3;
 export const SIDE_DOWN = 0.52;
 const MAX_CARD = 150;
 
@@ -67,7 +67,7 @@ export type PlayLayout = {
   /** the top of North's cards (face up) or backs */
   northTop: number;
   /** a face-up West or East: where its rows start, its card size and steps */
-  side: Partial<Record<'E' | 'W', { x: number; y: number; cw: number; ch: number; dx: number; dy: number; w: number; h: number; /** suits to a line */ per: number }>>;
+  side: Partial<Record<'E' | 'W', { x: number; y: number; cw: number; ch: number; dx: number; dy: number; w: number; h: number; /** one suit to a line, or the whole hand in one row like yours */ row: boolean }>>;
   /** each hidden seat's backs, and each seat's chip (its top-left; West's and East's reach past the side edges) */
   pods: Partial<Record<SideSeat, Rect>>;
   chips: Record<'N' | 'E' | 'S' | 'W', { x: number; y: number }>;
@@ -136,16 +136,16 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
 
   // a face-up West or East at card size c, one suit to a line or two side by side
   type Side = NonNullable<PlayLayout['side']['E']>;
-  const sideAt = (s: 'E' | 'W', per: number, c: number): Side | null => {
+  const sideAt = (s: 'E' | 'W', row: boolean, c: number): Side | null => {
     const shape = o.side?.[s] ?? { suits: 4, longest: 6 };
     const suits = Math.max(1, shape.suits);
     const longest = Math.max(1, shape.longest);
-    if (per > 1 && suits < 2) return null;
-    const lines = Math.ceil(suits / per);
-    const w = c * (per * (1 + SIDE_ACROSS * (longest - 1)) + (per - 1) * 0.25);
+    const total = Math.max(longest, shape.total ?? 13);
+    const lines = row ? 1 : suits;
+    const w = row ? c * (1 + STEP * (total - 1) + SUIT_GAP * (suits - 1)) : c * (1 + SIDE_ACROSS * (longest - 1));
     const h = c * 1.4 * (1 + SIDE_DOWN * (lines - 1));
     if (w > W * (both ? 0.3 : 0.4) || h > availH) return null;
-    return { x: s === 'W' ? PAD : W - PAD - w, y: sideTop, cw: c, ch: c * 1.4, dx: c * SIDE_ACROSS, dy: c * 1.4 * SIDE_DOWN, w, h, per };
+    return { x: s === 'W' ? PAD : W - PAD - w, y: sideTop, cw: c, ch: c * 1.4, dx: c * (row ? STEP : SIDE_ACROSS), dy: c * 1.4 * SIDE_DOWN, w, h, row };
   };
 
   // The trick always sits in the middle of the table: halfway across, and halfway between North's cards and yours.
@@ -212,7 +212,7 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
   let best = { ...trickFor([]), score: -1 };
   if (upSides.length) {
     best.score = -1;
-    const pers = upSides.length === 2 ? [[1, 1], [1, 2], [2, 1], [2, 2]] : [[1], [2]];
+    const pers = upSides.length === 2 ? [[false, false], [false, true], [true, false], [true, true]] : [[false], [true]];
     for (let c = Math.floor(cw); c >= 20; c--) {
       for (const per of pers) {
         const sides = upSides.map((s, i) => sideAt(s, per[i], c));
@@ -227,7 +227,7 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     }
     // a table too small for any of that: smallest side cards, and the trick fits round them
     if (best.score < 0) {
-      upSides.forEach((s) => (side[s] = sideAt(s, 1, 20) ?? sideAt(s, 2, 20) ?? { x: s === 'W' ? PAD : W - PAD - 40, y: sideTop, cw: 20, ch: 28, dx: 8, dy: 14.56, w: 40, h: 28, per: 1 }));
+      upSides.forEach((s) => (side[s] = sideAt(s, false, 20) ?? sideAt(s, true, 20) ?? { x: s === 'W' ? PAD : W - PAD - 40, y: sideTop, cw: 20, ch: 28, dx: 6, dy: 14.56, w: 40, h: 28, row: false }));
       best = { ...trickFor(upSides.map((s) => side[s]!)), score: 0 };
     }
   }
