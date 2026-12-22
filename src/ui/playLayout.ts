@@ -38,6 +38,16 @@ export const STEP = 0.3;
 export const SUIT_GAP = 0.12;
 /** a full hand in a row is this many card widths across: 13 cards with three suit gaps */
 export const ROW_WIDTHS = 1 + 12 * STEP + 3 * SUIT_GAP;
+/**
+ * On a narrow screen a full hand splits into two rows of bigger cards: more of each card shows (this share of its
+ * width), the second row sits this share of a card's height under the first (the first row's corners show above
+ * it), and a row of seven with up to three suit gaps is this many card widths across
+ */
+export const STEP2 = 0.42;
+export const ROW2_DY = 0.52;
+export const ROW2_WIDTHS = 1 + 6 * STEP2 + 3 * SUIT_GAP;
+/** a hand goes back to one row once it fits with at least this much of each card showing */
+export const ONE_ROW_STEP = STEP2;
 /** a playable card rises out of the hand by this share of its height */
 export const RISE = 0.12;
 /** the trick: West's and East's cards stand this share of a card's width clear of the middle column */
@@ -74,6 +84,9 @@ export type PlayLayout = {
   northTop: number;
   /** the widest a row of cards may be */
   rowMaxW: number;
+  /** a full hand (yours, North's) lies in two rows, the second this far under the first */
+  two: boolean;
+  rowDy: number;
   /** each seat's chip, top-left */
   chips: Record<'N' | 'E' | 'S' | 'W', { x: number; y: number; w: number }>;
   /** a hidden hand's backs: their size, and where each seat's fan starts */
@@ -116,21 +129,28 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
    * below, or (`beside`, on a wide, short screen) just to the left of them, which leaves the height to the cards.
    * Returns null when anything would touch.
    */
+  let two = false;
+  // a hidden hand's backs shrink to their least before the cards do
+  let smallBacks = false;
   const at = (c: number, sc: number, sideTop: boolean, beside: boolean, row = false): PlayLayout | null => {
     const nChipY = 6;
     const sChipY = H - inset - CHIP_H - 6;
     const topClear = beside ? PAD : nChipY + CHIP_H + 6;
     const bottomClear = beside ? PAD + inset : H - sChipY + 6;
     // beside: the rows keep a full hand's width, with the chips just left of them and room for them either side
-    const rowMaxW = beside ? c * ROW_WIDTHS : W - 2 * PAD;
+    const rowMaxW = beside ? c * (two ? ROW2_WIDTHS : ROW_WIDTHS) : W - 2 * PAD;
+    if (c * (two ? ROW2_WIDTHS : ROW_WIDTHS) > W - 2 * PAD) return null;
     if (beside && W - 2 * (PAD + Math.max(chipW('N'), chipW('S')) + GAP) < rowMaxW) return null;
     const ch = c * 1.4;
-    const bw = Math.round(Math.min(44, Math.max(22, c * 0.45)));
+    const bw = smallBacks ? 22 : Math.round(Math.min(44, Math.max(22, c * 0.45)));
     const bh = bw * 1.4;
+    // a row of cards, or two, from the top of the first row's cards to the bottom of the last
+    const rowDy = two ? ch * ROW2_DY : 0;
+    const rowsH = ch + rowDy;
     const northTop = topClear + (o.up.N ? ch * RISE : 0);
     const sidesH = upSides.length ? Math.max(...upSides.map((s) => sideSize(s, sc, row).h)) : 0;
-    const topBand = o.up.N ? ch : Math.max(bh, sideTop ? sidesH + (beside ? CHIP_H + 4 : 0) : 0);
-    const handTop = H - bottomClear - ch;
+    const topBand = o.up.N ? rowsH : Math.max(bh, sideTop ? sidesH + (beside ? CHIP_H + 4 : 0) : 0);
+    const handTop = H - bottomClear - rowsH;
     const midTop = northTop + topBand + GAP + 4;
     const midBottom = handTop - ch * RISE - GAP;
     const midH = midBottom - midTop;
@@ -151,13 +171,13 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     // West's and East's chips sit on their own edge at the top of the middle band, with the backs or cards under
     // them; a face-up hand in its top corner takes its chip up there with it
     const rowLeft = (W - rowMaxW) / 2;
-    const northMid = northTop + (o.up.N ? ch : bh) / 2;
+    const northMid = northTop + (o.up.N ? rowsH : bh) / 2;
     const podN = { x: cx - fanW(bw) / 2, y: northTop, w: fanW(bw), h: bh };
     // a hidden North's chip sits just left of its backs; a face-up row's just left of the row
     const nLeft = o.up.N ? rowLeft : podN.x;
     const chips: PlayLayout['chips'] = {
       N: beside ? { x: nLeft - GAP - chipW('N'), y: northMid - CHIP_H / 2, w: chipW('N') } : { x: cx - chipW('N') / 2, y: nChipY, w: chipW('N') },
-      S: beside ? { x: rowLeft - GAP - chipW('S'), y: handTop + ch / 2 - CHIP_H / 2, w: chipW('S') } : { x: cx - chipW('S') / 2, y: sChipY, w: chipW('S') },
+      S: beside ? { x: rowLeft - GAP - chipW('S'), y: handTop + rowsH / 2 - CHIP_H / 2, w: chipW('S') } : { x: cx - chipW('S') / 2, y: sChipY, w: chipW('S') },
       W: { x: PAD, y: midTop, w: chipW('W') },
       E: { x: W - PAD - chipW('E'), y: midTop, w: chipW('E') },
     };
@@ -179,7 +199,7 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     }
 
     const regions: Record<string, Rect> = {
-      hand: { x: (W - rowMaxW) / 2, y: handTop - ch * RISE, w: rowMaxW, h: ch * (1 + RISE) },
+      hand: { x: (W - rowMaxW) / 2, y: handTop - ch * RISE, w: rowMaxW, h: rowsH + ch * RISE },
       chipN: { ...chips.N, h: CHIP_H },
       chipS: { ...chips.S, h: CHIP_H },
       chipW: { ...chips.W, h: CHIP_H },
@@ -189,7 +209,7 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
       trickW: card(pos.W),
       trickE: card(pos.E),
     };
-    if (o.up.N) regions.northRow = { x: (W - rowMaxW) / 2, y: northTop - ch * RISE, w: rowMaxW, h: ch * (1 + RISE) };
+    if (o.up.N) regions.northRow = { x: (W - rowMaxW) / 2, y: northTop - ch * RISE, w: rowMaxW, h: rowsH + ch * RISE };
     for (const k of ['N', 'W', 'E'] as const) if (pods[k]) regions[`pod${k}`] = pods[k]!;
     for (const s of upSides) regions[`side${s}`] = side[s]!;
     // nothing may touch anything else, bar the trick's North and South, which may overlap below North's corner
@@ -219,12 +239,14 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     }
     half = Math.max(0, half);
     const msg: Rect = { x: cx - half, y: by, w: half * 2, h: band };
-    return { W, H, cw: c, ch, handTop, northTop, rowMaxW, chips, bw, bh, pods, side, pos, stage, msg, regions };
+    return { W, H, cw: c, ch, handTop, northTop, rowMaxW, two, rowDy, chips, bw, bh, pods, side, pos, stage, msg, regions };
   };
 
   // The biggest card that lays out cleanly. A face-up West or East takes the biggest of its own cards that fits
   // beside the trick (at least a little over half a card), or else in its top corner
+  // the biggest card a row allows across: one row of thirteen, or two rows of seven
   const byWidth = Math.floor(Math.min(MAX_CARD, (W - 2 * PAD) / ROW_WIDTHS));
+  const byWidth2 = Math.floor(Math.min(MAX_CARD, (W - 2 * PAD) / ROW2_WIDTHS));
   const tryAt = (c: number): PlayLayout | null => {
     for (const beside of [false, true]) {
       if (!upSides.length) {
@@ -245,10 +267,18 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     }
     return null;
   };
-  for (let c = byWidth; c >= MIN_CARD; c--) {
-    const L = tryAt(c);
-    if (L) return L;
+  // the biggest card that lays out cleanly, a full hand in one row or (when that gives bigger cards) two
+  for (let c = Math.max(byWidth, byWidth2); c >= MIN_CARD; c--) {
+    for (const t of [false, true])
+      for (const sb of [false, true]) {
+        two = t;
+        smallBacks = sb;
+        const L = tryAt(c);
+        if (L) return L;
+      }
   }
+  two = false;
+  smallBacks = false;
   // a table too small for any of that: the smallest cards, whatever touches
   const nChipY = 6;
   const sChipY = H - inset - CHIP_H - 6;
@@ -271,5 +301,21 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     const z = sideSize(s, 24, false);
     side[s] = { x: s === 'W' ? PAD : W - PAD - z.w, y: topClear + CHIP_H + 4, w: z.w, h: z.h, cw: 24, ch: 24 * 1.4, dx: 24 * SIDE_ACROSS, dy: 24 * 1.4 * SIDE_DOWN, row: false };
   }
-  return { W, H, cw: c, ch, handTop, northTop: topClear, rowMaxW: W - 2 * PAD, chips, bw: 22, bh: 30.8, pods: {}, side, pos, stage: { x: pos.W.x, y: pos.N.y, w: c * 3.2, h: ch * 2 }, msg: { x: cx - 60, y: cy - 20, w: 120, h: 40 }, regions: {} };
+  return { W, H, cw: c, ch, handTop, northTop: topClear, rowMaxW: W - 2 * PAD, two: false, rowDy: 0, chips, bw: 22, bh: 30.8, pods: {}, side, pos, stage: { x: pos.W.x, y: pos.N.y, w: c * 3.2, h: ch * 2 }, msg: { x: cx - 60, y: cy - 20, w: 120, h: 40 }, regions: {} };
+}
+
+/**
+ * A hand split into two rows: at the break between suits nearest the middle where both rows fit, else at the middle,
+ * the longer row on top
+ */
+export function splitRows<C extends { suit: string }>(list: C[], fits: (r: C[]) => boolean): C[][] {
+  const n = list.length;
+  let best = -1;
+  for (let i = 1; i < n; i++) {
+    if (list[i].suit === list[i - 1].suit) continue;
+    if (!fits(list.slice(0, i)) || !fits(list.slice(i))) continue;
+    if (best < 0 || Math.abs(i - n / 2) < Math.abs(best - n / 2)) best = i;
+  }
+  const at = best > 0 && Math.abs(best - n / 2) <= 1.5 ? best : Math.ceil(n / 2);
+  return [list.slice(0, at), list.slice(at)];
 }
