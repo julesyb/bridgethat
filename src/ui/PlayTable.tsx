@@ -13,7 +13,7 @@ import { useTheme } from './theme';
 import { FELT_RADIUS } from './Felt';
 import { type Card, type Seat, suitCards, cardId } from '../engine/cards';
 import { t } from '../i18n';
-import { BACKS, BACK_STEP, CHIP_MAX_W, STEP, SUIT_GAP, playLayout } from './playLayout';
+import { BACKS, BACK_STEP, CHIP_MAX_W, ONE_ROW_STEP, STEP, STEP2, SUIT_GAP, playLayout, splitRows } from './playLayout';
 import { type Box, CardBack, FAN_ORDER, FanCard, type GameTableProps, SeatChip, TRUMP_ORDER, TrickCard, sameTable } from './GameTable';
 
 const SIDES = ['E', 'W'] as const;
@@ -79,25 +79,39 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
   /** a flat row of cards across the table (your hand, North's), suits a little apart */
   const row = (seat: 'N' | 'S', cs: Card[], top: number) => {
     const list = sorted(cs);
-    const n = list.length;
     const cw = m.cw;
     const ch = m.ch;
     const gap = cw * SUIT_GAP;
-    const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
-    // the cards keep their size; as they are played the row opens up, to at most a little over half a card apart
-    const step = n > 1 ? Math.max(cw * STEP, Math.min(cw * 0.62, (m.rowMaxW - cw - breaks * gap) / (n - 1))) : 0;
-    const xs: number[] = [];
-    list.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
-    const start = W / 2 - (cw + (xs[n - 1] ?? 0)) / 2;
+    const breaksIn = (r: Card[]) => r.filter((cd, i) => i > 0 && cd.suit !== r[i - 1].suit).length;
+    /** how wide a line of cards is at a given step */
+    const widthAt = (r: Card[], step: number) => cw + step * Math.max(0, r.length - 1) + breaksIn(r) * gap;
+    // a full hand on a narrow table lies in two rows; once it fits in one with enough of each card showing, one row
+    const lines = m.two && widthAt(list, cw * ONE_ROW_STEP) > m.rowMaxW ? splitRows(list, (r) => widthAt(r, cw * STEP2) <= m.rowMaxW) : [list];
     const live = mine(seat);
     // when only some cards can be played, those rise out of the hand
     const mixed = live && !!p.isLegal && list.some((cd) => !p.isLegal!(seat, cd));
-    return list.map((cd, i) => {
-      const x = start + xs[i];
-      const legal = p.isLegal ? p.isLegal(seat, cd) : true;
-      const raised = mixed && legal;
-      seen.set(cardId(cd), { x, y: top - (raised ? ch * 0.12 : 0), w: cw, rot: 0 });
-      return <FanCard key={cardId(cd)} card={cd} seat={seat} x={x} y={top} rot={0} w={cw} h={ch} z={i} dim={live && !legal} raised={raised} onPick={live && legal ? pick : undefined} />;
+    // one row in a two-row place sits in the middle of it
+    const y0 = lines.length === 1 ? top + m.rowDy / 2 : top;
+    let z = 0;
+    return lines.flatMap((r, li) => {
+      const n = r.length;
+      const breaks = breaksIn(r);
+      // the cards keep their size; as they are played the row opens up, to at most a little over half a card apart
+      const least = lines.length > 1 ? STEP2 : STEP;
+      const step = n > 1 ? Math.max(cw * least, Math.min(cw * 0.62, (m.rowMaxW - cw - breaks * gap) / (n - 1))) : 0;
+      const xs: number[] = [];
+      r.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== r[i - 1].suit ? gap : 0)));
+      const start = W / 2 - (cw + (xs[n - 1] ?? 0)) / 2;
+      const y = y0 + li * m.rowDy;
+      return r.map((cd, i) => {
+        const x = start + xs[i];
+        const legal = p.isLegal ? p.isLegal(seat, cd) : true;
+        // the lower row never rises, so it never covers the corners of the row above; the dimmed cards show what can't go
+        const still = li > 0;
+        const raised = mixed && legal && !still;
+        seen.set(cardId(cd), { x, y: y - (raised ? ch * 0.12 : 0), w: cw, rot: 0 });
+        return <FanCard key={cardId(cd)} card={cd} seat={seat} x={x} y={y} rot={0} w={cw} h={ch} z={z++} dim={live && !legal} raised={raised} still={still} onPick={live && legal ? pick : undefined} />;
+      });
     });
   };
   /** a face-up West or East (an opponent's dummy): a line of cards to a suit, each line over the one above */

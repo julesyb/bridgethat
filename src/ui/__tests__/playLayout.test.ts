@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { overlaps } from '../tableLayout';
-import { playLayout, ROW_WIDTHS, PAD } from '../playLayout';
+import { playLayout, splitRows, ROW_WIDTHS, ROW2_WIDTHS, PAD } from '../playLayout';
 
 // the felt's size as the app gives it: phones upright, phones sideways, laptop windows, tablets and desktops
 const phones = [320, 360, 375, 390, 414, 440].flatMap((W) => [420, 480, 520, 600, 680, 760].map((H) => ({ W, H })));
@@ -74,15 +74,33 @@ describe('play layout', () => {
     for (const size of sizes)
       for (const up of arrangements) {
         const m = playLayout({ ...size, up });
-        expect(m.cw * ROW_WIDTHS).toBeLessThanOrEqual(size.W - 2 * PAD + 0.5);
+        expect(m.cw * (m.two ? ROW2_WIDTHS : ROW_WIDTHS)).toBeLessThanOrEqual(size.W - 2 * PAD + 0.5);
         expect(m.cw, `${size.W}x${size.H} ${JSON.stringify(up)}`).toBeGreaterThanOrEqual(size.H >= 520 ? 44 : 34);
       }
   });
 
-  it('a phone upright gets cards as big as its width allows', () => {
+  it('a phone upright splits a full hand into two rows of bigger cards', () => {
     for (const W of [375, 390, 430]) {
-      const m = playLayout({ W, H: 640, up: { N: true, E: false, W: false } });
-      expect(m.cw).toBe(Math.floor((W - 2 * PAD) / ROW_WIDTHS));
+      const m = playLayout({ W, H: 680, up: { N: true, E: false, W: false } });
+      expect(m.two).toBe(true);
+      expect(m.cw).toBeGreaterThan(Math.floor((W - 2 * PAD) / ROW_WIDTHS));
     }
+  });
+
+  it('a wide table keeps one row', () => {
+    for (const size of [...laptops, ...sideways]) expect(playLayout({ ...size, up: { N: true, E: false, W: false } }).two).toBe(false);
+  });
+});
+
+describe('splitting a hand into two rows', () => {
+  const hand = (spec: string) =>
+    spec.split(' ').flatMap((part, si) => [...part].map((rank) => ({ suit: (['S', 'H', 'C', 'D'] as const)[si], rank })));
+  it('breaks between suits near the middle', () => {
+    const rows = splitRows(hand('AKQJ T98 765 432'), (r) => r.length <= 7);
+    expect(rows.map((r) => r.length)).toEqual([7, 6]);
+  });
+  it('splits a long suit in the middle when no break is near', () => {
+    const rows = splitRows(hand('AKQJT98765 432'), (r) => r.length <= 7);
+    expect(rows.map((r) => r.length)).toEqual([7, 6]);
   });
 });
