@@ -9,7 +9,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
 import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
 import { TableFrame } from '../ui/Felt';
-import { type SeatInfo } from '../ui/GameTable';
 import { PlayTable } from '../ui/PlayTable';
 import { TableHeader } from '../ui/TableHeader';
 import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
@@ -469,7 +468,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             viewer,
             faceUp,
             // each seat carries its side's tricks, shown on the table beside the pair that won them
-            seats: withTricks(seatInfo(nameOf, avatarFor), st, declarer),
+            seats: seatInfo(nameOf, avatarFor),
             trick: showTrick,
             winner: lastWinner,
             turn: phase === 'play' && !over && !pause ? st.turn : null,
@@ -625,7 +624,7 @@ export function GoalBar({ us, them = 0, goal, beat, inline, strain }: { us: numb
       </View>
     );
   }
-  // the goal, what is left, trumps and the tricks so far (also on the table, beside each side's players)
+  // the goal, what is left, trumps and the tricks so far: the one place the trick count shows
   return (
     <View accessibilityLabel={label} style={{ backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingVertical: 6, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
       <Text style={{ fontFamily: font.semibold, fontSize: size.small, color: won ? c.good : c.ink }}>{won ? t(beat ? 'play.beaten' : 'play.made') : t(beat ? 'play.goalBeat' : 'play.goalMake', { n: goal })}</Text>
@@ -636,13 +635,6 @@ export function GoalBar({ us, them = 0, goal, beat, inline, strain }: { us: numb
       {tally(size.tiny)}
     </View>
   );
-}
-
-/** Each seat's side's tricks, for the table: North and South share one count, East and West the other. `you` marks your side's. */
-export function withTricks(seats: Record<Seat, SeatInfo>, st: PlayState, declarer: Seat, you: Seat = 'S'): Record<Seat, SeatInfo> {
-  const declaring = sideOf(declarer);
-  const forSide = (side: 'NS' | 'EW') => (side === declaring ? st.declarerTricks : st.defenderTricks);
-  return Object.fromEntries((Object.keys(seats) as Seat[]).map((s) => [s, { ...seats[s], tricks: forSide(sideOf(s)), ours: sideOf(s) === sideOf(you) }])) as Record<Seat, SeatInfo>;
 }
 
 /** Points for your side on a finished hand (negative when the other side scores). */
