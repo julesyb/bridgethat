@@ -38,7 +38,7 @@ import { Bidding } from './Bidding';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { cue } from '../ui/feedback';
 import { addXp, recordResult, today, useProgress } from '../progress';
-import { CountStrip, GoalBar, ResultScreen, GOAL_ROW_H, TipBubble, ourScore, withTricks } from './PlayHand';
+import { CountStrip, GoalBar, ResultScreen, GOAL_ROW_H, TipBubble, ourScore } from './PlayHand';
 import { CHICAGO_DEALS } from '../engine/chicago';
 import { bestPoints, dealsPlayed, type Session } from '../engine/scorePad';
 
@@ -635,7 +635,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
               viewer,
               faceUp,
               // each seat carries its side's tricks, beside the pair that won them, as against the computer
-              seats: withTricks(seatInfo(nameOf, avatarOf), st, declarer, viewer),
+              seats: seatInfo(nameOf, avatarOf),
               trick: showTrick,
               winner: lastWinner,
               turn: !done && !pause ? st.turn : null,
