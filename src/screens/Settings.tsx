@@ -74,6 +74,9 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
   const { p, update, reset } = useProgress();
   const set = <K extends keyof Progress>(k: K, v: Progress[K]) => update((x) => ({ ...x, [k]: v }));
   const [picking, setPicking] = useState(false);
+  const [statsW, setStatsW] = useState(0);
+  const longestWord = Math.max(...(['you.played', 'you.won', 'you.lost', 'you.contractsMade'] as const).flatMap((k) => t(k).split(/\s+/).map((w) => w.length)));
+  const statLabel = statsW ? Math.max(10, Math.min(size.tiny, Math.floor((statsW / 4 - 10) / (longestWord * 0.6)))) : size.tiny;
   return (
     <Screen title={t('you.title')} backLabel={t('common.home')} onBack={onBack}>
       <Card pad={18} style={{ borderRadius: 24 }}>
@@ -97,10 +100,11 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           </View>
         )}
       </Card>
-      {/* your games, in four numbers */}
+      {/* your games, in four numbers; at a large text size on a small phone the labels come down so the longest word
+          ("Contracts") stays inside its cell */}
       <Section>{t('you.games')}</Section>
       <Card pad={0} style={GROUP}>
-        <View style={{ flexDirection: 'row' }}>
+        <View onLayout={(e) => setStatsW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row' }}>
           {([
             [t('you.played'), p.record.won + p.record.lost + p.record.tied],
             [t('you.won'), p.record.won],
@@ -109,7 +113,7 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
           ] as [string, number][]).map(([label, n], i) => (
             <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 16, paddingHorizontal: 4, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.line }}>
               <Text style={{ fontFamily: font.display, fontSize: size.title, color: c.ink }}>{n}</Text>
-              <Text style={{ fontFamily: font.medium, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center' }}>{label}</Text>
+              <Text style={{ fontFamily: font.medium, fontSize: statLabel, color: c.inkSoft, textAlign: 'center' }}>{label}</Text>
             </View>
           ))}
         </View>

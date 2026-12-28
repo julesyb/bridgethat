@@ -1,5 +1,5 @@
 /** UI primitives. Every color, font, size and radius comes from theme.ts. */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TEXT_GLYPH } from './glyph';
 import { Pressable, StyleProp, Text, TextStyle, View, ViewStyle, StyleSheet } from 'react-native';
 import { font, radius, size, space, useTheme } from './theme';
@@ -87,13 +87,20 @@ export function Choice({ label, onPress, state = 'idle', style, children }: { la
  * its word, so a longer word ("Standard", bold when picked) never runs past its pill, and nothing moves when you pick one. */
 export function Seg<V extends string | number>({ options, value, onChange }: { options: { label: string; value: V }[]; value: V; onChange: (v: V) => void }) {
   const c = useTheme();
+  // at a large text size the words may not all fit across: they come down to the size that does, never below tiny
+  const [trackW, setTrackW] = useState(0);
+  const chars = options.reduce((n, o) => n + o.label.length, 0);
+  const fit = trackW ? Math.floor((trackW - 10 - options.length * 14) / (chars * 0.54)) : size.small;
+  const fs = Math.max(size.tiny, Math.min(size.small, fit));
+  // and where even that is too wide (the largest text on a small phone), the options sit two to a line
+  const wrap = fit < size.tiny && options.length > 2;
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: 999, padding: 4, flexShrink: 1, borderWidth: 1, borderColor: c.line }}>
+    <View onLayout={(e) => setTrackW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', backgroundColor: c.surface, borderRadius: wrap ? 26 : 999, padding: 4, flexShrink: 1, borderWidth: 1, borderColor: c.line }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" aria-selected={on} style={{ flexGrow: o.label.length + 6, flexShrink: 1, flexBasis: 0, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
-            <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.bg : c.inkSoft, textAlign: 'center' }}>{o.label}</Text>
+          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" aria-selected={on} style={{ flexGrow: wrap ? 1 : o.label.length + 6, flexShrink: 1, flexBasis: wrap ? '50%' : 0, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
+            <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: fs, color: on ? c.bg : c.inkSoft, textAlign: 'center' }}>{o.label}</Text>
           </Pressable>
         );
       })}
