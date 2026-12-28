@@ -31,6 +31,12 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (
     update((x) => ({ ...x, robots: level, game }));
     onPick(level);
   };
+  // the four level names share one size, small enough for the longest to fit its tile on a narrow phone, in any
+  // language (iOS could shrink each to fit, the web can't)
+  const [rowW, setRowW] = useState(0);
+  const longest = Math.max(...LEVELS.map((l) => t(`level.${l.id}`).length));
+  const tileText = rowW ? (rowW - 3 * 8) / 4 - 2 * 4 - 2 : Infinity;
+  const labelSize = Math.max(size.tiny, Math.min(size.body, Math.floor(tileText / (longest * 0.62))));
   return (
     <Screen title={t('home.withComputer')} backLabel={t('home.play')} onBack={onBack} footer={<Pill big title={t('level.deal')} onPress={deal} />}>
       {saved && onContinue ? (
@@ -63,7 +69,7 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (
       />
 
       <Label>{t('game.pickLevel')}</Label>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View onLayout={(e) => setRowW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', gap: 8 }}>
         {LEVELS.map((l, i) => {
           const on = l.id === level;
           return (
@@ -75,7 +81,7 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (
               accessibilityLabel={t(`level.${l.id}`)}
               style={({ pressed }) => ({ flex: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 4, borderRadius: 16, borderWidth: 1, borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : pressed ? c.surfaceAlt : c.surface })}
             >
-              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.semibold, fontSize: size.body, color: on ? c.primary : c.ink }}>{t(`level.${l.id}`)}</Text>
+              <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: labelSize, color: on ? c.primary : c.ink }}>{t(`level.${l.id}`)}</Text>
               <View style={{ flexDirection: 'row', gap: 4, marginTop: 8 }}>
                 {[0, 1, 2, 3].map((d) => (
                   <View key={d} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: d <= i ? c.primary : c.lineControl, opacity: d <= i ? 1 : 0.5 }} />
