@@ -62,8 +62,9 @@ describe('play layout', () => {
             // the message place stays off every seat
             for (const k of keys.filter((k) => !k.startsWith('trick') && k !== 'northRow' && k !== 'hand'))
               expect.soft(overlaps(m.msg, m.regions[k]), `msg / ${k} ${what}`).toBe(false);
-            // the trick sits in the middle of the table, across
+            // the trick sits in the very middle of the table, across and down
             expect.soft(Math.abs(m.stage.x + m.stage.w / 2 - size.W / 2), `trick centred ${what}`).toBeLessThan(1);
+            expect.soft(Math.abs(m.stage.y + m.stage.h / 2 - size.H / 2), `trick centred down ${what}`).toBeLessThan(1);
             // a face-up West or East keeps its cards readable
             for (const s of ['E', 'W'] as const) if (up[s]) expect.soft(m.side[s]!.cw, `side cards ${s} ${what}`).toBeGreaterThanOrEqual(24);
           }
@@ -85,6 +86,14 @@ describe('play layout', () => {
       expect(m.two).toBe(true);
       expect(m.cw).toBeGreaterThan(Math.floor((W - 2 * PAD) / ROW_WIDTHS));
     }
+  });
+
+  it('a face-up West or East on a phone gets cards well over half the size of yours', () => {
+    for (const W of [375, 390, 430])
+      for (const k of ['E', 'W'] as const) {
+        const m = playLayout({ W, H: 680, up: { N: false, E: k === 'E', W: k === 'W' }, side: { [k]: { suits: 4, longest: 5, total: 13 } } });
+        expect(m.side[k]!.cw / m.cw).toBeGreaterThanOrEqual(0.6);
+      }
   });
 
   it('a wide table keeps one row', () => {

@@ -124,13 +124,20 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
     const lines = L.row ? [suits.flat()] : suits;
     const gap = L.cw * SUIT_GAP;
     let z = 0;
-    return lines.flatMap((r, i) => {
+    const offsets = lines.map((r) => {
       const xs: number[] = [];
       r.forEach((cd, k) => xs.push(k === 0 ? 0 : xs[k - 1] + L.dx + (cd.suit !== r[k - 1].suit ? gap : 0)));
-      // every line starts at the block's left, so the hand reads as one neat block
+      return xs;
+    });
+    // every line starts at the block's left, so the hand reads as one neat block; East's block keeps to East's edge
+    // as its cards are played, West's to West's
+    const blockW = Math.max(...offsets.map((xs) => (xs[xs.length - 1] ?? 0) + L.cw));
+    const left = seat === 'E' ? L.x + L.w - blockW : L.x;
+    return lines.flatMap((r, i) => {
+      const xs = offsets[i];
       const y = L.y + i * L.dy;
       return r.map((cd, k) => {
-        const x = L.x + xs[k];
+        const x = left + xs[k];
         seen.set(cardId(cd), { x, y, w: L.cw, rot: 0 });
         const legal = p.isLegal ? p.isLegal(seat, cd) : true;
         return <FanCard key={cardId(cd)} card={cd} seat={seat} x={x} y={y} rot={0} w={L.cw} h={L.ch} z={z++} dim={live && !legal} onPick={live && legal ? pick : undefined} />;

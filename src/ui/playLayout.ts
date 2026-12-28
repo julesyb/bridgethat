@@ -154,11 +154,12 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     const midTop = northTop + topBand + GAP + 4;
     const midBottom = handTop - ch * RISE - GAP;
     const midH = midBottom - midTop;
-    // the trick needs a card's height and North's and yours off the middle
-    if (midH < ch * (1 + 2 * TRICK_DY_MIN)) return null;
-    const dy = Math.min(ch * TRICK_DY_MAX, (midH - ch) / 2);
+    // the trick sits in the very middle of the table, always: it needs a card's height there, with North's and yours
+    // a little off it, clear of whatever lies above and below
     const cx = W / 2;
-    const cy = (midTop + midBottom) / 2;
+    const cy = H / 2;
+    const dy = Math.min(ch * TRICK_DY_MAX, cy - ch / 2 - midTop, midBottom - cy - ch / 2);
+    if (midH <= 0 || dy < ch * TRICK_DY_MIN) return null;
     const pos = {
       N: { x: cx - c / 2, y: cy - ch / 2 - dy },
       S: { x: cx - c / 2, y: cy - ch / 2 + dy },
@@ -260,7 +261,7 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
         if (L) return L;
       }
       if (!o.up.N)
-        for (let sc = most; sc >= Math.max(24, Math.round(c * 0.4)); sc -= 2) {
+        for (let sc = most; sc >= Math.max(24, Math.round(c * 0.6)); sc -= 2) {
           const L = at(c, sc, true, beside);
           if (L) return L;
         }
