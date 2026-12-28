@@ -36,7 +36,7 @@ export function ComputerLevel({ onPick, onBack, saved, onContinue }: { onPick: (
   const [rowW, setRowW] = useState(0);
   const longest = Math.max(...LEVELS.map((l) => t(`level.${l.id}`).length));
   const tileText = rowW ? (rowW - 3 * 8) / 4 - 2 * 4 - 2 : Infinity;
-  const labelSize = Math.max(size.tiny, Math.min(size.body, Math.floor(tileText / (longest * 0.62))));
+  const labelSize = Math.max(size.tiny, Math.min(size.body, Math.floor(tileText / (longest * 0.72))));
   return (
     <Screen title={t('home.withComputer')} backLabel={t('home.play')} onBack={onBack} footer={<Pill big title={t('level.deal')} onPress={deal} />}>
       {saved && onContinue ? (
