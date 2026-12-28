@@ -48,6 +48,8 @@ export const ROW2_DY = 0.52;
 export const ROW2_WIDTHS = 1 + 6 * STEP2 + 3 * SUIT_GAP;
 /** a hand goes back to one row once it fits with at least this much of each card showing */
 export const ONE_ROW_STEP = STEP2;
+/** a row of a two-row hand may close up to this to keep a suit whole rather than split it across the rows */
+export const STEP2_MIN = 0.36;
 /** a playable card rises out of the hand by this share of its height */
 export const RISE = 0.12;
 /** the trick: West's and East's cards stand this share of a card's width clear of the middle column */

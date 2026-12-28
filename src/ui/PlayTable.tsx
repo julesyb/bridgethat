@@ -13,7 +13,7 @@ import { useTheme } from './theme';
 import { FELT_RADIUS } from './Felt';
 import { type Card, type Seat, suitCards, cardId } from '../engine/cards';
 import { t } from '../i18n';
-import { BACKS, BACK_STEP, CHIP_MAX_W, ONE_ROW_STEP, STEP, STEP2, SUIT_GAP, playLayout, splitRows } from './playLayout';
+import { BACKS, BACK_STEP, CHIP_MAX_W, ONE_ROW_STEP, STEP, STEP2_MIN, SUIT_GAP, playLayout, splitRows } from './playLayout';
 import { type Box, CardBack, FAN_ORDER, FanCard, type GameTableProps, SeatChip, TRUMP_ORDER, TrickCard, sameTable } from './GameTable';
 
 const SIDES = ['E', 'W'] as const;
@@ -86,7 +86,7 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
     /** how wide a line of cards is at a given step */
     const widthAt = (r: Card[], step: number) => cw + step * Math.max(0, r.length - 1) + breaksIn(r) * gap;
     // a full hand on a narrow table lies in two rows; once it fits in one with enough of each card showing, one row
-    const lines = m.two && widthAt(list, cw * ONE_ROW_STEP) > m.rowMaxW ? splitRows(list, (r) => widthAt(r, cw * STEP2) <= m.rowMaxW) : [list];
+    const lines = m.two && widthAt(list, cw * ONE_ROW_STEP) > m.rowMaxW ? splitRows(list, (r) => widthAt(r, cw * STEP2_MIN) <= m.rowMaxW) : [list];
     const live = mine(seat);
     // when only some cards can be played, those rise out of the hand
     const mixed = live && !!p.isLegal && list.some((cd) => !p.isLegal!(seat, cd));
@@ -97,7 +97,7 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
       const n = r.length;
       const breaks = breaksIn(r);
       // the cards keep their size; as they are played the row opens up, to at most a little over half a card apart
-      const least = lines.length > 1 ? STEP2 : STEP;
+      const least = lines.length > 1 ? STEP2_MIN : STEP;
       const step = n > 1 ? Math.max(cw * least, Math.min(cw * 0.62, (m.rowMaxW - cw - breaks * gap) / (n - 1))) : 0;
       const xs: number[] = [];
       r.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== r[i - 1].suit ? gap : 0)));

@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
 import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
+import { ROW2_DY, ROW2_WIDTHS, STEP2, STEP2_MIN, SUIT_GAP, splitRows } from '../ui/playLayout';
 import { dur, FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
 import { GameControls, REDEAL_GAP, RedealButton, UndoButton } from '../ui/GameControls';
@@ -29,35 +30,45 @@ import { cue } from '../ui/feedback';
 import { callText, rankText, seatName, strainText, t } from '../i18n';
 
 
-/** Your thirteen cards in one row, sized to the screen. */
 /** High-card points per card: ace 4, king 3, queen 2, jack 1. */
 const HCP_OF: Record<number, number> = { 14: 4, 13: 3, 12: 2, 11: 1 };
 
-function HandRow({ cards, maxCard = 104, counted = false }: { cards: Card[]; maxCard?: number; counted?: boolean }) {
+/** Your thirteen cards in one row, or on a narrow phone with room below two rows of bigger cards, sized to the screen. */
+function HandRow({ cards, maxCard = 104, counted = false, twoRows = false }: { cards: Card[]; maxCard?: number; counted?: boolean; /** room below for a second row: a narrow phone lays a full hand in two rows of bigger cards */ twoRows?: boolean }) {
   const [w, setW] = useState(360);
   const list = (['S', 'H', 'C', 'D'] as const).flatMap((s) => suitCards(cards, s));
-  const n = list.length;
-  // a small gap between suits, as in the hand you play, so each suit reads as a group
-  const breaks = list.filter((cd, i) => i > 0 && cd.suit !== list[i - 1].suit).length;
+  const breaksIn = (r: Card[]) => r.filter((cd, i) => i > 0 && cd.suit !== r[i - 1].suit).length;
   // sized so each card shows at least a third of its width: room for its rank and its suit, on iOS too
-  const cw = Math.min(maxCard, w / 5.8);
-  const gap = cw * 0.14;
-  const step = n > 1 ? Math.max(cw * 0.3, Math.min(cw * 0.75, (w - cw - breaks * gap) / (n - 1))) : 0;
-  const xs: number[] = [];
-  list.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== list[i - 1].suit ? gap : 0)));
-  const start = (w - (cw + (xs[n - 1] ?? 0))) / 2;
+  const one = Math.min(maxCard, w / 5.8);
+  // two rows of seven at most, each card showing a little over two fifths of its width, as on the table
+  const two = twoRows ? Math.min(maxCard, w / ROW2_WIDTHS) : 0;
+  const cw = Math.max(one, two);
+  const gap = cw * SUIT_GAP;
+  const widthAt = (r: Card[], step: number) => cw + step * Math.max(0, r.length - 1) + breaksIn(r) * gap;
+  const lines = two > one && widthAt(list, cw * STEP2) > w ? splitRows(list, (r) => widthAt(r, cw * STEP2_MIN) <= w) : [list];
+  const ch = cw * 1.4;
+  const rowDy = ch * ROW2_DY;
+  const placed = lines.flatMap((r, li) => {
+    const n = r.length;
+    const step = n > 1 ? Math.max(cw * (lines.length > 1 ? STEP2_MIN : 0.3), Math.min(cw * 0.75, (w - cw - breaksIn(r) * gap) / (n - 1))) : 0;
+    const xs: number[] = [];
+    r.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== r[i - 1].suit ? gap : 0)));
+    const start = (w - (cw + (xs[n - 1] ?? 0))) / 2;
+    // how much of each card shows: the strip up to the next card across, and above the row below
+    return r.map((cd, i) => ({ cd, x: start + xs[i], y: li * rowDy, shown: i < n - 1 ? xs[i + 1] - xs[i] : cw, under: li < lines.length - 1 }));
+  });
   return (
-    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} accessible accessibilityRole="image" accessibilityLabel={handSpoken(cards)} style={{ height: cw * 1.4, width: '100%' }}>
-      {list.map((cd, i) => {
-        const shown = i < n - 1 ? xs[i + 1] - xs[i] : cw;
+    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} accessible accessibilityRole="image" accessibilityLabel={handSpoken(cards)} style={{ height: ch + (lines.length - 1) * rowDy, width: '100%' }}>
+      {placed.map(({ cd, x, y, shown, under }, i) => {
         const badge = Math.max(14, Math.min(22, Math.min(shown, cw) - 4));
         return (
-          <View key={`${cd.suit}${cd.rank}`} {...decorative} style={{ position: 'absolute', left: start + xs[i], top: 0, zIndex: i }}>
-            <PlayingCard card={cd} w={cw} h={cw * 1.4} />
+          <View key={`${cd.suit}${cd.rank}`} {...decorative} style={{ position: 'absolute', left: x, top: y, zIndex: i }}>
+            <PlayingCard card={cd} w={cw} h={ch} />
             {counted && HCP_OF[cd.rank] ? (
               // the card's points, in the strip of the card that stays visible
-              // sized to that strip, so on a narrow phone the badges don't run into each other
-              <View style={{ position: 'absolute', left: Math.max(2, Math.min(shown, cw) / 2 - badge / 2), bottom: 6, width: badge, height: badge, borderRadius: badge / 2, backgroundColor: '#0F1B47', alignItems: 'center', justifyContent: 'center' }}>
+              // sized to that strip, so on a narrow phone the badges don't run into each other; on an upper row it
+              // sits just above the row below
+              <View style={{ position: 'absolute', left: Math.max(2, Math.min(shown, cw) / 2 - badge / 2), ...(under ? { top: rowDy - badge - 4 } : { bottom: 6 }), width: badge, height: badge, borderRadius: badge / 2, backgroundColor: '#0F1B47', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontFamily: font.semibold, fontSize: Math.round(badge * 0.6), color: '#FFFFFF' }}>{HCP_OF[cd.rank]}</Text>
               </View>
             ) : null}
@@ -236,7 +247,7 @@ export function Bidding({
   // your hand lies on the felt, as at the table
   const handBlock = viewer ? (
     <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: petite ? 6 : short || (split && !roomy) ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
-      <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(110, height * 0.15) : compact ? Math.max(56, height * 0.095) : 104} />
+      <HandRow key={viewer} counted={!!p.countPoints} twoRows={!side && !petite && height >= 740} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(110, height * 0.15) : compact ? Math.max(56, height * 0.095) : 104} />
     </Felt>
   ) : null;
 

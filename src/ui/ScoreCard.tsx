@@ -8,6 +8,7 @@ import { SUIT_TEXT } from './glyph';
  */
 import { ScrollView, Text, View } from 'react-native';
 import { font, lean, paper, size, useTheme } from './theme';
+import { useLayout } from './layout';
 import { isRed, sideOf, type Seat, type Strain } from '../engine/cards';
 import type { ScoreRow } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoDeal, type Vul } from '../engine/chicago';
@@ -28,14 +29,17 @@ const PAPER = paper;
 
 export function ScoreCard({ rows, maxRows = 6, chicago, rubber, total, you = 'S' }: { rows: ScoreRow[]; maxRows?: number; chicago?: boolean; rubber?: boolean; /** already from `you`'s side: We first */ total?: { we: number; they: number }; /** whose sheet it is: their side is We, and their own contracts read "by you" (South against the computer; any seat with friends) */ you?: Seat }) {
   const c = useTheme();
+  const { width } = useLayout();
   if (rubber) return <RubberSheet rows={rows} total={total} you={you} />;
   // rows keep North-South in `we`; the sheet puts the viewer's own side in the We column
   const us = sideOf(you);
   const mine = (r: ScoreRow) => (us === 'NS' ? [r.we, r.they] : [r.they, r.we]);
   const rowH = 44;
   const pending = chicago ? Array.from({ length: Math.max(0, CHICAGO_DEALS - rows.length) }, (_, j) => rows.length + j) : [];
-  const numW = 28;
-  const colW = 64;
+  // a narrow phone gives the score columns a little less, so the contract ("1♦ by N +1") is written out in full
+  const narrow = width < 360;
+  const numW = narrow ? 22 : 28;
+  const colW = narrow ? 52 : 64;
   const hand = size.body + 8; // the handwriting face runs small
   const printed = { fontFamily: font.semibold, fontSize: size.tiny, letterSpacing: 1.2, color: PRINT } as const;
   // the handwriting runs past its own box on the right, and iOS clips it there, so the text gets room to finish its stroke

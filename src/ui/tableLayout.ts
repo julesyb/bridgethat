@@ -47,8 +47,8 @@ export const TRICK_TALL_HALF = 1.57;
 const TRICK_TALL_GAP = 0.14;
 /** the narrowest a trick card gets before dummy's cards give up height instead */
 const MIN_TRICK_W = 30;
-/** room kept for a chip across: most names are short, and a long one is cut to fit by the chip itself */
-export const SEAT_CHIP_W = 112;
+/** room kept for a chip across: enough for its avatar and a name like Partner or Partenaire at any screen size; a longer name is cut to fit by the chip itself */
+export const SEAT_CHIP_W = 132;
 /**
  * On a phone held upright and a laptop window the chips are small, so the cards get the felt: a seat's letter (You for
  * yours) and its side's trick count, no avatar. The room kept for one across, and its height
