@@ -932,7 +932,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'First-discard agreements',
-          body: "Your first discard is a signal too, and here partnerships really differ. All of these are style choices:\n- **Standard**: a high card encourages that suit\n- **Upside-down**: a low card encourages\n- **Odd-even**: an odd card encourages that suit; an even card says no, and a high or low even card points to another suit\n- **Lavinthal**: the discard says no to its own suit and asks for one of the others, high for the higher, low for the lower\nPick one with partner and stick to it.",
+          body: "Your first discard is a signal too, and partnerships differ a lot here:\n- **Standard**: high encourages that suit\n- **Upside-down**: low encourages\n- **Odd-even**: odd encourages that suit; even says no, and a high or low even card points to another suit\n- **Lavinthal**: the discard says no to its suit and asks for another, high for the higher, low for the lower\nAgree one with partner and stick to it.",
         },
         {
           kind: 'pickcard',
@@ -1243,7 +1243,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: "Keep partner's entry",
-          body: "In notrump, partner's long suit is only worth something if he can get in to cash it. If declarer must knock out an ace from each of you, take **yours** first and return partner's suit. Partner's ace then stays as the entry to his winners. Hold off, and declarer may knock out partner's entry while his suit is still not ready.",
+          body: "In notrump, partner's long suit is only worth something if he can get in to cash it. If declarer must knock out an ace from each of you, take **yours** first and return partner's suit, so his ace stays as the entry to his winners. Hold off, and declarer may knock out his entry before his suit is ready.",
         },
         {
           kind: 'number',
@@ -1349,7 +1349,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Why it works',
-          body: "Here's the whole deal. Dummy's queen wins this trick, but declarer still has two hearts to lose: his king runs into your ace, and his last heart loses to partner's jack. With partner's ♣A K as well, 4♠ goes down one. Grab the ace at once and his ♥K and ♥Q both score: he loses only three tricks and makes it.",
+          body: "Here's the whole deal. Dummy's queen wins this trick, but declarer still loses two hearts: his king to your ace, his last heart to partner's jack. With partner's ♣A K, 4♠ goes down one. Grab the ace at once and his ♥K and ♥Q both score: he loses only three tricks and makes it.",
           diagram: {
             N: 'T2.JT82.7543.AK4',
             E: 'AKQJ5.K53.A6.J52',

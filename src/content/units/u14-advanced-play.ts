@@ -135,7 +135,7 @@ export const unit: Unit = {
           diagram: { N: '-.AJ.Q.-', W: '-.KQ.K.-', E: '-.T9.J.-', S: '-.4.3.7' },
           choices: ['Throw the ♦K safely', 'Throw a heart safely', 'Nothing works: either discard gives you a trick'],
           answer: 2,
-          explain: "Nothing works. If West throws the ♦K, dummy lets go the ♥J and the ♦Q is now a winner. If he throws a heart, dummy lets go the ♦Q, and the ♥A drops his bare ♥K so the ♥J wins. Either way you take all three tricks, though you started with only two sure ones. Dummy discards after West, so it always keeps the threat that has just come alive.",
+          explain: "Nothing works. If West throws the ♦K, dummy lets go the ♥J and the ♦Q is a winner. If he throws a heart, dummy lets go the ♦Q and the ♥A drops his bare ♥K, so the ♥J wins. Either way you take all three tricks from two sure ones. Dummy discards after West, so it always keeps the live threat.",
         },
         {
           kind: 'mcq',

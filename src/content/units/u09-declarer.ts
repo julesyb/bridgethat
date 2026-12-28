@@ -739,7 +739,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'High card from the short side',
-          body: "Dummy has ♦A J 6 5 4 and no other entry. You have ♦K Q 3. Play the **K and Q first** (from the short hand), then the 3 to dummy's ace. Now you're in dummy with the J and 6 to cash. Play the ace first and the suit is **blocked**: you end in your hand with dummy's winners stranded.",
+          body: "Dummy has ♦A J 6 5 4 and no other entry; you have ♦K Q 3. Play the **K and Q first** (from the short hand), then the 3 to dummy's ace, and cash the J and 6. Play the ace first and the suit is **blocked**: dummy's winners are stranded.",
           tip: 'Cash the high cards from the short side first.',
         },
         {
@@ -1196,7 +1196,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Lower card first',
-          body: "Some holdings ask you to finesse the **lower** card first. You met A Q 10 in More Finesses (finesse the 10). K J 9 opposite three small works the same way: lead from dummy and finesse the 9. Whatever wins it, next time finesse the jack. When East holds both the queen and 10, that makes two tricks; finessing the jack first makes only one.",
+          body: "Some holdings ask you to finesse the **lower** card first. Like A Q 10 in More Finesses, K J 9 opposite three small: lead from dummy and finesse the 9, then next time the jack. When East holds the queen and 10, that makes two tricks; the jack first makes only one.",
           diagram: { N: '654.-.-.-', S: 'KJ9.-.-.-' },
         },
         {
@@ -1210,7 +1210,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Entries change everything',
-          body: "How you play a suit also depends on getting from hand to hand. Dummy has ♦A J 5 4 3 and no other entry; you have ♦K Q 2. Play the **king and queen first** (high from the short side), then lead the 2 to dummy. Cash the ace first and your K Q block the suit: dummy's last diamonds can never be reached.",
+          body: "How you play a suit also depends on entries. Dummy has ♦A J 5 4 3 and no other entry; you have ♦K Q 2. Play the **king and queen first** (high from the short side), then the 2 to dummy. Cash the ace first and your K Q block the suit, stranding dummy's last diamonds.",
           diagram: { N: '-.-.AJ543.-', S: '-.-.KQ2.AK' },
           tip: 'High card from the short side first.',
         },
@@ -1226,7 +1226,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Lead an honor only with backup',
-          body: 'Leading an honor for a finesse works when you also hold the cards just below it. With ♣Q J 10 2 opposite dummy\'s ♣A 5 4, lead the queen: if West covers, the ace wins and your J 10 are good; if not, let it run, and you stay in hand to repeat. With ♣Q 3 2 opposite A 5 4, leading the queen just gets it covered: lead toward it instead.',
+          body: 'Lead an honor for a finesse only when you hold the cards just below it. With ♣Q J 10 2 opposite dummy\'s ♣A 5 4, lead the queen: if West covers, the ace wins and your J 10 are good; if not, let it run and repeat. With ♣Q 3 2 opposite A 5 4, the queen just gets covered: lead toward it instead.',
           diagram: { N: '7.-.-.A54', S: '-.-.-.QJT2' },
         },
         {
@@ -1368,7 +1368,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'The plan',
-          body: "Sure winners: ♠A (1), ♥A K (2), ♣A K Q J (4). That's 7. Diamonds give four more once the ♦A is gone, so you must let the defenders in once.\nThe danger is spades. If you win the ♠A now, whoever takes the ♦A can lead a spade back to West's long suit. So **hold up**: let the first spade win. If East started with two spades, he'll have none left to lead back.",
+          body: "Sure winners: ♠A (1), ♥A K (2), ♣A K Q J (4). That's 7. Diamonds give four more once the ♦A is gone, so the defenders get in once.\nThe danger is spades: win the ♠A now and whoever takes the ♦A leads a spade back to West's long suit. So **hold up** and let the first spade win. If East started with two spades, he has none left to return.",
           tip: 'Count first, then ask: what can go wrong?',
         },
         {
