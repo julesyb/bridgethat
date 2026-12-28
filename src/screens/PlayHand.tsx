@@ -7,7 +7,7 @@ import { SUIT_TEXT } from '../ui/glyph';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Rich } from '../ui/kit';
-import { board, font, radius, size, ThemeContext, useTheme } from '../ui/theme';
+import { board, font, radius, size, textScale, ThemeContext, useTheme } from '../ui/theme';
 import { TableFrame } from '../ui/Felt';
 import { PlayTable } from '../ui/PlayTable';
 import { TableHeader } from '../ui/TableHeader';
@@ -445,7 +445,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
           {/* one row that never changes height: the goal, or the coach's tip in its place, with Claim and Undo at its end */}
-          <View style={{ height: GOAL_ROW_H, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ height: goalRowH(), flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1, minWidth: 0 }}>{tipEl ?? <GoalBar us={defending ? st.defenderTricks : st.declarerTricks} them={defending ? st.declarerTricks : st.defenderTricks} goal={defending ? 14 - need : need} beat={defending} strain={setup.strain} />}</View>
             {claimEl}
             {undoEl}
@@ -531,6 +531,9 @@ function practiceSheet(setup: PlaySetup, final: PlayState): Session {
 /** the room kept for Undo at the right of the strip over your hand (its button is 44 across, 52 on a big screen) */
 /** the header's goal row: the coach's tip takes its place at the same height, so the table never changes size */
 export const GOAL_ROW_H = 52;
+/** the goal row's height at the chosen text size: a larger size wraps the goal onto more lines, and the row makes room
+ * for them rather than letting them spill over the header above */
+export const goalRowH = () => Math.round(GOAL_ROW_H * Math.max(1, textScale() * textScale()));
 
 /** A small tip that floats above your hand. Close it for this turn, or turn hints off. */
 export function TipBubble({ text, onClose }: { text: string; onClose: () => void; onOff?: () => void }) {
