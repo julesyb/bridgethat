@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '../ui/kit';
 import { AuctionView, BidBox } from '../ui/bridge';
 import { PlayingCard } from '../ui/GameTable';
-import { ROW2_DY, ROW2_WIDTHS, STEP2, SUIT_GAP, splitRows } from '../ui/playLayout';
+import { ROW2_DY, ROW2_WIDTHS, STEP2, STEP2_MIN, SUIT_GAP, splitRows } from '../ui/playLayout';
 import { dur, FadeIn } from '../ui/motion';
 import { Brackets } from '../ui/Brackets';
 import { GameControls, REDEAL_GAP, RedealButton, UndoButton } from '../ui/GameControls';
@@ -45,12 +45,12 @@ function HandRow({ cards, maxCard = 104, counted = false, twoRows = false }: { c
   const cw = Math.max(one, two);
   const gap = cw * SUIT_GAP;
   const widthAt = (r: Card[], step: number) => cw + step * Math.max(0, r.length - 1) + breaksIn(r) * gap;
-  const lines = two > one && widthAt(list, cw * STEP2) > w ? splitRows(list, (r) => widthAt(r, cw * STEP2) <= w) : [list];
+  const lines = two > one && widthAt(list, cw * STEP2) > w ? splitRows(list, (r) => widthAt(r, cw * STEP2_MIN) <= w) : [list];
   const ch = cw * 1.4;
   const rowDy = ch * ROW2_DY;
   const placed = lines.flatMap((r, li) => {
     const n = r.length;
-    const step = n > 1 ? Math.max(cw * (lines.length > 1 ? STEP2 : 0.3), Math.min(cw * 0.75, (w - cw - breaksIn(r) * gap) / (n - 1))) : 0;
+    const step = n > 1 ? Math.max(cw * (lines.length > 1 ? STEP2_MIN : 0.3), Math.min(cw * 0.75, (w - cw - breaksIn(r) * gap) / (n - 1))) : 0;
     const xs: number[] = [];
     r.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== r[i - 1].suit ? gap : 0)));
     const start = (w - (cw + (xs[n - 1] ?? 0))) / 2;
