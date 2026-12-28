@@ -83,7 +83,8 @@ export function Choice({ label, onPress, state = 'idle', style, children }: { la
   );
 }
 
-/** Segmented control: a pill track with the selected option filled in ink. */
+/** Segmented control: a pill track with the selected option filled in ink. Each option's width follows the length of
+ * its word, so a longer word ("Standard", bold when picked) never runs past its pill, and nothing moves when you pick one. */
 export function Seg<V extends string | number>({ options, value, onChange }: { options: { label: string; value: V }[]; value: V; onChange: (v: V) => void }) {
   const c = useTheme();
   return (
@@ -91,7 +92,7 @@ export function Seg<V extends string | number>({ options, value, onChange }: { o
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" aria-selected={on} style={{ flex: 1, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
+          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="tab" aria-selected={on} style={{ flexGrow: o.label.length + 6, flexShrink: 1, flexBasis: 0, backgroundColor: on ? c.ink : 'transparent', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 42 }}>
             <Text style={{ fontFamily: on ? font.semibold : font.regular, fontSize: size.small, color: on ? c.bg : c.inkSoft, textAlign: 'center' }}>{o.label}</Text>
           </Pressable>
         );

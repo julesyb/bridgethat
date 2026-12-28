@@ -93,15 +93,18 @@ export const PlayTable = memo(function PlayTable(p: GameTableProps) {
     // one row in a two-row place sits in the middle of it
     const y0 = lines.length === 1 ? top + m.rowDy / 2 : top;
     let z = 0;
-    return lines.flatMap((r, li) => {
-      const n = r.length;
-      const breaks = breaksIn(r);
-      // the cards keep their size; as they are played the row opens up, to at most a little over half a card apart
-      const least = lines.length > 1 ? STEP2_MIN : STEP;
-      const step = n > 1 ? Math.max(cw * least, Math.min(cw * 0.62, (m.rowMaxW - cw - breaks * gap) / (n - 1))) : 0;
+    // the cards keep their size; as they are played the rows open up, to at most a little over half a card apart.
+    // every row takes the same step and starts at the same left edge, so two rows line up as one block
+    const least = lines.length > 1 ? STEP2_MIN : STEP;
+    const step = Math.max(cw * least, Math.min(cw * 0.62, ...lines.filter((r) => r.length > 1).map((r) => (m.rowMaxW - cw - breaksIn(r) * gap) / (r.length - 1))));
+    const rowXs = lines.map((r) => {
       const xs: number[] = [];
       r.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== r[i - 1].suit ? gap : 0)));
-      const start = W / 2 - (cw + (xs[n - 1] ?? 0)) / 2;
+      return xs;
+    });
+    const start = W / 2 - Math.max(...rowXs.map((xs) => cw + (xs[xs.length - 1] ?? 0))) / 2;
+    return lines.flatMap((r, li) => {
+      const xs = rowXs[li];
       const y = y0 + li * m.rowDy;
       return r.map((cd, i) => {
         const x = start + xs[i];

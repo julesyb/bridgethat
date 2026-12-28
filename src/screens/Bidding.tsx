@@ -48,12 +48,21 @@ function HandRow({ cards, maxCard = 104, counted = false, twoRows = false }: { c
   const lines = two > one && widthAt(list, cw * STEP2) > w ? splitRows(list, (r) => widthAt(r, cw * STEP2_MIN) <= w) : [list];
   const ch = cw * 1.4;
   const rowDy = ch * ROW2_DY;
-  const placed = lines.flatMap((r, li) => {
-    const n = r.length;
-    const step = n > 1 ? Math.max(cw * (lines.length > 1 ? STEP2_MIN : 0.3), Math.min(cw * 0.75, (w - cw - breaksIn(r) * gap) / (n - 1))) : 0;
+  // every row takes the same step, the tightest any row needs, and starts at the same left edge, so the two rows
+  // line up as one block
+  const step = Math.max(
+    cw * (lines.length > 1 ? STEP2_MIN : 0.3),
+    Math.min(cw * 0.75, ...lines.filter((r) => r.length > 1).map((r) => (w - cw - breaksIn(r) * gap) / (r.length - 1))),
+  );
+  const rowXs = lines.map((r) => {
     const xs: number[] = [];
     r.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== r[i - 1].suit ? gap : 0)));
-    const start = (w - (cw + (xs[n - 1] ?? 0))) / 2;
+    return xs;
+  });
+  const start = (w - Math.max(...rowXs.map((xs) => cw + (xs[xs.length - 1] ?? 0)))) / 2;
+  const placed = lines.flatMap((r, li) => {
+    const xs = rowXs[li];
+    const n = r.length;
     // how much of each card shows: the strip up to the next card across, and above the row below
     return r.map((cd, i) => ({ cd, x: start + xs[i], y: li * rowDy, shown: i < n - 1 ? xs[i + 1] - xs[i] : cw, under: li < lines.length - 1 }));
   });
@@ -362,7 +371,8 @@ export function Bidding({
           </View>
         </View>
         <View onLayout={(e) => setGap(e.nativeEvent.layout.width)} style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 6 }}>
-          <View style={{ flexDirection: 'row', gap: REDEAL_GAP, maxWidth: '100%' }}>
+          {/* a narrow phone closes the gap between the two icons rather than push one into the hint button */}
+          <View style={{ flexDirection: 'row', gap: onRedeal && undoOn && !words && gap && gap < 12 + 2 * 44 + REDEAL_GAP ? 6 : REDEAL_GAP, maxWidth: '100%' }}>
             {onRedeal ? <RedealButton onPress={onRedeal} label={words} /> : null}
             {undoOn ? <UndoButton onPress={undo} disabled={myLast < 0} label={words} /> : null}
           </View>
