@@ -80,20 +80,19 @@ describe('play layout', () => {
       }
   });
 
-  it('a phone upright splits a full hand into two rows of bigger cards', () => {
-    for (const W of [375, 390, 430]) {
-      const m = playLayout({ W, H: 680, up: { N: true, E: false, W: false } });
-      expect(m.two).toBe(true);
-      expect(m.cw).toBeGreaterThan(Math.floor((W - 2 * PAD) / ROW_WIDTHS));
-    }
+  it('your hand is always one row', () => {
+    for (const W of [320, 375, 390, 430]) expect(playLayout({ W, H: 680, up: { N: true, E: false, W: false } }).two).toBe(false);
   });
 
-  it('a face-up West or East on a phone gets cards well over half the size of yours', () => {
-    for (const W of [375, 390, 430])
-      for (const k of ['E', 'W'] as const) {
-        const m = playLayout({ W, H: 680, up: { N: false, E: k === 'E', W: k === 'W' }, side: { [k]: { suits: 4, longest: 5, total: 13 } } });
-        expect(m.side[k]!.cw / m.cw).toBeGreaterThanOrEqual(0.6);
-      }
+  it('a face-up West or East keeps to its own half of the table', () => {
+    for (const W of [320, 375, 390, 430])
+      for (const k of ['E', 'W'] as const)
+        for (const shape of [{ suits: 4, longest: 5, total: 13 }, { suits: 3, longest: 7, total: 13 }, { suits: 4, longest: 4, total: 13 }]) {
+          const m = playLayout({ W, H: 680, up: { N: false, E: k === 'E', W: k === 'W' }, side: { [k]: shape } });
+          const r = m.side[k]!;
+          if (k === 'W') expect(r.x + r.w).toBeLessThanOrEqual(W / 2);
+          else expect(r.x).toBeGreaterThanOrEqual(W / 2);
+        }
   });
 
   it('a wide table keeps one row', () => {

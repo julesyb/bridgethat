@@ -197,6 +197,8 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
         continue;
       }
       const z = sideSize(s, sc, row);
+      // a face-up West or East keeps to its own half of the table
+      if (z.w > W / 2 - PAD - GAP / 2) return null;
       if (sideTop) chips[s].y = beside ? topClear : nChipY;
       const y = sideTop ? (beside ? topClear + CHIP_H + 4 : northTop) : midTop + CHIP_H + 4;
       if (!sideTop && y + z.h > midBottom) return null;
@@ -249,9 +251,8 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
 
   // The biggest card that lays out cleanly. A face-up West or East takes the biggest of its own cards that fits
   // beside the trick (at least a little over half a card), or else in its top corner
-  // the biggest card a row allows across: one row of thirteen, or two rows of seven
+  // the biggest card a row of thirteen allows across
   const byWidth = Math.floor(Math.min(MAX_CARD, (W - 2 * PAD) / ROW_WIDTHS));
-  const byWidth2 = Math.floor(Math.min(MAX_CARD, (W - 2 * PAD) / ROW2_WIDTHS));
   // a face-up West or East whose cards would be too small to read: a slightly smaller hand may leave it room
   let sideFloor = 0;
   const tryAt = (c: number): PlayLayout | null => {
@@ -274,10 +275,11 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     }
     return null;
   };
-  // the biggest card that lays out cleanly, a full hand in one row or (when that gives bigger cards) two
+  // the biggest card that lays out cleanly, a full hand in one row
   const search = (from: number, to: number): PlayLayout | null => {
     for (let c = from; c >= to; c--) {
-      for (const t of [false, true])
+      // your hand is always one row
+      for (const t of [false])
         for (const sb of [false, true]) {
           two = t;
           smallBacks = sb;
@@ -287,7 +289,7 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     }
     return null;
   };
-  const best = search(Math.max(byWidth, byWidth2), MIN_CARD);
+  const best = search(byWidth, MIN_CARD);
   const sideW = best ? Math.min(...upSides.map((s) => best.side[s]?.cw ?? Infinity)) : Infinity;
   if (best && sideW < SIDE_READABLE) {
     // the hand gives up at most a tenth of its size for side cards that can be read
