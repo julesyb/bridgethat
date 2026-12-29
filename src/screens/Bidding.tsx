@@ -256,7 +256,7 @@ export function Bidding({
   // your hand lies on the felt, as at the table
   const handBlock = viewer ? (
     <Felt style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingVertical: petite ? 6 : short || (split && !roomy) ? 10 : 16, paddingHorizontal: 12, borderRadius: 20 }}>
-      <HandRow key={viewer} counted={!!p.countPoints} twoRows={!side && !petite && height >= 740} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(110, height * 0.15) : compact ? Math.max(56, height * 0.095) : 104} />
+      <HandRow key={viewer} counted={!!p.countPoints} cards={fresh.deal[viewer]} maxCard={short ? height * 0.13 : side ? Math.min(110, height * 0.15) : compact ? Math.max(56, height * 0.095) : 104} />
     </Felt>
   ) : null;
 
