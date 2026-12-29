@@ -1,5 +1,6 @@
 import { Avatar, AvatarPicker } from '../ui/Avatar';
 import { useState, type ReactNode } from 'react';
+import { perfReport } from '../perf';
 import { Alert, Linking, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Screen } from '../ui/Screen';
@@ -75,6 +76,8 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
   const set = <K extends keyof Progress>(k: K, v: Progress[K]) => update((x) => ({ ...x, [k]: v }));
   const [picking, setPicking] = useState(false);
   const [statsW, setStatsW] = useState(0);
+  // a long press on the version shows how long the computer has been taking (for finding slowdowns)
+  const [perf, setPerf] = useState<string | null>(null);
   const longestWord = Math.max(...(['you.played', 'you.won', 'you.lost', 'you.contractsMade'] as const).flatMap((k) => t(k).split(/\s+/).map((w) => w.length)));
   const statLabel = statsW ? Math.max(10, Math.min(size.tiny, Math.floor((statsW / 4 - 10) / (longestWord * 0.6)))) : size.tiny;
   return (
@@ -163,7 +166,10 @@ export function Settings({ onBack, openGlossary }: { onBack: () => void; openGlo
       <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, lineHeight: size.small * 1.45, marginTop: 12, marginHorizontal: 4 }}>
         {t('you.aboutText')}
       </Text>
-      <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkFaint, marginTop: 6, marginHorizontal: 4 }}>{t('you.version')} {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
+      <Pressable onLongPress={() => setPerf((x) => (x ? null : perfReport()))} accessible={false}>
+        <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkFaint, marginTop: 6, marginHorizontal: 4 }}>{t('you.version')} {Constants.expoConfig?.version ?? '1.0.0'} {'·'} {'©'} 2026 JBI</Text>
+      </Pressable>
+      {perf ? <Text selectable style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, marginTop: 6, marginHorizontal: 4 }}>{perf}</Text> : null}
       <Card pad={0} style={[GROUP, { marginTop: 24, overflow: 'hidden' }]}>
         <LinkRow label={t('you.reset')} onPress={() => confirm(t('you.resetConfirm'), reset)} first danger />
       </Card>

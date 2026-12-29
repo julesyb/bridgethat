@@ -16,8 +16,9 @@ export interface SliceOptions {
  * Run the generator made by `make` in slices and hand its result to `done`. Returns a function that stops it;
  * a stopped run never calls `done`.
  */
-export function runInSlices<T>(make: (clock: () => number) => Generator<void, T, void>, done: (value: T) => void, { work = 12, rest = 4 }: SliceOptions = {}): () => void {
+export function runInSlices<T>(make: (clock: () => number) => Generator<void, T, void>, done: (value: T, stats: { spent: number; slices: number }) => void, { work = 12, rest = 4 }: SliceOptions = {}): () => void {
   let spent = 0;
+  let slices = 0;
   let sliceStart = 0;
   let working = false;
   let stopped = false;
@@ -28,6 +29,7 @@ export function runInSlices<T>(make: (clock: () => number) => Generator<void, T,
     timer = null;
     if (stopped) return;
     working = true;
+    slices++;
     sliceStart = Date.now();
     let result: IteratorResult<void, T>;
     try {
@@ -37,7 +39,7 @@ export function runInSlices<T>(make: (clock: () => number) => Generator<void, T,
       spent += Date.now() - sliceStart;
       working = false;
     }
-    if (result.done) done(result.value);
+    if (result.done) done(result.value, { spent, slices });
     else timer = setTimeout(step, rest);
   };
   timer = setTimeout(step, 0);

@@ -20,6 +20,7 @@ import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine
 import { robotThink, type Level } from '../engine/robots';
 import { runInSlices } from '../engine/slice';
 import { unlinked } from '../engine/review';
+import { handStarted, robotThought } from '../perf';
 import { duplicateScore, madeParts } from '../engine/scoring';
 import { addPassedOut, addPlayed, bestPoints, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
@@ -284,6 +285,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
   // pause once on each finished trick so everyone can see who won it
   const { pause, holding, trick: showTrick, winner: lastWinner } = useTrickPause(st, phase === 'play' && !over);
 
+  useEffect(() => handStarted(), []);
   // robots play their cards
   useEffect(() => {
     if (phase !== 'play' || over) return;
@@ -294,9 +296,18 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
     const from = st;
     const shown = Date.now() + 650;
     let wait: ReturnType<typeof setTimeout> | undefined;
+    const asked = Date.now();
     const stop = runInSlices(
       (clock) => robotThink(from, level, Math.random, clock),
-      (card) => (wait = setTimeout(() => setSt((s) => (s === from ? playCard(s, card) : s)), Math.max(0, shown - Date.now()))),
+      (card, done) => {
+        const thought = Date.now() - asked;
+        const due = Math.max(shown, Date.now());
+        wait = setTimeout(() => {
+          // how late the card goes down past its pause: a busy phone runs its timers late
+          robotThought(thought, done.spent, done.slices, Date.now() - due, level);
+          setSt((s) => (s === from ? playCard(s, card) : s));
+        }, due - Date.now());
+      },
     );
     return () => {
       stop();
