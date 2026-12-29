@@ -15,6 +15,7 @@ import { GameControls, RedealButton, UndoButton } from '../ui/GameControls';
 import { ROBOT_AVATAR } from '../ui/Avatar';
 import { IconClose } from '../ui/icons';
 import { useBack } from '../ui/back';
+import { type SeatInfo } from '../ui/GameTable';
 import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, dealHands, type Card as C, type Seat, type Strain, sameCard } from '../engine/cards';
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotThink, type Level } from '../engine/robots';
@@ -481,7 +482,7 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
             viewer,
             faceUp,
             // each seat carries its side's tricks, shown on the table beside the pair that won them
-            seats: seatInfo(nameOf, avatarFor),
+            seats: withTricks(seatInfo(nameOf, avatarFor), st),
             trick: showTrick,
             winner: lastWinner,
             turn: phase === 'play' && !over && !pause ? st.turn : null,
@@ -654,6 +655,11 @@ export function GoalBar({ us, them = 0, goal, beat, inline, strain }: { us: numb
 }
 
 /** Points for your side on a finished hand (negative when the other side scores). */
+/** Each seat with the tricks that player won, for the chips on the table: the four add up to the tricks played. `you` marks your side's. */
+export function withTricks(seats: Record<Seat, SeatInfo>, st: PlayState, you: Seat = 'S'): Record<Seat, SeatInfo> {
+  return Object.fromEntries((Object.keys(seats) as Seat[]).map((s) => [s, { ...seats[s], tricks: st.tricks.filter((t) => t.winner === s).length, ours: sideOf(s) === sideOf(you) }])) as Record<Seat, SeatInfo>;
+}
+
 export function ourScore(setup: PlaySetup, declarerTricks: number): number {
   const defending = sideOf(setup.declarer ?? 'S') === 'EW';
   return (defending ? -1 : 1) * duplicateScore({ level: setup.level, strain: setup.strain, doubled: setup.doubled ?? 0 }, declarerTricks, setup.vul);
