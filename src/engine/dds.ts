@@ -412,6 +412,11 @@ export class DDSession {
     return this.solver.nodes;
   }
 
+  /** Let the transposition table go (it can hold many megabytes). Answers stay right; later questions start the table afresh. */
+  forget() {
+    this.solver.tt.clear();
+  }
+
   /** shapes in the transposition table */
   get tableSize() {
     return this.solver.tt.size;

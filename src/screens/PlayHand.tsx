@@ -19,6 +19,7 @@ import { partnerOf, losersBySuit, sideOf, isRed, sureWinners, tricksNeeded, deal
 import { newPlay, playCard, legalCards, isOver, type PlayState } from '../engine/play';
 import { robotThink, type Level } from '../engine/robots';
 import { runInSlices } from '../engine/slice';
+import { unlinked } from '../engine/review';
 import { duplicateScore, madeParts } from '../engine/scoring';
 import { addPassedOut, addPlayed, bestPoints, dealsPlayed, newSession, roundOver, type GameMode, type Session } from '../engine/scorePad';
 import { CHICAGO_DEALS, chicagoFresh } from '../engine/chicago';
@@ -322,8 +323,9 @@ function Game({ setup, level: fixedLevel, session, initialPlay, onChange, onScor
           record: recordResult(x, result).record,
           hands: { played: x.hands.played + 1, made: x.hands.made + (made && !defending ? 1 : 0) },
           dailyHands: setup.daily ? { ...x.dailyHands, [setup.daily]: st.declarerTricks } : x.dailyHands,
-          // keep the hand so it can be studied later (last 30 hands, on this device only)
-          handLog: [...(x.handLog ?? []), { date: today(), setup: { ...setup, challenge: undefined }, cards: st.tricks.flatMap((t) => t.cards.map((pc) => pc.card)), score: ourScore(setup, st.declarerTricks) }].slice(-30),
+          // keep the hand so it can be studied later (last 30 hands, on this device only). A copy, not the hand in play:
+          // the hand in play keys the background studies of it, and the log must not keep those alive
+          handLog: [...(x.handLog ?? []), { date: today(), setup: unlinked({ ...setup, challenge: undefined }), cards: st.tricks.flatMap((t) => t.cards.map((pc) => pc.card)), score: ourScore(setup, st.declarerTricks) }].slice(-30),
         },
         made !== defending ? 20 : 8,
       ),

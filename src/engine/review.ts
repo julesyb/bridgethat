@@ -121,6 +121,12 @@ export interface LoggedHand {
  * friends from West, North or East reads like one played against the computer. Cards, contract and the bidding
  * all turn together; the declaring side's vulnerability does not change.
  */
+/** A copy of a hand's setup that shares nothing with the hand in play, for the hand log: the background studies of a hand are kept
+ * for as long as its deal is, so the log must hold its own copy or it keeps every study it ever saw (and its solver tables) alive. */
+export function unlinked(setup: PlaySetup): PlaySetup {
+  return JSON.parse(JSON.stringify(setup)) as PlaySetup;
+}
+
 export function asSouth(setup: PlaySetup, you: Seat): PlaySetup {
   const by = (SEATS.indexOf('S') - SEATS.indexOf(you) + 4) % 4;
   if (!by) return setup;

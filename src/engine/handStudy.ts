@@ -113,7 +113,11 @@ export class HandStudy {
   subscribe(f: () => void): () => void {
     this.listeners.add(f);
     if (!this.done) wanted(this);
-    return () => this.listeners.delete(f);
+    return () => {
+      this.listeners.delete(f);
+      // nobody is looking: the study waits where it stopped, without holding on to the solver's tables
+      if (!this.listeners.size) this.dd?.forget();
+    };
   }
 
   /** someone is watching */
