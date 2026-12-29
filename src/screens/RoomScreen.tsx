@@ -28,7 +28,7 @@ import { Debrief, type Review } from './Debrief';
 import type { PointsFor } from './ScoreStory';
 import { isRed, losersBySuit, partnerOf, sideOf, sureWinners, tricksNeeded, type Card as C, type Seat, type Strain } from '../engine/cards';
 import { canClaimAll, liveCount, planText, tipFor, type Decision } from '../engine/coach';
-import { asSouth } from '../engine/review';
+import { asSouth, unlinked } from '../engine/review';
 import { vulOf } from '../engine/setup';
 import { t, seatName, strainText } from '../i18n';
 import { auctionOver, contractOf, type Call } from '../engine/auction';
@@ -352,7 +352,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
     if (!mySeat) return;
     const won = made === ours;
     // as against the computer: the result, XP, and the hand kept to study later (turned so you sit South, as every logged hand is)
-    const kept = asSouth(setup, mySeat);
+    const kept = unlinked(asSouth(setup, mySeat));
     update((x) =>
       addXp(
         {

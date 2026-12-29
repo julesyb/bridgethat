@@ -63,6 +63,8 @@ export class ContractStudy {
     if (!this.done) wanted(this);
     return () => {
       this.listeners.delete(fn);
+      // nobody is looking: the study waits where it stopped, without holding on to the solver's tables
+      if (!this.listeners.size) this.dd?.forget();
     };
   }
 
