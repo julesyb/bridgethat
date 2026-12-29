@@ -38,7 +38,7 @@ import { Bidding } from './Bidding';
 import { seatInfo, tableProps, useTrickPause } from './useTable';
 import { cue } from '../ui/feedback';
 import { addXp, recordResult, today, useProgress } from '../progress';
-import { CountStrip, GoalBar, ResultScreen, GOAL_ROW_H, TipBubble, ourScore } from './PlayHand';
+import { CountStrip, GoalBar, ResultScreen, goalRowH, TipBubble, ourScore } from './PlayHand';
 import { CHICAGO_DEALS } from '../engine/chicago';
 import { bestPoints, dealsPlayed, type Session } from '../engine/scorePad';
 
@@ -594,7 +594,7 @@ export function RoomScreen({ code, host, name, expect = 3, onExit: exit, resume,
       below={
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
           {/* one row that never changes height: the goal, or the coach's tip in its place, with Claim at its end */}
-          <View style={{ height: GOAL_ROW_H, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ height: goalRowH(), flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1, minWidth: 0 }}>{tipEl ?? <GoalBar us={us} them={them} goal={goal} beat={defending} strain={setup.strain} />}</View>
             {claimEl}
           </View>

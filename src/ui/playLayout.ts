@@ -64,6 +64,8 @@ export const TRICK_DY_MIN = 0.3;
 /** a face-up West or East: the share of a card's width that shows per card, and of its height per suit line */
 export const SIDE_ACROSS = 0.32;
 export const SIDE_DOWN = 0.5;
+/** the smallest a face-up West's or East's cards go while a smaller hand can still make room: ranks about 11px */
+export const SIDE_READABLE = 38;
 /** a hidden hand's backs: how many, and how far apart */
 export const BACKS = 4;
 export const BACK_STEP = 0.3;
@@ -250,6 +252,8 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
   // the biggest card a row allows across: one row of thirteen, or two rows of seven
   const byWidth = Math.floor(Math.min(MAX_CARD, (W - 2 * PAD) / ROW_WIDTHS));
   const byWidth2 = Math.floor(Math.min(MAX_CARD, (W - 2 * PAD) / ROW2_WIDTHS));
+  // a face-up West or East whose cards would be too small to read: a slightly smaller hand may leave it room
+  let sideFloor = 0;
   const tryAt = (c: number): PlayLayout | null => {
     for (const beside of [false, true]) {
       if (!upSides.length) {
@@ -258,12 +262,12 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
         continue;
       }
       const most = Math.round(c * 0.85);
-      for (let sc = most; sc >= Math.max(26, Math.round(c * 0.55)); sc -= 2) {
+      for (let sc = most; sc >= Math.max(26, sideFloor, Math.round(c * 0.55)); sc -= 2) {
         const L = at(c, sc, false, beside) ?? at(c, sc, false, beside, true);
         if (L) return L;
       }
       if (!o.up.N)
-        for (let sc = most; sc >= Math.max(24, Math.round(c * 0.6)); sc -= 2) {
+        for (let sc = most; sc >= Math.max(24, sideFloor, Math.round(c * 0.6)); sc -= 2) {
           const L = at(c, sc, true, beside);
           if (L) return L;
         }
@@ -271,15 +275,27 @@ export function playLayout(o: PlayLayoutIn): PlayLayout {
     return null;
   };
   // the biggest card that lays out cleanly, a full hand in one row or (when that gives bigger cards) two
-  for (let c = Math.max(byWidth, byWidth2); c >= MIN_CARD; c--) {
-    for (const t of [false, true])
-      for (const sb of [false, true]) {
-        two = t;
-        smallBacks = sb;
-        const L = tryAt(c);
-        if (L) return L;
-      }
+  const search = (from: number, to: number): PlayLayout | null => {
+    for (let c = from; c >= to; c--) {
+      for (const t of [false, true])
+        for (const sb of [false, true]) {
+          two = t;
+          smallBacks = sb;
+          const L = tryAt(c);
+          if (L) return L;
+        }
+    }
+    return null;
+  };
+  const best = search(Math.max(byWidth, byWidth2), MIN_CARD);
+  const sideW = best ? Math.min(...upSides.map((s) => best.side[s]?.cw ?? Infinity)) : Infinity;
+  if (best && sideW < SIDE_READABLE) {
+    // the hand gives up at most a tenth of its size for side cards that can be read
+    sideFloor = SIDE_READABLE;
+    const L = search(best.cw - 1, Math.max(MIN_CARD, Math.ceil(best.cw * 0.9)));
+    if (L) return L;
   }
+  if (best) return best;
   two = false;
   smallBacks = false;
   // a table too small for any of that: the smallest cards, whatever touches

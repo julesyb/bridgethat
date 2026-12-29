@@ -48,12 +48,21 @@ function HandRow({ cards, maxCard = 104, counted = false, twoRows = false }: { c
   const lines = two > one && widthAt(list, cw * STEP2) > w ? splitRows(list, (r) => widthAt(r, cw * STEP2_MIN) <= w) : [list];
   const ch = cw * 1.4;
   const rowDy = ch * ROW2_DY;
-  const placed = lines.flatMap((r, li) => {
-    const n = r.length;
-    const step = n > 1 ? Math.max(cw * (lines.length > 1 ? STEP2_MIN : 0.3), Math.min(cw * 0.75, (w - cw - breaksIn(r) * gap) / (n - 1))) : 0;
+  // every row takes the same step, the tightest any row needs, and starts at the same left edge, so the two rows
+  // line up as one block
+  const step = Math.max(
+    cw * (lines.length > 1 ? STEP2_MIN : 0.3),
+    Math.min(cw * 0.75, ...lines.filter((r) => r.length > 1).map((r) => (w - cw - breaksIn(r) * gap) / (r.length - 1))),
+  );
+  const rowXs = lines.map((r) => {
     const xs: number[] = [];
     r.forEach((cd, i) => xs.push(i === 0 ? 0 : xs[i - 1] + step + (cd.suit !== r[i - 1].suit ? gap : 0)));
-    const start = (w - (cw + (xs[n - 1] ?? 0))) / 2;
+    return xs;
+  });
+  const start = (w - Math.max(...rowXs.map((xs) => cw + (xs[xs.length - 1] ?? 0)))) / 2;
+  const placed = lines.flatMap((r, li) => {
+    const xs = rowXs[li];
+    const n = r.length;
     // how much of each card shows: the strip up to the next card across, and above the row below
     return r.map((cd, i) => ({ cd, x: start + xs[i], y: li * rowDy, shown: i < n - 1 ? xs[i + 1] - xs[i] : cw, under: li < lines.length - 1 }));
   });
@@ -328,13 +337,22 @@ export function Bidding({
                 <Text style={{ fontFamily: font.regular, fontSize: size.small, color: c.inkSoft, marginTop: 4, lineHeight: size.small * 1.4 }}>{t('bid.why', { why: hint!.why })}</Text>
               </FadeIn>
             ) : null;
+  // with hints on you can still tap a call to see what it means: the meaning and the hint share one card, the meaning first
+  const both = !!meaningBlock && !!hintBlock;
+  const noteBlock = both ? (
+    <View style={{ borderRadius: radius.card, overflow: 'hidden', backgroundColor: c.surface }}>
+      {meaningBlock}
+      <View style={{ height: 1, backgroundColor: c.line, marginHorizontal: 14 }} />
+      {hintBlock}
+    </View>
+  ) : (meaningBlock ?? hintBlock);
   // side by side on a short screen there is no room under the auction: while the pad's lower lines are still empty, the note sits on them
   const usedRows = Math.ceil((['W', 'N', 'E', 'S'].indexOf(a.dealer) + a.calls.length + 1) / 4);
   // no room to grow: two columns on a short screen, or the wide layout on a window that is not tall
   const fixedTop = side && !roomy;
   // the result card after the auction is drawn smaller wherever height is scarce
   const snug = fixedTop || petite;
-  const noted = fixedTop && !!(meaningBlock ?? hintBlock);
+  const noted = fixedTop && !!noteBlock;
   // how many lines of the pad fit above a full-width hand
   const cardRoom = Math.min(110, height * 0.15) + 32 + 78;
   const fullLines = !side
@@ -344,9 +362,9 @@ export function Bidding({
       : roomy
         ? Math.max(3, Math.floor((height - 56 - cardRoom - 156) / 52))
         : Math.max(2, Math.min(4, Math.floor((height - 56 - cardRoom - 100) / 46)));
-  const pinned = noted && usedRows <= fullLines - 2;
+  const pinned = noted && !both && usedRows <= fullLines - 2;
   // a longer auction has no empty lines to sit on: the pad shows its latest two rounds and the note takes the room that frees
-  const padLines = noted && !pinned ? 2 : petite && (over || !!(meaningBlock ?? hintBlock)) ? (over ? 2 : 1) : !side && !!(meaningBlock ?? hintBlock) ? fullLines - 1 : fullLines;
+  const padLines = noted && !pinned ? 2 : petite && (over || !!noteBlock) ? (over ? 2 : 1) : !side && !!noteBlock ? Math.max(2, fullLines - (both ? 2 : 1)) : fullLines;
   const words = gap >= 28 + (onRedeal ? wordRoom(t('bid.redeal')) : 0) + (undoOn ? wordRoom(t('play.undo')) : 0) + (onRedeal && undoOn ? REDEAL_GAP : 0);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -362,7 +380,8 @@ export function Bidding({
           </View>
         </View>
         <View onLayout={(e) => setGap(e.nativeEvent.layout.width)} style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 6 }}>
-          <View style={{ flexDirection: 'row', gap: REDEAL_GAP, maxWidth: '100%' }}>
+          {/* a narrow phone closes the gap between the two icons rather than push one into the hint button */}
+          <View style={{ flexDirection: 'row', gap: onRedeal && undoOn && !words && gap && gap < 12 + 2 * 44 + REDEAL_GAP ? 6 : REDEAL_GAP, maxWidth: '100%' }}>
             {onRedeal ? <RedealButton onPress={onRedeal} label={words} /> : null}
             {undoOn ? <UndoButton onPress={undo} disabled={myLast < 0} label={words} /> : null}
           </View>
@@ -386,16 +405,16 @@ export function Bidding({
                   so the card has the same clear gap on every side, and a soft shadow lifts it off the paper */}
               {pinned ? (
                 <View style={{ position: 'absolute', left: 1, right: 1, bottom: 9, padding: 8, backgroundColor: c.dark ? paper.dark : paper.light, borderBottomLeftRadius: radius.card - 1, borderBottomRightRadius: radius.card - 1 }}>
-                  <View style={{ borderRadius: radius.card, borderWidth: 1, borderColor: c.line, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>{hintBlock ?? meaningBlock}</View>
+                  <View style={{ borderRadius: radius.card, borderWidth: 1, borderColor: c.line, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>{noteBlock}</View>
                 </View>
               ) : null}
             </View>
-            {roomy ? null : meaningBlock && !pinned && !hintBlock ? (
-              meaningBlock
+            {roomy ? null : meaningBlock && !pinned ? (
+              noteBlock
             ) : tapHint && !split ? (
               <Text style={{ fontFamily: font.regular, fontSize: size.tiny, color: c.inkSoft, textAlign: 'center', marginTop: split ? 2 : -6 }}>{t('bid.tapCall')}</Text>
             ) : null}
-            {roomy || pinned ? null : hintBlock}
+            {roomy || pinned || meaningBlock ? null : hintBlock}
             {side && !split ? countBlock : null}
           </View>
           <View style={{ gap: petite ? 6 : short ? 8 : 12, flex: split ? 1 : side ? 1.2 : undefined }}>
@@ -471,7 +490,7 @@ export function Bidding({
               </Brackets>
               </View>
             )}
-            {roomy ? (hintBlock ?? meaningBlock) : null}
+            {roomy ? noteBlock : null}
             {split ? null : handBlock}
             {/* your hand first, so on a small phone it never falls below the fold; the point count follows */}
             {side ? null : countBlock}

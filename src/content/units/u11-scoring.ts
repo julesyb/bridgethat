@@ -459,7 +459,7 @@ export const unit: Unit = {
         {
           kind: 'teach',
           title: 'Doubling for 200',
-          body: "At matchpoints, say you could make 3♥ for +140 and the opponents, vulnerable, push on to 3♠. Down one undoubled gives you only +100, less than your partscore. **Doubled**, down one vulnerable is +200, which beats it. So pairs players double vulnerable opponents in partscore battles more often. At IMPs that gains very little and risks a lot if they make it doubled.",
+          body: "At matchpoints, say you can make 3♥ for +140 and the vulnerable opponents push on to 3♠. Down one undoubled is only +100, less than your partscore; **doubled** it's +200, which beats it. So pairs players double more in partscore battles. At IMPs that gains little and risks a lot if they make it.",
         },
         {
           kind: 'teach',
