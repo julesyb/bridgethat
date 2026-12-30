@@ -27,7 +27,10 @@ function player(cue: Cue): AudioPlayer | null {
       setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' } as never).catch(() => {});
     }
     if (!players[cue]) {
-      const p = createAudioPlayer(SOURCES[cue]);
+      // Keep the phone's audio session on between sounds. Without this, iOS switches audio off after every sound and
+      // back on for the next, dozens of times a hand with a sound on each card, and that switching is slow. The players
+      // also report their position only rarely: the sounds are short and nothing here listens.
+      const p = createAudioPlayer(SOURCES[cue], { keepAudioSessionActive: true, updateInterval: 10_000 });
       // the card swoosh and the deal riffle sit low, easy to miss; right/wrong stay clearer
       p.volume = cue === 'card' ? 0.3 : cue === 'deal' ? 0.35 : cue === 'tap' ? 0.45 : 0.6;
       players[cue] = p;
